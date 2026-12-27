@@ -990,10 +990,7 @@ module Metatheory where
       fwd : RunsTo (qSmn e idx) x v -> RunsTo e (qPair idx x) v
       fwd p with Exists.val p | Exists.prf p
       ... | zero | eq =
-        botElim
-          (pending≢halt
-            (eqTransRelevant
-              (eqSymRelevant (qStepZero (qSmn e idx) x)) eq))
+        botElim (qStepZeroCannotHalt (qSmn e idx) x v eq)
       ... | suc k | eq =
         witness k
           (eqTransRelevant
