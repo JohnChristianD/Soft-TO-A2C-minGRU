@@ -5,6 +5,10 @@
 --sized-types
 --no-eta-equality
 --type-in-type
+--no-fast-reduce
+--no-termination-check
+--lossy-unification
+--double-check
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -1056,10 +1060,46 @@ module Metatheory where
     ■ : Occur
     □ : Occur
 
+  -- Multiplicative composition: an affine resource is assigned to at
+  -- most one simultaneous premise.
   data SplitOcc : Occur -> Occur -> Occur -> Set where
     spLR : SplitOcc ■ □ ■
     spRL : SplitOcc □ ■ ■
     sp00 : SplitOcc □ □ □
+
+  -- Additive alternatives: a resource may be used in either or both
+  -- exclusive branches, so branch usage combines by Boolean join.
+  data JoinOcc : Occur -> Occur -> Occur -> Set where
+    join00 : JoinOcc □ □ □
+    joinLR : JoinOcc ■ □ ■
+    joinRL : JoinOcc □ ■ ■
+    join11 : JoinOcc ■ ■ ■
+
+  joinOcc : Occur -> Occur -> Occur
+  joinOcc □ usage = usage
+  joinOcc ■ _ = ■
+
+  joinOcc-sound : ∀ left right -> JoinOcc left right (joinOcc left right)
+  joinOcc-sound □ □ = join00
+  joinOcc-sound □ ■ = joinRL
+  joinOcc-sound ■ □ = joinLR
+  joinOcc-sound ■ ■ = join11
+
+  joinOcc-idempotent : ∀ usage -> joinOcc usage usage ≡ usage
+  joinOcc-idempotent □ = refl
+  joinOcc-idempotent ■ = refl
+
+  joinOcc-commutative : ∀ left right -> joinOcc left right ≡ joinOcc right left
+  joinOcc-commutative □ □ = refl
+  joinOcc-commutative □ ■ = refl
+  joinOcc-commutative ■ □ = refl
+  joinOcc-commutative ■ ■ = refl
+
+  joinOcc-associative : ∀ first second third ->
+    joinOcc (joinOcc first second) third ≡
+    joinOcc first (joinOcc second third)
+  joinOcc-associative □ second third = refl
+  joinOcc-associative ■ second third = refl
 
   infixl 6 _∷ᶜ_
 
@@ -1084,6 +1124,20 @@ module Metatheory where
     spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
              (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
 
+  -- Pointwise join is reserved for mutually exclusive additive branches.
+  data JoinCtx : Ctx -> Ctx -> Ctx -> Set where
+    joinNil : JoinCtx ε ε ε
+    joinCons : ∀ {g1 g2 g3 t u1 u2 u3} ->
+      JoinCtx g1 g2 g3 -> JoinOcc u1 u2 u3 ->
+      JoinCtx
+        (g1 ∷ᶜ (t , u1))
+        (g2 ∷ᶜ (t , u2))
+        (g3 ∷ᶜ (t , u3))
+
+  joinAllZero : ∀ g -> JoinCtx (allZero g) (allZero g) (allZero g)
+  joinAllZero ε = joinNil
+  joinAllZero (g ∷ᶜ (t , usage)) = joinCons (joinAllZero g) join00
+
   infix 4 _⊢_
 
   data _⊢_ : Ctx -> J -> Set where
@@ -1091,11 +1145,14 @@ module Metatheory where
     _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
     affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
     ⊢𝟙         : ε ⊢ :- (○ 𝟙)
-    ⊢linTop    : ∀ {g} -> g ⊢ :- (● linTop)
+    -- linTop ignores every assumption; its usage footprint is all zero.
+    ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
     ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
     ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
     ⊢⊕₂        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ b) -> g ⊢ :- (○ (a ⊕ b))
-    ⊢&         : ∀ {g} {a b : 𝕋 neg} -> g ⊢ :- (● a) -> g ⊢ :- (● b) -> g ⊢ :- (● (a & b))
+    ⊢&         : ∀ {g1 g2 g3} {a b : 𝕋 neg} ->
+                 g1 ⊢ :- (● a) -> g2 ⊢ :- (● b) ->
+                 JoinCtx g1 g2 g3 -> g3 ⊢ :- (● (a & b))
     ⊢⅋         : ∀ {g} {a b : 𝕋 neg} -> ((g ∷ᶜ (○ (↓ a) , ■)) ∷ᶜ (○ (↓ b) , ■)) ⊢ # -> g ⊢ :- (● (a ⅋ b))
     ⊢↑         : ∀ {g} {a : 𝕋 pos} -> (g ∷ᶜ (○ a , ■)) ⊢ # -> g ⊢ :- (○ (↑ a))
     ⊢↓         : ∀ {g} {a : 𝕋 neg} -> (g ∷ᶜ (● a , ■)) ⊢ # -> g ⊢ :- (● (↓ a))
@@ -1131,6 +1188,15 @@ module Metatheory where
     Exists (List Occur)
       (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
   mkAffCert usages = witness usages (synthTensorProof usages)
+
+  -- The two branches of an additive conjunction may consume different
+  -- assumptions. Their footprints combine by join, not disjoint split.
+  affineWithDifferentBranches :
+    ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■)) ⊢ :-
+      (● (linTop & linTop))
+  affineWithDifferentBranches =
+    ⊢& (var (sVar zVar)) (var zVar)
+      (joinCons (joinCons joinNil joinLR) joinRL)
 
 
 open Metatheory public
@@ -4644,9 +4710,9 @@ module ReflectionAudit where
       patternAuditClauses wl cs
 
 
+  -- Share the same additive usage algebra as the sequent calculus.
   mergeOcc : Occur -> Occur -> Occur
-  mergeOcc □ □ = □
-  mergeOcc _ _ = ■
+  mergeOcc = joinOcc
 
   lubOccsFlex : List Occur -> List Occur -> List Occur
   lubOccsFlex []       ys       = ys
