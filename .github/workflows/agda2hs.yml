@@ -49,28 +49,7 @@ jobs:
           primary-key: nix-${{ runner.os }}-agda2hs-no-links-v2-${{ hashFiles('flake.nix', 'flake.lock') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-agda2hs-no-links-v2-
 
-      # Agda and Agda2HS are provided by the version-locked agda-ci
-      # devShell below. Avoid mutating Nix profiles or reinstalling tools.
-      - name: Enable swap for Agda typechecking
-        run: |
-          set -euo pipefail
-          swapfile="$RUNNER_TEMP/agda2hs.swap"
-          sudo fallocate -l 12G "$swapfile"
-          sudo chmod 600 "$swapfile"
-          sudo mkswap "$swapfile"
-          sudo swapon "$swapfile"
-          free -h
-          swapon --show
-
-      - name: Prepare isolated source directory
-        run: |
-          set -euo pipefail
-          check_dir="$RUNNER_TEMP/agda2hs-check-$GITHUB_RUN_ID"
-          rm -rf "$check_dir"
-          mkdir -p "$check_dir"
-          cp CanonicalLearnerMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
-          echo "CHECK_DIR=$check_dir" >> "$GITHUB_ENV"
-
+      # All tools come from the pinned devShell; CI validates only.
       - name: Validate Agda2HS, generated Haskell, and proof module
         id: validate
         env:
@@ -78,41 +57,27 @@ jobs:
         run: |
           set -euo pipefail
           nix develop --quiet .#agda-ci -c bash -euo pipefail <<'BASH'
-          cd "$CHECK_DIR"
+          check_dir="$(mktemp -d)"
+          trap 'rm -rf "$check_dir"' EXIT
+          cp CanonicalLearnerMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
+          cd "$check_dir"
 
-          echo "=== Nix-provided Agda and Agda2HS ==="
-          command -v agda
-          command -v agda2hs
-          agda --version
-          agda2hs_version="$(agda2hs --disable-backend --numeric-version)"
           agda_version="$(agda --numeric-version)"
-          echo "Agda2HS/Agda dependency version: $agda2hs_version"
-          echo "Standalone Agda version: $agda_version"
+          agda2hs_version="$(agda2hs --disable-backend --numeric-version)"
           test "$agda_version" = "$agda2hs_version"
-
-          # Agda writes interface files beside its primitive library. The
-          # Nix store is read-only, so share Agda2HS' writable data directory
-          # with the standalone proof-module check in this parent shell.
           export Agda_datadir="$XDG_CACHE_HOME/agda-data/$agda_version"
           mkdir -p "$Agda_datadir"
-          if [[ ! -d "$Agda_datadir/lib/prim" ]]; then
-            agda2hs --disable-backend --setup
-          fi
-          test -d "$Agda_datadir/lib/prim"
 
-          echo "=== Agda2HS generation ==="
-          /usr/bin/time -v agda2hs --trace-imports=2 -j2 CanonicalLearnerMonolith.agda
+          agda2hs -j2 CanonicalLearnerMonolith.agda
           test -s CanonicalLearnerMonolith.hs
 
-          echo "=== GHC typecheck of generated Haskell ==="
           base_lib_file="$(find "$XDG_CACHE_HOME/agda2hs-base" -name '*.agda-lib' -print -quit)"
           test -n "$base_lib_file"
           base_root="$(dirname "$base_lib_file")"
           mkdir -p ghc-build
-          ghc --make -no-link -fforce-recomp -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs
+          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs
 
-          echo "=== Stock Agda proof-module check ==="
-          /usr/bin/time -v agda --trace-imports=2 --profile=modules TheoremsMonolith.agda
+          agda TheoremsMonolith.agda
           BASH
 
       # Save dependency interfaces even when the learner source check fails;
