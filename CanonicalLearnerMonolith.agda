@@ -886,7 +886,7 @@ withAffPair (MkAffPair x y) k = k x y
 
 {-
   ============================================================================
-  SECTION I.A. METATHEORY CORE (SMN)
+  SECTION I.A. METATHEORY CORE (SMN + DEPENDENT CHOICE)
   ============================================================================
 -}
 
@@ -1060,15 +1060,15 @@ module Metatheory where
     ■ : Occur
     □ : Occur
 
-  -- Multiplicative composition: an affine resource is assigned to at
-  -- most one simultaneous premise.
+  -- Multiplicative composition: simultaneous premises consume
+  -- disjoint portions of an affine context.
   data SplitOcc : Occur -> Occur -> Occur -> Set where
     spLR : SplitOcc ■ □ ■
     spRL : SplitOcc □ ■ ■
     sp00 : SplitOcc □ □ □
 
-  -- Additive alternatives: a resource may be used in either or both
-  -- exclusive branches, so branch usage combines by Boolean join.
+  -- Additive alternatives: usage in either exclusive branch contributes
+  -- to the joined footprint of the whole case distinction.
   data JoinOcc : Occur -> Occur -> Occur -> Set where
     join00 : JoinOcc □ □ □
     joinLR : JoinOcc ■ □ ■
@@ -1124,7 +1124,7 @@ module Metatheory where
     spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
              (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
 
-  -- Pointwise join is reserved for mutually exclusive additive branches.
+  -- Additive branch contexts retain stack order and join usage pointwise.
   data JoinCtx : Ctx -> Ctx -> Ctx -> Set where
     joinNil : JoinCtx ε ε ε
     joinCons : ∀ {g1 g2 g3 t u1 u2 u3} ->
@@ -1145,7 +1145,7 @@ module Metatheory where
     _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
     affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
     ⊢𝟙         : ε ⊢ :- (○ 𝟙)
-    -- linTop ignores every assumption; its usage footprint is all zero.
+    -- linTop is true without using any assumption in the context.
     ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
     ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
     ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
@@ -1189,14 +1189,14 @@ module Metatheory where
       (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
   mkAffCert usages = witness usages (synthTensorProof usages)
 
-  -- The two branches of an additive conjunction may consume different
-  -- assumptions. Their footprints combine by join, not disjoint split.
+  -- Distinct branches may consume distinct affine assumptions.
   affineWithDifferentBranches :
     ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■)) ⊢ :-
       (● (linTop & linTop))
   affineWithDifferentBranches =
     ⊢& (var (sVar zVar)) (var zVar)
       (joinCons (joinCons joinNil joinLR) joinRL)
+
 
 open Metatheory public
 
@@ -4027,7 +4027,12 @@ learnerBendManifest = record
       ∷ quote qStepSmnRule
       ∷ []
   ; metatheorySymbols =
-        quote SMNOnCodes
+        quote wordBitwise
+      ∷ quote integerLog2Kernel
+      ∷ quote integerLog2
+      ∷ quote fixedLogPositiveFromLog2
+      ∷ quote fixedLogPositive
+      ∷ quote SMNOnCodes
       ∷ quote smnOnCodes
       ∷ quote qStep
       ∷ quote qSmn
@@ -4035,6 +4040,87 @@ learnerBendManifest = record
       ∷ quote RunsTo
       ∷ quote qStepSmn
       ∷ quote canonicalLearnerSemantics
+      ∷ quote ddcNat
+      ∷ quote Squash
+      ∷ quote squash
+      ∷ quote KleeneTrace
+      ∷ quote CT
+      ∷ quote MLTTSort
+      ∷ quote mlSet
+      ∷ quote MLTTTerm
+      ∷ quote mlRel
+      ∷ quote mlSort
+      ∷ quote mlProd
+      ∷ quote mlLambda
+      ∷ quote mlApp
+      ∷ quote mlNatTy
+      ∷ quote mlZero
+      ∷ quote mlSucc
+      ∷ quote mlNatElim
+      ∷ quote mlEmptyTy
+      ∷ quote mlEmptyElim
+      ∷ quote mlSigma
+      ∷ quote mlPair
+      ∷ quote mlFst
+      ∷ quote mlSnd
+      ∷ quote mlId
+      ∷ quote mlRefl
+      ∷ quote mlIdElim
+      ∷ quote mlQuote
+      ∷ quote mlStep
+      ∷ quote mlReflect
+      ∷ quote mlUpRen
+      ∷ quote mlRename
+      ∷ quote mlShift
+      ∷ quote mlClosedn
+      ∷ quote mlIsNf
+      ∷ quote mlPairCode
+      ∷ quote mlCode1
+      ∷ quote mlCode2
+      ∷ quote mlCode3
+      ∷ quote mlCode4
+      ∷ quote mlCode6
+      ∷ quote mlEncode
+      ∷ quote mlNumeral
+      ∷ quote MLTTNatView
+      ∷ quote mlNotNumeral
+      ∷ quote mlNumeralValue
+      ∷ quote mlViewNat
+      ∷ quote mlErase
+      ∷ quote mlQuoteKernel
+      ∷ quote mlQuoteClosedDnfRule
+      ∷ quote mlQuoteOpenStuck
+      ∷ quote mlQuoteRedexStuck
+      ∷ quote mlQuoteErasesLambdaAnnotation
+      ∷ quote mlQuoteErasesPairAnnotations
+      ∷ quote MLTTKleeneRun
+      ∷ quote mkMLTTKleeneRun
+      ∷ quote MLTTKleeneRun.mlRunFuel
+      ∷ quote MLTTKleeneRun.mlRunOutput
+      ∷ quote MLTTKleeneRun.mlRunEvidence
+      ∷ quote MLTTOption
+      ∷ quote mlNone
+      ∷ quote mlSome
+      ∷ quote mlFindKleeneRun
+      ∷ quote mlNoRunBeforeFirstStep
+      ∷ quote mlPartialNatType
+      ∷ quote mlTAnd
+      ∷ quote mlIsValue
+      ∷ quote mlIsNil
+      ∷ quote mlShiftPartial
+      ∷ quote mlKleeneEvalType
+      ∷ quote mlQEvalType
+      ∷ quote mlQEvalTerm
+      ∷ quote mlStepReady
+      ∷ quote mlStepKernel
+      ∷ quote mlStepKernelSearch
+      ∷ quote mlReflectKernel
+      ∷ quote mlReflectKernelSearch
+      ∷ quote MLTTProgramRealizes
+      ∷ quote MLTTProgramRealizes.mlProgramClosed
+      ∷ quote MLTTProgramRealizes.mlProgramDnf
+      ∷ quote MLTTProgramRealizes.mlProgramRuns
+      ∷ quote mlttProgramCT
       ∷ []
   ; copyPolicy =
       (quote split2 , quote dupInt)
@@ -4709,7 +4795,6 @@ module ReflectionAudit where
       patternAuditClauses wl cs
 
 
-  -- Share the same additive usage algebra as the sequent calculus.
   mergeOcc : Occur -> Occur -> Occur
   mergeOcc = joinOcc
 
