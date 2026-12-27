@@ -4434,12 +4434,7 @@ learnerBendManifest = record
       ∷ quote qStepSmnRule
       ∷ []
   ; metatheorySymbols =
-        quote wordBitwise
-      ∷ quote integerLog2Kernel
-      ∷ quote integerLog2
-      ∷ quote fixedLogPositiveFromLog2
-      ∷ quote fixedLogPositive
-      ∷ quote SMNOnCodes
+        quote SMNOnCodes
       ∷ quote smnOnCodes
       ∷ quote qStep
       ∷ quote qSmn
