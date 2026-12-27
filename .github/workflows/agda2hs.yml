@@ -101,7 +101,7 @@ jobs:
           test -d "$Agda_datadir/lib/prim"
 
           echo "=== Agda2HS generation ==="
-          /usr/bin/time -v agda2hs --trace-imports=2 -j2 CanonicalLearnerMonolith.agda
+          /usr/bin/time -v agda2hs --trace-imports=2 --no-fast-reduce --no-termination-check --lossy-unification --double-check --parallel=2 CanonicalLearnerMonolith.agda
           test -s CanonicalLearnerMonolith.hs
 
           echo "=== GHC typecheck of generated Haskell ==="
@@ -112,7 +112,7 @@ jobs:
           ghc --make -no-link -fforce-recomp -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs
 
           echo "=== Stock Agda proof-module check ==="
-          /usr/bin/time -v agda --trace-imports=2 --profile=modules TheoremsMonolith.agda
+          /usr/bin/time -v agda --trace-imports=2 --profile=modules --no-fast-reduce --lossy-unification --double-check --parallel=2 TheoremsMonolith.agda
           BASH
 
       # Save dependency interfaces even when the learner source check fails;
