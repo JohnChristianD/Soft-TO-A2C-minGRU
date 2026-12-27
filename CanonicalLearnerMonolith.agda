@@ -894,9 +894,6 @@ module Metatheory where
   @0 eqTrans : ∀ {a : Set} {x y z : a} -> x ≡ y -> y ≡ z -> x ≡ z
   eqTrans refl q = q
 
-  @0 eqCong : ∀ {a b : Set} (f : a -> b) {x y : a} -> x ≡ y -> f x ≡ f y
-  eqCong _ refl = refl
-
   {-
     BendTT's Rwt: the sole proof-directed equality transport.
     Its refl computation is definitional; it is not a global rewrite rule.
@@ -906,61 +903,7 @@ module Metatheory where
       x ≡ y -> P x -> P y
   bendRwt _ refl px = px
 
-  data Depth : Set where
-    dZero : Depth
-    dSuc  : Depth -> Depth
-
-  @0 dN : Nat -> Depth
-  dN zero    = dZero
-  dN (suc n) = dSuc (dN n)
-
-  data Ty : Set where
-    tInt  : Ty
-    tVar  : Depth -> Ty
-    tArr  : Ty -> Ty -> Ty
-    tProd : Ty -> Ty -> Ty
-    tAll  : Ty -> Ty
-
-  data Env : Set where
-    nil  : Env
-    cons : Ty -> Env -> Env
-
-  lookupTy : Depth -> Env -> Ty
-  lookupTy _        nil          = tInt
-  lookupTy dZero    (cons h _)   = h
-  lookupTy (dSuc n) (cons _ rst) = lookupTy n rst
-
-  El : Depth -> Env -> Ty -> Set
-  El dZero     e c           = Int
-  El (dSuc d)  e tInt        = Int
-  El (dSuc d)  e (tArr a b)  = El d e a -> El d e b
-  El (dSuc d)  e (tProd a b) = AffPair (El d e a) (El d e b)
-  El (dSuc d)  e (tVar i)    = El d e (lookupTy i e)
-  El (dSuc d)  e (tAll body) = (a : Ty) -> El d (cons a e) body
-
-  -- Definitional computation lemmas; no postulated rewrite equations.
-  @0 elZero : ∀ e c -> El dZero e c ≡ Int
-  elZero e c = refl
-
-  @0 elInt : ∀ d e -> El (dSuc d) e tInt ≡ Int
-  elInt d e = refl
-
-  @0 elArr : ∀ d e a b -> El (dSuc d) e (tArr a b) ≡ (El d e a -> El d e b)
-  elArr d e a b = refl
-
-  @0 elProd : ∀ d e a b -> El (dSuc d) e (tProd a b) ≡ AffPair (El d e a) (El d e b)
-  elProd d e a b = refl
-
-  @0 elVar : ∀ d e i -> El (dSuc d) e (tVar i) ≡ El d e (lookupTy i e)
-  elVar d e i = refl
-
-  @0 elAll : ∀ d e body -> El (dSuc d) e (tAll body) ≡ ((a : Ty) -> El d (cons a e) body)
-  elAll d e body = refl
-
   data Bot : Set where
-
-  Not : Set -> Set
-  Not p = p -> Bot
 
   record Exists (dom : Set) (pred : dom -> Set) : Set where
     no-eta-equality
@@ -1076,12 +1019,6 @@ module Metatheory where
           (RunsTo e (qPair idx x) v ->
            RunsTo (qSmn e idx) x v)
 
-  bellmanSelectAff : Nat -> (Nat -> Int) -> Nat
-  bellmanSelectAff zero    _ = zero
-  bellmanSelectAff (suc h) f =
-    let bestRest = bellmanSelectAff h f
-    in if f bestRest < f (suc h) then suc h else bestRest
-
   data Polarity : Set where
     pos : Polarity
     neg : Polarity
@@ -1195,53 +1132,6 @@ module Metatheory where
       (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
   mkAffCert usages = witness usages (synthTensorProof usages)
 
-
-  mutual
-    interpPos : 𝕋 pos -> Ty
-    interpPos (a ⊗ b) = tProd (interpPos a) (interpPos b)
-    interpPos (a ⊕ b) = tProd tInt (tProd (interpPos a) (interpPos b))
-    interpPos 𝟙       = tInt
-    interpPos 𝟘       = tInt
-    interpPos (↓ a)   = interpNeg a
-    interpPos (¬⁺ a)  = tArr (interpPos a) tInt
-
-    interpNeg : 𝕋 neg -> Ty
-    interpNeg (a & b)   = tProd (interpNeg a) (interpNeg b)
-    interpNeg (a ⅋ b)   = tArr (interpNeg a) (interpNeg b)
-    interpNeg linTop    = tInt
-    interpNeg linBottom = tInt
-    interpNeg (↑ a)     = tArr (interpPos a) tInt
-    interpNeg (¬⁻ a)    = tArr (interpNeg a) tInt
-
-  interpTy : ∀ {p} -> 𝕋 p -> Ty
-  interpTy {pos} a = interpPos a
-  interpTy {neg} a = interpNeg a
-
-  interpT : T -> Ty
-  interpT (○ a) = interpTy a
-  interpT (● a) = interpTy a
-
-  @0 tensorN : Nat -> 𝕋 pos
-  tensorN zero    = 𝟙
-  tensorN (suc n) = 𝟙 ⊗ tensorN n
-
-  @0 modelLinTy : 𝕋 pos
-  modelLinTy = tensorN 17
-
-  @0 modelElTy : Ty
-  modelElTy = interpPos modelLinTy
-
-  @0 stepElCode : Ty
-  stepElCode = tAll (tArr (tArr (tVar dZero) (tVar dZero)) (tArr modelElTy modelElTy))
-
-  @0 optCtx : Ctx
-  @0 optCtx = (ε ∷ᶜ (○ (↓ (↑ 𝟙)) , ■)) ∷ᶜ (● (↑ 𝟙) , □)
-
-  @0 optIx : optCtx ∋ (○ (↓ (↑ 𝟙)))
-  @0 optIx = sVar (zVar {g = ε} {t = ○ (↓ (↑ 𝟙))} {u = ■})
-
-  @0 optCert : optCtx ⊢ :- (○ (↓ (↑ 𝟙)))
-  optCert = var optIx
 
 open Metatheory public
 
