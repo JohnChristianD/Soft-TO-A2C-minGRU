@@ -1198,7 +1198,6 @@ module Metatheory where
     ⊢& (var (sVar zVar)) (var zVar)
       (joinCons (joinCons joinNil joinLR) joinRL)
 
-
 open Metatheory public
 
 open CanonicalLearnerSemantics public
