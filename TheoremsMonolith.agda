@@ -2,6 +2,7 @@
 --no-eta-equality
 --guardedness
 --without-K
+--safe
 #-}
 
 module TheoremsMonolith where
