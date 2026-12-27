@@ -962,7 +962,7 @@ module Metatheory where
   pending≢halt : ∀ {v} -> pending ≡ halt v -> Bot
   pending≢halt ()
 
-  @0 qStepZeroCannotHalt :
+  qStepZeroCannotHalt :
     ∀ e x v -> qStep e x zero ≡ halt v -> Bot
   qStepZeroCannotHalt e x v impossible =
     pending≢halt (eqTrans (eqSym (qStepZero e x)) impossible)
