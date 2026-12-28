@@ -306,8 +306,8 @@ IsPropositionToSet {A = A} prop p q =
 Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
 Trunc A = ErasedQuotient._/_ A (λ _ _ → ⊤)
 
-truncate : ∀ {ℓ} {A : Set ℓ} → A → Trunc A
-truncate = ErasedQuotient.[_]
+truncPoint : ∀ {ℓ} {A : Set ℓ} → A → Trunc A
+truncPoint = ErasedQuotient.[_]
 
 Trunc-rec :
   ∀ {ℓ₁ ℓ₂} {A : Set ℓ₁} {B : Set ℓ₂} →
