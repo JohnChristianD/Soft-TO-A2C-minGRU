@@ -288,15 +288,15 @@ pathTransSym refl = refl
 IsPropositionToSet :
   ∀ {ℓ} {A : Set ℓ} →
   IsProposition A → ErasedQuotient.Is-set A
-IsPropositionToSet {A = A} prop p q =
+IsPropositionToSet {A = A} isProp p q =
   pathTrans (pathSym (propPrimePath p)) (propPrimePath q)
   where
     propPrime : (x y : A) → x ≡ y
-    propPrime x y = pathTrans (prop x y) (pathSym (prop y y))
+    propPrime x y = pathTrans (isProp x y) (pathSym (isProp y y))
 
     propPrimePath : {x y : A} (p : x ≡ y) →
                     propPrime x y ≡ p
-    propPrimePath {x = x} refl = pathTransSym (prop x x)
+    propPrimePath {x = x} refl = pathTransSym (isProp x x)
 
 Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
 Trunc A = ErasedQuotient._/_ A (λ _ _ → ⊤)
