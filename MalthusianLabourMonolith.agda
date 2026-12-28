@@ -953,7 +953,7 @@ firstLabourShortage model state =
   if dyadicLessBool dyadicZero (labourShortage (labour state))
   then Haskell.Extra.Delay.now 0
   else Haskell.Extra.Delay.later
-    (λ where .force → fmap suc (firstLabourShortage model (economyNext model state)))
+    (λ where .force → Haskell.Extra.Delay.bindDelay (firstLabourShortage model (economyNext model state)) (λ elapsed → Haskell.Extra.Delay.now (suc elapsed)))
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
 
