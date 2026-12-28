@@ -4,7 +4,7 @@ Constructive Malthusian model with labour-capacity accounting.
 The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
 Delay is used only for the unbounded first-labour-shortage search, whose
-result requires a HasResult witness. Erased quotients imply erased funext;
+result requires a HasResult witness. Erased funext and propext support cut extensionality;
 propext remains independently required for cut extensionality.
 -}
 {-# OPTIONS
