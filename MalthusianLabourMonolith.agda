@@ -16,6 +16,9 @@ for the first labour-shortage period.
 --no-termination-check
 --lossy-unification
 --double-check
+--erased-funext
+--erased-propext
+--erased-quotients
 --confluence-check
 #-}
 
@@ -26,6 +29,11 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
+open import Haskell.Prim using (itsTrue)
+
+import Agda.Builtin.Erased.Funext as ErasedFunext
+import Agda.Builtin.Erased.Propext as ErasedPropext
+import Agda.Builtin.Erased.Quotient as ErasedQuotient
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
@@ -152,8 +160,8 @@ approximationHasRequestedPrecision real n = refl
 
 @0 binaryDigitIsBounded :
   ∀ bit → IsTrue (bitInteger bit <= 1)
-binaryDigitIsBounded False = it
-binaryDigitIsBounded True  = it
+binaryDigitIsBounded False = itsTrue
+binaryDigitIsBounded True  = itsTrue
 
 {-
 The interval width is exactly one numerator unit, hence 2⁻ⁿ at precision n.
@@ -251,6 +259,243 @@ DyadicRationalEquivalent left right =
 {-# COMPILE AGDA2HS dyadicHalf #-}
 {-# COMPILE AGDA2HS dyadicFromInteger #-}
 
+{-
+==============================================================================
+I.a. DEDekIND CUTS AND IMPREDICATIVE PROPOSITIONAL TRUNCATION
+==============================================================================
+
+A Dedekind real over the dyadics is a pair of located lower and upper cuts.
+The cut representation identifies different binary expansions of the same
+real and different numerator/denominator representations of the same dyadic.
+
+ResizedProposition is Escardo's proposition-as-a-type encoding. Its carrier
+is Set₁, while the collection of such propositions lives in Type. This use
+of --type-in-type supplies the resizing step. It is logically inconsistent
+as an unrestricted Agda option, so every use here is proof-only and erased.
+
+Trunc quantifies over all propositions and supports elimination only into a
+proposition. Function extensionality proves proof irrelevance of Trunc.
+Propositional extensionality and function extensionality turn pointwise cut
+equivalence into equality of cut predicates. The quotient identifies cuts
+extensionally.
+-}
+
+record ResizedProposition : Type where
+  constructor mkResizedProposition
+  field
+    propositionCarrier : Set₁
+    propositionIsProp :
+      ErasedPropext.Is-proposition propositionCarrier
+open ResizedProposition public
+
+Trunc : Type → Type
+Trunc A =
+  (P : ResizedProposition) →
+  (A → propositionCarrier P) →
+  propositionCarrier P
+
+truncate : A → Trunc A
+truncate value P eliminate = eliminate value
+
+Trunc-rec :
+  (P : ResizedProposition) →
+  (A → propositionCarrier P) →
+  Trunc A →
+  propositionCarrier P
+Trunc-rec P eliminate truncated = truncated P eliminate
+
+@0 Trunc-is-proposition :
+  ∀ {A : Type} →
+  ErasedPropext.Is-proposition (Trunc A)
+Trunc-is-proposition {A} left right =
+  ErasedFunext.funext
+    (λ P →
+      ErasedFunext.funext
+        (λ eliminate →
+          propositionIsProp P
+            (left P eliminate)
+            (right P eliminate)))
+
+{-# COMPILE AGDA2HS truncate #-}
+{-# COMPILE AGDA2HS Trunc-rec #-}
+
+dyadicLessBool : DyadicRational → DyadicRational → Bool
+dyadicLessBool left right =
+  dyadicNumeratorValue left *
+    pow2Natural (denominatorPower right)
+  <
+  dyadicNumeratorValue right *
+    pow2Natural (denominatorPower left)
+
+dyadicIntervalLower : DyadicInterval → DyadicRational
+dyadicIntervalLower interval =
+  dyadicRational
+    (lowerNumerator interval)
+    (precisionBits interval)
+
+dyadicIntervalUpper : DyadicInterval → DyadicRational
+dyadicIntervalUpper interval =
+  dyadicRational
+    (upperNumerator interval)
+    (precisionBits interval)
+
+{-# COMPILE AGDA2HS dyadicLessBool #-}
+{-# COMPILE AGDA2HS dyadicIntervalLower #-}
+{-# COMPILE AGDA2HS dyadicIntervalUpper #-}
+
+record DyadicCut : Type where
+  constructor dyadicCut
+  field
+    @0 lowerCut : DyadicRational → Set₁
+    @0 upperCut : DyadicRational → Set₁
+
+    @0 lowerIsProposition :
+      ∀ q → ErasedPropext.Is-proposition (lowerCut q)
+    @0 upperIsProposition :
+      ∀ q → ErasedPropext.Is-proposition (upperCut q)
+
+    @0 lowerInhabited :
+      Trunc (Σ[ q ∈ DyadicRational ] lowerCut q)
+    @0 upperInhabited :
+      Trunc (Σ[ q ∈ DyadicRational ] upperCut q)
+
+    @0 lowerRounded :
+      ∀ q → lowerCut q →
+        Trunc
+          (Σ[ p ∈ DyadicRational ]
+            (IsTrue (dyadicLessBool q p) × lowerCut p))
+    @0 upperRounded :
+      ∀ q → upperCut q →
+        Trunc
+          (Σ[ p ∈ DyadicRational ]
+            (IsTrue (dyadicLessBool p q) × upperCut p))
+
+    @0 cutsSeparated :
+      ∀ p q → lowerCut p → upperCut q →
+        IsTrue (dyadicLessBool p q)
+    @0 cutsLocated :
+      ∀ p q → IsTrue (dyadicLessBool p q) →
+        Trunc (Either (lowerCut p) (upperCut q))
+
+    @0 lowerRepresentationInvariant :
+      ∀ p q → DyadicRationalEquivalent p q →
+        lowerCut p → lowerCut q
+    @0 upperRepresentationInvariant :
+      ∀ p q → DyadicRationalEquivalent p q →
+        upperCut p → upperCut q
+open DyadicCut public
+
+record DyadicCutEquivalent
+    (left right : DyadicCut) : Type where
+  constructor mkDyadicCutEquivalent
+  field
+    @0 lowerForward :
+      ∀ q → lowerCut left q → lowerCut right q
+    @0 lowerBackward :
+      ∀ q → lowerCut right q → lowerCut left q
+    @0 upperForward :
+      ∀ q → upperCut left q → upperCut right q
+    @0 upperBackward :
+      ∀ q → upperCut right q → upperCut left q
+open DyadicCutEquivalent public
+
+@0 lowerCutExtensionality :
+  ∀ left right →
+  DyadicCutEquivalent left right →
+  lowerCut left ≡ lowerCut right
+lowerCutExtensionality left right equivalent =
+  ErasedFunext.funext
+    (λ q →
+      ErasedPropext.propext
+        (lowerIsProposition left q)
+        (lowerIsProposition right q)
+        (lowerForward equivalent q)
+        (lowerBackward equivalent q))
+
+@0 upperCutExtensionality :
+  ∀ left right →
+  DyadicCutEquivalent left right →
+  upperCut left ≡ upperCut right
+upperCutExtensionality left right equivalent =
+  ErasedFunext.funext
+    (λ q →
+      ErasedPropext.propext
+        (upperIsProposition left q)
+        (upperIsProposition right q)
+        (upperForward equivalent q)
+        (upperBackward equivalent q))
+
+DedekindReal : Type
+DedekindReal =
+  ErasedQuotient._/_ DyadicCut DyadicCutEquivalent
+
+realFromCut : DyadicCut → DedekindReal
+realFromCut = ErasedQuotient.[_]
+
+@0 realFromCutRespectsEquivalence :
+  ∀ left right →
+  DyadicCutEquivalent left right →
+  realFromCut left ≡ realFromCut right
+realFromCutRespectsEquivalence left right equivalent =
+  ErasedQuotient.resp equivalent
+
+record DyadicSearchRealizes
+    (search : DyadicReal) (cut : DyadicCut) : Type where
+  constructor dyadicSearchRealizes
+  field
+    @0 lowerSearchSound :
+      ∀ q n →
+        IsTrue
+          (dyadicLessBool q
+            (dyadicIntervalLower (dyadicApproximation search n))) →
+        lowerCut cut q
+    @0 lowerSearchComplete :
+      ∀ q → lowerCut cut q →
+        Trunc
+          (Σ[ n ∈ Nat ]
+            IsTrue
+              (dyadicLessBool q
+                (dyadicIntervalLower (dyadicApproximation search n))))
+
+    @0 upperSearchSound :
+      ∀ q n →
+        IsTrue
+          (dyadicLessBool
+            (dyadicIntervalUpper (dyadicApproximation search n)) q) →
+        upperCut cut q
+    @0 upperSearchComplete :
+      ∀ q → upperCut cut q →
+        Trunc
+          (Σ[ n ∈ Nat ]
+            IsTrue
+              (dyadicLessBool
+                (dyadicIntervalUpper (dyadicApproximation search n)) q))
+open DyadicSearchRealizes public
+
+record CertifiedDyadicReal : Type where
+  constructor certifiedDyadicReal
+  field
+    dyadicSearch : DyadicReal
+    @0 dedekindCut : DyadicCut
+    @0 dyadicSearchRealizesCut :
+      DyadicSearchRealizes dyadicSearch dedekindCut
+open CertifiedDyadicReal public
+
+@0 certifiedDedekindReal : CertifiedDyadicReal → DedekindReal
+certifiedDedekindReal real = realFromCut (dedekindCut real)
+
+{-# COMPILE AGDA2HS DyadicCut #-}
+{-# COMPILE AGDA2HS CertifiedDyadicReal #-}
+
+{-
+A CertifiedDyadicReal has two views of the same value. dyadicSearch is
+the runtime observer and computes exact enclosing dyadic intervals on
+demand. dedekindCut is the proof-level extensional real. The erased
+realization witness states that every strict cut membership is eventually
+certified by a sufficiently narrow search interval, and every strict
+interval bound belongs to the corresponding cut.
+-}
+
 record CobbDouglasElasticity : Type where
   constructor mkCobbDouglasElasticity
   field
@@ -272,7 +517,7 @@ record MalthusianRealParameters : Type where
     totalFactorProductivity : DyadicReal
     landQuality             : DyadicReal
     elasticity              : CobbDouglasElasticity
-    subsistenceIncome       : DyadicReal
+    subsistenceIncome       : CertifiedDyadicReal
 open MalthusianRealParameters public
 
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
@@ -280,9 +525,9 @@ open MalthusianRealParameters public
 record MalthusianRealFrame : Type where
   constructor malthusianRealFrame
   field
-    outputPerWorker : DyadicReal
-    realWage        : DyadicReal
-    observedNeed    : DyadicReal
+    outputPerWorker : CertifiedDyadicReal
+    realWage        : CertifiedDyadicReal
+    observedNeed    : CertifiedDyadicReal
 open MalthusianRealFrame public
 
 {-# COMPILE AGDA2HS MalthusianRealFrame #-}
@@ -604,22 +849,6 @@ Haskell.Extra.Delay.runDelay; no Markov principle or classical existence
 conversion is built in.
 -}
 
-data EconomyStream (@0 i : Size) : Type where
-  economyCons : Economy → Thunk EconomyStream i → EconomyStream i
-
-{-# COMPILE AGDA2HS EconomyStream #-}
-
-economyTrajectory :
-  ∀ {@0 i} →
-  (Economy → PeriodFlow) →
-  Economy →
-  EconomyStream i
-economyTrajectory flow state =
-  economyCons state
-    (λ where .force → economyTrajectory flow (advanceEconomy state (flow state)))
-
-{-# COMPILE AGDA2HS economyTrajectory #-}
-
 firstLabourShortage :
   ∀ {@0 i} →
   (Economy → PeriodFlow) →
@@ -725,11 +954,4 @@ workersBoundedAtPositiveTime initial flow n =
     (economyAt initial flow n)
     (flow (economyAt initial flow n))
 
-@0 economyHead : ∀ {@0 i} → EconomyStream i → Economy
-economyHead (economyCons current _) = current
-
-@0 economyStreamHead :
-  ∀ {@0 i} flow state →
-  economyHead (economyTrajectory {i} flow state) ≡ state
-economyStreamHead flow state = refl
 
