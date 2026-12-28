@@ -5,9 +5,8 @@ The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
 Delay is used only for the unbounded first-labour-shortage search, whose
 result requires a HasResult witness. Erased propositional extensionality
-identifies each pair of equivalent cut-membership propositions. Dedekind
-reals remain an explicit setoid of cuts; no quotient or function extensionality
-is assumed.
+identifies equivalent cut-membership propositions; erased quotients then
+identify extensionally equivalent Dedekind cuts.
 -}
 {-# OPTIONS
 --erasure
@@ -22,6 +21,7 @@ is assumed.
 --double-check
 --confluence-check
 --erased-propext
+--erased-quotients
 #-}
 
 module MalthusianLabourMonolith where
@@ -32,6 +32,7 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 
 open import Agda.Builtin.Erased.Propext public
+open import Agda.Builtin.Erased.Quotient public hiding (_/_)
 
 
 {-
@@ -43,10 +44,10 @@ A DyadicReal is an integer part followed by an infinite binary digit stream.
 The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
 returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
-The proof layer below pairs a runtime observer with a Dedekind cut and an
-erased realization certificate. Dedekind cuts are compared extensionally:
-propext turns mutual inclusion of proposition-valued lower and upper
-memberships into pointwise equality of those propositions.
+The proof layer below pairs a runtime observer with a Dedekind-cut quotient
+and an erased realization certificate. Propext turns mutual inclusion of
+proposition-valued lower and upper memberships into pointwise equality of
+those propositions; the quotient then identifies extensionally equivalent cuts.
 
 This represents constructive reals supplied by computable binary expansions.
 It does not claim that every abstract Bishop real has such a computable
@@ -258,10 +259,10 @@ Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
 constructor embeds a witness, while Agda restricts elimination from Prop
 to proposition-valued targets. This needs --prop.
 
-Dedekind reals below form an extensional setoid of cuts. The relation records
-pointwise equality of lower and upper membership propositions. Propext
-constructs those equalities from mutual inclusion; no quotient or function
-extensionality is used.
+Dedekind reals below are set quotients of cuts by extensional equivalence.
+The cut relation records pointwise equality of lower and upper membership
+propositions; propext constructs those equalities from mutual inclusion.
+The quotient option also supplies erased function extensionality.
 -}
 
 data Trunc {ℓ} (A : Set ℓ) : Prop where
@@ -412,19 +413,21 @@ cutEquivalentTrans first second =
     (λ q → trans (upperEquality first q) (upperEquality second q))
 
 DedekindReal : Type
-DedekindReal = DyadicCut
+DedekindReal =
+  Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
 
 realFromCut : DyadicCut → DedekindReal
-realFromCut cut = cut
+realFromCut cut = Agda.Builtin.Erased.Quotient.[_] cut
 
 DedekindRealEquivalent : DedekindReal → DedekindReal → Type
-DedekindRealEquivalent = DyadicCutEquivalent
+DedekindRealEquivalent = _≡_
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
   DedekindRealEquivalent (realFromCut left) (realFromCut right)
-realFromCutRespectsEquivalence left right equivalent = equivalent
+realFromCutRespectsEquivalence left right equivalent =
+  Agda.Builtin.Erased.Quotient.resp equivalent
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
