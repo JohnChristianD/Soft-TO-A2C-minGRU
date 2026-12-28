@@ -886,7 +886,7 @@ withAffPair (MkAffPair x y) k = k x y
 
 {-
   ============================================================================
-  SECTION I.A. METATHEORY CORE (SMN + DEPENDENT CHOICE)
+  SECTION I.A. METATHEORY CORE (SMN)
   ============================================================================
 -}
 
