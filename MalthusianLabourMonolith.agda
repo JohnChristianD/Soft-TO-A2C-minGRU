@@ -514,8 +514,8 @@ open CobbDouglasElasticity public
 record MalthusianRealParameters : Type where
   constructor malthusianRealParameters
   field
-    totalFactorProductivity : DyadicReal
-    landQuality             : DyadicReal
+    totalFactorProductivity : CertifiedDyadicReal
+    landQuality             : CertifiedDyadicReal
     elasticity              : CobbDouglasElasticity
     subsistenceIncome       : CertifiedDyadicReal
 open MalthusianRealParameters public
@@ -563,8 +563,8 @@ minNat left right = if left <= right then left else right
 
 @0 minNatBoundLeft :
   ∀ left right → IsTrue (minNat left right <= left)
-minNatBoundLeft zero right = it
-minNatBoundLeft (suc left) zero = it
+minNatBoundLeft zero right = itsTrue
+minNatBoundLeft (suc left) zero = itsTrue
 minNatBoundLeft (suc left) (suc right) =
   minNatBoundLeft left right
 
