@@ -947,13 +947,20 @@ economyNext model state =
       flow = periodFlow model state frame
   in advanceEconomy state frame precision flow
 
+firstLabourShortageFrom :
+  ∀ {@0 i} → MalthusianModel → Economy → Nat → Delay Nat i
+firstLabourShortageFrom model state elapsed =
+  if dyadicLessBool dyadicZero (labourShortage (labour state))
+  then Haskell.Extra.Delay.now elapsed
+  else Haskell.Extra.Delay.later
+    (λ where .force → firstLabourShortageFrom model (economyNext model state) (suc elapsed))
+
+{-# COMPILE AGDA2HS firstLabourShortageFrom #-}
+
 firstLabourShortage :
   ∀ {@0 i} → MalthusianModel → Economy → Delay Nat i
 firstLabourShortage model state =
-  if dyadicLessBool dyadicZero (labourShortage (labour state))
-  then Haskell.Extra.Delay.now 0
-  else Haskell.Extra.Delay.later
-    (λ where .force → Haskell.Extra.Delay.bindDelay (firstLabourShortage model (economyNext model state)) (λ elapsed → Haskell.Extra.Delay.now (suc elapsed)))
+  firstLabourShortageFrom model state 0
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
 
