@@ -1085,10 +1085,13 @@ workersBoundedAtPositiveTime model initial n =
       frame = realFrame model (realParameters model) state
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
+@0 malthusianHead :
+  ∀ {@0 i} → MalthusianStream i → Economy
+malthusianHead (malthusianCons current _ _) = current
+
 @0 malthusianStreamHead :
   ∀ {@0 i} model state →
-  (case malthusianTrajectory {i} model state of λ where
-    (malthusianCons current _ _) → current) ≡ state
+  malthusianHead (malthusianTrajectory {i} model state) ≡ state
 malthusianStreamHead model state = refl
 
 {-# COMPILE AGDA2HS economyAt #-}
