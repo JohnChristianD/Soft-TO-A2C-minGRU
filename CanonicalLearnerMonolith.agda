@@ -9,13 +9,14 @@
 --no-termination-check
 --lossy-unification
 --double-check
+--no-level-universe
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
 
 module CanonicalLearnerMonolith where
 
-open import Agda.Primitive using (lzero) public
+open import Agda.Primitive using (Level; lzero) public
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
