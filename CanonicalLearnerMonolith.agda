@@ -6,7 +6,8 @@
 --no-eta-equality
 --type-in-type
 --no-fast-reduce
---erased-quotients
+--erased-funext
+--erased-propext
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -18,7 +19,8 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Agda.Builtin.Erased.Quotient public hiding (_/_)
+open import Agda.Builtin.Erased.Propext
+open import Agda.Builtin.Erased.Funext
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
