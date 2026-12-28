@@ -188,35 +188,22 @@ open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
 
-pow2Nat : Nat → Nat
-pow2Nat n =
+pow2Integer : Integer → Integer
+pow2Integer n =
   if n == 0
   then 1
-  else 2 * pow2Nat (n - 1)
+  else 2 * pow2Integer (n - 1)
 
-{-# COMPILE AGDA2HS pow2Nat #-}
-
-maxNat : Nat → Nat → Nat
-maxNat left right = if left <= right then right else left
-
-{-# COMPILE AGDA2HS maxNat #-}
-
-dyadicScaleNumerator : DyadicRational → Nat → Integer
-dyadicScaleNumerator value targetScale =
-  dyadicNumeratorValue value *
-  fromNat (pow2Nat (targetScale - denominatorPower value))
-
-dyadicCommonScale : DyadicRational → DyadicRational → Nat
-dyadicCommonScale left right =
-  maxNat (denominatorPower left) (denominatorPower right)
+{-# COMPILE AGDA2HS pow2Integer #-}
 
 dyadicAdd : DyadicRational → DyadicRational → DyadicRational
 dyadicAdd left right =
-  let scale = dyadicCommonScale left right
-  in dyadicRational
-       (dyadicScaleNumerator left scale +
-        dyadicScaleNumerator right scale)
-       scale
+  dyadicRational
+    (dyadicNumeratorValue left *
+       pow2Integer (fromNat (denominatorPower right)) +
+     dyadicNumeratorValue right *
+       pow2Integer (fromNat (denominatorPower left)))
+    (denominatorPower left + denominatorPower right)
 
 dyadicNegate : DyadicRational → DyadicRational
 dyadicNegate value =
@@ -247,12 +234,10 @@ dyadicFromInteger value = dyadicRational value zero
 DyadicRationalEquivalent left right =
   IsTrue
     (dyadicNumeratorValue left *
-       fromNat (pow2Nat (denominatorPower right)) ==
+       pow2Integer (fromNat (denominatorPower right)) ==
      dyadicNumeratorValue right *
-       fromNat (pow2Nat (denominatorPower left)))
+       pow2Integer (fromNat (denominatorPower left)))
 
-{-# COMPILE AGDA2HS dyadicScaleNumerator #-}
-{-# COMPILE AGDA2HS dyadicCommonScale #-}
 {-# COMPILE AGDA2HS dyadicAdd #-}
 {-# COMPILE AGDA2HS dyadicNegate #-}
 {-# COMPILE AGDA2HS dyadicSubtract #-}
@@ -268,7 +253,9 @@ record CobbDouglasElasticity : Type where
     @0 elasticityPositive :
       IsTrue (zero < elasticityNumerator)
     @0 elasticityBelowOne :
-      IsTrue (elasticityNumerator < pow2Nat elasticityScale)
+      IsTrue
+        (fromNat elasticityNumerator <
+         pow2Integer (fromNat elasticityScale))
 open CobbDouglasElasticity public
 
 {-# COMPILE AGDA2HS CobbDouglasElasticity #-}
