@@ -18,28 +18,21 @@ period, with a HasResult witness required to extract its index.
 --lossy-unification
 --double-check
 --confluence-check
---erased-funext
 --erased-propext
 --erased-quotients
 #-}
 
 module MalthusianLabourMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Haskell.Prim using (itsTrue)
 
-import Agda.Builtin.Erased.Funext as ErasedFunext
-import Agda.Builtin.Erased.Propext as ErasedPropext
-import Agda.Builtin.Erased.Quotient as ErasedQuotient
+open import Agda.Builtin.Erased.Funext public using (funext)
+open import Agda.Builtin.Erased.Propext public using (Is-proposition; propext)
+open import Agda.Builtin.Erased.Quotient public using (Is-set; _/_; [_]; qrec; resp; set)
 
-module Refl = Agda.Builtin.Reflection
-module PublicHaskellPrelude = Haskell.Prelude
-module PublicThunk = Haskell.Prim.Thunk
-module PublicDelay = Haskell.Extra.Delay
 
 {-
 ==============================================================================
@@ -287,7 +280,7 @@ pathTransSym refl = refl
 
 IsPropositionToSet :
   ∀ {ℓ} {A : Set ℓ} →
-  IsProposition A → ErasedQuotient.Is-set A
+  IsProposition A → Is-set A
 IsPropositionToSet {A = A} isProp p q =
   pathTrans (pathSym (propPrimePath p)) (propPrimePath q)
   where
@@ -299,10 +292,10 @@ IsPropositionToSet {A = A} isProp p q =
     propPrimePath {x = x} refl = pathTransSym (isProp x x)
 
 Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
-Trunc A = ErasedQuotient._/_ A (λ _ _ → ⊤)
+Trunc A = _/_ A (λ _ _ → ⊤)
 
 truncPoint : ∀ {ℓ} {A : Set ℓ} → A → Trunc A
-truncPoint = ErasedQuotient.[_]
+truncPoint = [_]
 
 Trunc-rec :
   ∀ {ℓ₁ ℓ₂} {A : Set ℓ₁} {B : Set ℓ₂} →
@@ -311,7 +304,7 @@ Trunc-rec :
   Trunc A →
   B
 Trunc-rec isProp f =
-  ErasedQuotient.qrec _ f
+  qrec _ f
     (λ _ → isProp _ _)
     (λ _ → IsPropositionToSet isProp)
 
@@ -319,15 +312,15 @@ Trunc-rec isProp f =
   ∀ {ℓ} {A : Set ℓ} →
   IsProposition (Trunc A)
 Trunc-is-proposition {A} x y =
-  ErasedQuotient.qrec (λ y → x ≡ y)
+  qrec (λ y → x ≡ y)
     (λ y →
-      ErasedQuotient.qrec (λ x → x ≡ ErasedQuotient.[ y ])
-        (λ _ → ErasedQuotient.resp tt)
-        (λ _ → ErasedQuotient.set _ _)
-        (λ _ → IsPropositionToSet (λ p q → ErasedQuotient.set _ _))
+      qrec (λ x → x ≡ [ y ])
+        (λ _ → resp tt)
+        (λ _ → set _ _)
+        (λ _ → IsPropositionToSet (λ p q → set _ _))
         x)
-    (λ _ → ErasedQuotient.set _ _)
-    (λ _ → IsPropositionToSet (λ p q → ErasedQuotient.set _ _))
+    (λ _ → set _ _)
+    (λ _ → IsPropositionToSet (λ p q → set _ _))
     y
 
 dyadicLessBool : DyadicRational → DyadicRational → Bool
@@ -380,9 +373,9 @@ record DyadicCut : Type where
     @0 upperCut : DyadicRational → Set₁
 
     @0 lowerIsProposition :
-      ∀ q → ErasedPropext.Is-proposition (lowerCut q)
+      ∀ q → Is-proposition (lowerCut q)
     @0 upperIsProposition :
-      ∀ q → ErasedPropext.Is-proposition (upperCut q)
+      ∀ q → Is-proposition (upperCut q)
 
     @0 lowerInhabited :
       Trunc (Σ[ q ∈ DyadicRational ] lowerCut q)
@@ -466,9 +459,9 @@ cutEquivalentTrans first second =
   DyadicCutEquivalent left right →
   lowerCut left ≡ lowerCut right
 lowerCutExtensionality left right equivalent =
-  ErasedFunext.funext
+  funext
     (λ q →
-      ErasedPropext.propext
+      propext
         (lowerIsProposition left q)
         (lowerIsProposition right q)
         (lowerForward equivalent q)
@@ -479,9 +472,9 @@ lowerCutExtensionality left right equivalent =
   DyadicCutEquivalent left right →
   upperCut left ≡ upperCut right
 upperCutExtensionality left right equivalent =
-  ErasedFunext.funext
+  funext
     (λ q →
-      ErasedPropext.propext
+      propext
         (upperIsProposition left q)
         (upperIsProposition right q)
         (upperForward equivalent q)
@@ -489,17 +482,17 @@ upperCutExtensionality left right equivalent =
 
 DedekindReal : Type
 DedekindReal =
-  ErasedQuotient._/_ DyadicCut DyadicCutEquivalent
+  _/_ DyadicCut DyadicCutEquivalent
 
 realFromCut : DyadicCut → DedekindReal
-realFromCut = ErasedQuotient.[_]
+realFromCut = [_]
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
   realFromCut left ≡ realFromCut right
 realFromCutRespectsEquivalence left right equivalent =
-  ErasedQuotient.resp equivalent
+  resp equivalent
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
@@ -1002,8 +995,8 @@ firstLabourShortage model initial = seek initial 0
     seek : ∀ {@0 j} → Economy → Nat → Delay Nat j
     seek state elapsed =
       if dyadicLessBool dyadicZero (labourShortage (labour state))
-      then PublicDelay.now elapsed
-      else PublicDelay.later
+      then Haskell.Extra.Delay.now elapsed
+      else Haskell.Extra.Delay.later
         (λ where .force → fmap suc (seek (economyNext model state) (suc elapsed)))
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
