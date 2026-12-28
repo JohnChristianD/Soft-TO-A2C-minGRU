@@ -4732,15 +4732,24 @@ module ReflectionAudit where
         (occs , (inOk , remCs)) = peelTel revTel copyFlags bcs
     in (reverseList occs , pok && bok && inOk && allZeroCounts remCs)
 
-  -- Keep mutually exclusive source clauses independent. Each Agda clause
-  -- has its own telescope of pattern-bound variables; distinct constructors
-  -- need not have matching binder counts or positional correspondence.
+  -- Reject a function with no clauses, but accept the empty tail after
+  -- its final clause. Keep each clause's telescope-local profile separate:
+  -- constructors may bind different numbers of variables.
   auditTopClauses : List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
   auditTopClauses _ _ [] = ([] , False)
   auditTopClauses _ _ (absurd-clause _ _ ∷ _) = ([] , False)
   auditTopClauses wl allowDup (clause tel ps body ∷ cs) =
     let (uses , ok1) = auditClauseBody wl allowDup tel ps body
-        (rest , okR) = auditTopClauses wl allowDup cs
+        (rest , okR) = auditTopClausesTail wl allowDup cs
+    in (uses ∷ rest , ok1 && okR)
+
+  auditTopClausesTail :
+    List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
+  auditTopClausesTail _ _ [] = ([] , True)
+  auditTopClausesTail _ _ (absurd-clause _ _ ∷ _) = ([] , False)
+  auditTopClausesTail wl allowDup (clause tel ps body ∷ cs) =
+    let (uses , ok1) = auditClauseBody wl allowDup tel ps body
+        (rest , okR) = auditTopClausesTail wl allowDup cs
     in (uses ∷ rest , ok1 && okR)
 
   mutual
@@ -5299,9 +5308,9 @@ module ReflectionAudit where
               refs = appendNames (refsClauses clauses) (refsPolType ty)
               polOK = auditPolType ty
           in if not polOK then
-               typeError (Refl.nameErr (quote auditPolType) ∷ Refl.nameErr fn ∷ [])
+               typeError (Refl.nameErr fn ∷ [])
              else if not affineOK then
-               typeError (Refl.nameErr (quote auditTopClauses) ∷ Refl.nameErr fn ∷ [])
+               typeError (Refl.nameErr fn ∷ [])
              else returnTC (occs , refs)
       caseFunction _ = typeError (Refl.nameErr fn ∷ [])
 
