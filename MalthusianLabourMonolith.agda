@@ -358,8 +358,8 @@ extensionally.
 record ResizedProposition : Type where
   constructor mkResizedProposition
   field
-    propositionCarrier : Set₁
-    propositionIsProp :
+    @0 propositionCarrier : Set₁
+    @0 propositionIsProp :
       ErasedPropext.Is-proposition propositionCarrier
 open ResizedProposition public
 
@@ -390,9 +390,6 @@ Trunc-is-proposition {A} left right =
           propositionIsProp P
             (left P eliminate)
             (right P eliminate)))
-
-{-# COMPILE AGDA2HS truncate #-}
-{-# COMPILE AGDA2HS Trunc-rec #-}
 
 dyadicLessBool : DyadicRational → DyadicRational → Bool
 dyadicLessBool left right =
@@ -473,6 +470,38 @@ record DyadicCutEquivalent
     @0 upperBackward :
       ∀ q → upperCut right q → upperCut left q
 open DyadicCutEquivalent public
+
+@0 cutEquivalentRefl :
+  ∀ cut → DyadicCutEquivalent cut cut
+cutEquivalentRefl cut =
+  mkDyadicCutEquivalent
+    (λ q member → member)
+    (λ q member → member)
+    (λ q member → member)
+    (λ q member → member)
+
+@0 cutEquivalentSym :
+  ∀ {left right} →
+  DyadicCutEquivalent left right →
+  DyadicCutEquivalent right left
+cutEquivalentSym equivalent =
+  mkDyadicCutEquivalent
+    (lowerBackward equivalent)
+    (lowerForward equivalent)
+    (upperBackward equivalent)
+    (upperForward equivalent)
+
+@0 cutEquivalentTrans :
+  ∀ {left middle right} →
+  DyadicCutEquivalent left middle →
+  DyadicCutEquivalent middle right →
+  DyadicCutEquivalent left right
+cutEquivalentTrans first second =
+  mkDyadicCutEquivalent
+    (λ q member → lowerForward second q (lowerForward first q member))
+    (λ q member → lowerBackward first q (lowerBackward second q member))
+    (λ q member → upperForward second q (upperForward first q member))
+    (λ q member → upperBackward first q (upperBackward second q member))
 
 @0 lowerCutExtensionality :
   ∀ left right →
@@ -559,7 +588,6 @@ open CertifiedDyadicReal public
 @0 certifiedDedekindReal : CertifiedDyadicReal → DedekindReal
 certifiedDedekindReal real = realFromCut (dedekindCut real)
 
-{-# COMPILE AGDA2HS DyadicCut #-}
 {-# COMPILE AGDA2HS CertifiedDyadicReal #-}
 
 {-
