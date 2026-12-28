@@ -1023,235 +1023,182 @@ module Metatheory where
           (RunsTo e (qPair idx x) v ->
            RunsTo (qSmn e idx) x v)
 
-  data Polarity : Set where
-    pos : Polarity
-    neg : Polarity
+  module Agda2HSAffineReflection where
 
-  infixr 7 _⊗_ _⊕_ _&_ _⅋_
-  infix  8 ↑_ ↓_ ¬⁺_ ¬⁻_
+    {-
+      Reflection-only affine usage certificates for Agda2HS roots.
 
-  data 𝕋 : Polarity -> Set where
-    _⊗_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
-    _⊕_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
-    _&_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
-    _⅋_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
-    𝟙         : 𝕋 pos
-    𝟘         : 𝕋 pos
-    linTop    : 𝕋 neg
-    linBottom : 𝕋 neg
-    ↑_        : 𝕋 pos -> 𝕋 neg
-    ↓_        : 𝕋 neg -> 𝕋 pos
-    ¬⁺_       : 𝕋 pos -> 𝕋 pos
-    ¬⁻_       : 𝕋 neg -> 𝕋 neg
+      Occur records support, not an arbitrary usage semiring:
+        □ = unused, ■ = used.
+      SplitOcc accepts (used, unused), (unused, used), and (unused, unused);
+      it rejects (used, used), so simultaneous premises cannot duplicate
+      an affine assumption.
+      JoinOcc combines exclusive additive branches; (used, used) is allowed
+      because only one branch executes on any path.
 
-  infix 9 ○_ ●_
+      This is a small affine support discipline for Agda2HS reflection.
+      It is not Wood–Atkey's generic semiring metatheory or its
+      renaming/substitution framework. Its focused formula shape is closer
+      to Trebor Huang's Zeilberger-style encoding.
+    -}
 
-  data T : Set where
-    ○_ : ∀ {p} -> 𝕋 p -> T
-    ●_ : ∀ {p} -> 𝕋 p -> T
-
-  infix 5 :-_
-
-  data J : Set where
-    :-_ : T -> J
-    #   : J
-
-  data Occur : Set where
-    ■ : Occur
-    □ : Occur
-
-  -- Multiplicative composition: simultaneous premises consume
-  -- disjoint portions of an affine context.
-  data SplitOcc : Occur -> Occur -> Occur -> Set where
-    spLR : SplitOcc ■ □ ■
-    spRL : SplitOcc □ ■ ■
-    sp00 : SplitOcc □ □ □
-
-  -- Additive alternatives: usage in either exclusive branch contributes
-  -- to the joined footprint of the whole case distinction.
-  data JoinOcc : Occur -> Occur -> Occur -> Set where
-    join00 : JoinOcc □ □ □
-    joinLR : JoinOcc ■ □ ■
-    joinRL : JoinOcc □ ■ ■
-    join11 : JoinOcc ■ ■ ■
-
-  joinOcc : Occur -> Occur -> Occur
-  joinOcc □ usage = usage
-  joinOcc ■ _ = ■
-
-  joinOcc-sound : ∀ left right -> JoinOcc left right (joinOcc left right)
-  joinOcc-sound □ □ = join00
-  joinOcc-sound □ ■ = joinRL
-  joinOcc-sound ■ □ = joinLR
-  joinOcc-sound ■ ■ = join11
-
-  joinOcc-idempotent : ∀ usage -> joinOcc usage usage ≡ usage
-  joinOcc-idempotent □ = refl
-  joinOcc-idempotent ■ = refl
-
-  joinOcc-commutative : ∀ left right -> joinOcc left right ≡ joinOcc right left
-  joinOcc-commutative □ □ = refl
-  joinOcc-commutative □ ■ = refl
-  joinOcc-commutative ■ □ = refl
-  joinOcc-commutative ■ ■ = refl
-
-  joinOcc-associative : ∀ first second third ->
-    joinOcc (joinOcc first second) third ≡
-    joinOcc first (joinOcc second third)
-  joinOcc-associative □ second third = refl
-  joinOcc-associative ■ second third = refl
-
-  infixl 6 _∷ᶜ_
-
-  data Ctx : Set where
-    ε    : Ctx
-    _∷ᶜ_ : Ctx -> (T × Occur) -> Ctx
-
-  -- Order-preserving insertion of an unused assumption at any stack position.
-  -- This is affine weakening without exchange.
-  data InsertCtx : Ctx -> T -> Ctx -> Set where
-    insertEnd : ∀ {g t} ->
-      InsertCtx g t (g ∷ᶜ (t , □))
-    insertUnder : ∀ {g g′ t x usage} ->
-      InsertCtx g t g′ ->
-      InsertCtx
-        (g ∷ᶜ (x , usage))
-        t
-        (g′ ∷ᶜ (x , usage))
-
-  allZero : Ctx -> Ctx
-  allZero ε              = ε
-  allZero (g ∷ᶜ (t , _)) = allZero g ∷ᶜ (t , □)
-
-  data _∋_ : Ctx -> T -> Set where
-    zVar : ∀ {g t u} -> (g ∷ᶜ (t , u)) ∋ t
-    sVar : ∀ {g t x u} -> g ∋ t -> (g ∷ᶜ (x , u)) ∋ t
-
-  markVar : ∀ {g t} -> g ∋ t -> Ctx
-  markVar (zVar {g} {t})    = allZero g ∷ᶜ (t , ■)
-  markVar (sVar {x = x} ix) = markVar ix ∷ᶜ (x , □)
-
-  data _⊎_≅_ : Ctx -> Ctx -> Ctx -> Set where
-    spNil  : ε ⊎ ε ≅ ε
-    spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
-             (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
-
-  -- Additive branch contexts retain stack order and join usage pointwise.
-  data JoinCtx : Ctx -> Ctx -> Ctx -> Set where
-    joinNil : JoinCtx ε ε ε
-    joinCons : ∀ {g1 g2 g3 t u1 u2 u3} ->
-      JoinCtx g1 g2 g3 -> JoinOcc u1 u2 u3 ->
-      JoinCtx
-        (g1 ∷ᶜ (t , u1))
-        (g2 ∷ᶜ (t , u2))
-        (g3 ∷ᶜ (t , u3))
-
-  joinAllZero : ∀ g -> JoinCtx (allZero g) (allZero g) (allZero g)
-  joinAllZero ε = joinNil
-  joinAllZero (g ∷ᶜ (t , usage)) = joinCons (joinAllZero g) join00
-
-  infix 4 _⊢_
-
-  data _⊢_ : Ctx -> J -> Set where
-    var        : ∀ {g t} (ix : g ∋ t) -> markVar ix ⊢ :- t
-    _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
-    affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
-    affineDropAt : ∀ {g g′ j t} ->
-      g ⊢ j -> InsertCtx g t g′ -> g′ ⊢ j
-    ⊢𝟙         : ε ⊢ :- (○ 𝟙)
-    -- linTop is true without using any assumption in the context.
-    ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
-    ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
-    ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
-    ⊢⊕₂        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ b) -> g ⊢ :- (○ (a ⊕ b))
-    ⊢&         : ∀ {g1 g2 g3} {a b : 𝕋 neg} ->
-                 g1 ⊢ :- (● a) -> g2 ⊢ :- (● b) ->
-                 JoinCtx g1 g2 g3 -> g3 ⊢ :- (● (a & b))
-    ⊢⅋         : ∀ {g} {a b : 𝕋 neg} -> ((g ∷ᶜ (○ (↓ a) , ■)) ∷ᶜ (○ (↓ b) , ■)) ⊢ # -> g ⊢ :- (● (a ⅋ b))
-    ⊢↑         : ∀ {g} {a : 𝕋 pos} -> (g ∷ᶜ (○ a , ■)) ⊢ # -> g ⊢ :- (○ (↑ a))
-    ⊢↓         : ∀ {g} {a : 𝕋 neg} -> (g ∷ᶜ (● a , ■)) ⊢ # -> g ⊢ :- (● (↓ a))
-
-  splitZeroL : (g : Ctx) -> allZero g ⊎ g ≅ g
-  splitZeroL ε              = spNil
-  splitZeroL (g ∷ᶜ (_ , □)) = spCons (splitZeroL g) sp00
-  splitZeroL (g ∷ᶜ (_ , ■)) = spCons (splitZeroL g) spRL
-
-
-  ctxFromOccs : List Occur -> Ctx
-  ctxFromOccs [] = ε
-  ctxFromOccs (usage ∷ usages) =
-    ctxFromOccs usages ∷ᶜ (○ 𝟙 , usage)
-
-  tensorOfOccs : List Occur -> 𝕋 pos
-  tensorOfOccs [] = 𝟙
-  tensorOfOccs (□ ∷ usages) = tensorOfOccs usages
-  tensorOfOccs (■ ∷ usages) = 𝟙 ⊗ tensorOfOccs usages
-
-  synthTensorProof :
-    (usages : List Occur) ->
-    ctxFromOccs usages ⊢ :- (○ tensorOfOccs usages)
-  synthTensorProof [] = ⊢𝟙
-  synthTensorProof (□ ∷ usages) = affineDrop (synthTensorProof usages)
-  synthTensorProof (■ ∷ usages) =
-    ⊢⊗ (var (zVar {g = ctxFromOccs usages} {t = ○ 𝟙} {u = ■}))
-       (affineDrop (synthTensorProof usages))
-       (spCons (splitZeroL (ctxFromOccs usages)) spLR)
-
-  mkAffCert :
-    (usages : List Occur) ->
-    Exists (List Occur)
-      (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
-  mkAffCert usages = witness usages (synthTensorProof usages)
-
-  AffineUseWitness : Set
-  AffineUseWitness =
-    Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
-
-  mkAffCerts : List (List Occur) -> List AffineUseWitness
-  mkAffCerts [] = []
-  mkAffCerts (usages ∷ rest) = mkAffCert usages ∷ mkAffCerts rest
-
-  -- Distinct branches may consume distinct affine assumptions.
-  affineWithDifferentBranchesLeft :
-    ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □)) ⊢ :- (● linTop)
-  affineWithDifferentBranchesLeft =
-    var
-      (sVar {x = ● linTop} {u = □}
-        (zVar {g = ε} {t = ● linTop} {u = ■}))
-
-  affineWithDifferentBranchesRight :
-    ((ε ∷ᶜ (● linTop , □)) ∷ᶜ (● linTop , ■)) ⊢ :- (● linTop)
-  affineWithDifferentBranchesRight =
-    var
-      (zVar
-        {g = ε ∷ᶜ (● linTop , □)}
-        {t = ● linTop}
-        {u = ■})
-
-  affineWithDifferentBranchesJoin :
-    JoinCtx
-      ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □))
-      ((ε ∷ᶜ (● linTop , □)) ∷ᶜ (● linTop , ■))
-      ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■))
-  affineWithDifferentBranchesJoin =
-    joinCons
-      {t = ● linTop} {u1 = □} {u2 = ■} {u3 = ■}
-      (joinCons
-        {t = ● linTop} {u1 = ■} {u2 = □} {u3 = ■}
-        joinNil joinLR)
-      joinRL
-
-  affineWithDifferentBranches :
-    ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■)) ⊢ :-
-      (● (linTop & linTop))
-  affineWithDifferentBranches =
-    ⊢& {g1 = ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □))}
-       {g2 = ((ε ∷ᶜ (● linTop , □)) ∷ᶜ (● linTop , ■))}
-       {g3 = ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■))}
-       {a = linTop} {b = linTop}
-       affineWithDifferentBranchesLeft
-       affineWithDifferentBranchesRight
-       affineWithDifferentBranchesJoin
+    data Polarity : Set where
+      pos : Polarity
+      neg : Polarity
+  
+    infixr 7 _⊗_ _⊕_ _&_ _⅋_
+    infix  8 ↑_ ↓_ ¬⁺_ ¬⁻_
+  
+    data 𝕋 : Polarity -> Set where
+      _⊗_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
+      _⊕_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
+      _&_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
+      _⅋_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
+      𝟙         : 𝕋 pos
+      𝟘         : 𝕋 pos
+      linTop    : 𝕋 neg
+      linBottom : 𝕋 neg
+      ↑_        : 𝕋 pos -> 𝕋 neg
+      ↓_        : 𝕋 neg -> 𝕋 pos
+      ¬⁺_       : 𝕋 pos -> 𝕋 pos
+      ¬⁻_       : 𝕋 neg -> 𝕋 neg
+  
+    infix 9 ○_ ●_
+  
+    data T : Set where
+      ○_ : ∀ {p} -> 𝕋 p -> T
+      ●_ : ∀ {p} -> 𝕋 p -> T
+  
+    infix 5 :-_
+  
+    data J : Set where
+      :-_ : T -> J
+      #   : J
+  
+    data Occur : Set where
+      ■ : Occur
+      □ : Occur
+  
+    -- Multiplicative composition: simultaneous premises consume
+    -- disjoint portions of an affine context.
+    data SplitOcc : Occur -> Occur -> Occur -> Set where
+      spLR : SplitOcc ■ □ ■
+      spRL : SplitOcc □ ■ ■
+      sp00 : SplitOcc □ □ □
+  
+    -- Additive alternatives: usage in either exclusive branch contributes
+    -- to the joined footprint of the whole case distinction.
+    data JoinOcc : Occur -> Occur -> Occur -> Set where
+      join00 : JoinOcc □ □ □
+      joinLR : JoinOcc ■ □ ■
+      joinRL : JoinOcc □ ■ ■
+      join11 : JoinOcc ■ ■ ■
+  
+    infixl 6 _∷ᶜ_
+  
+    data Ctx : Set where
+      ε    : Ctx
+      _∷ᶜ_ : Ctx -> (T × Occur) -> Ctx
+  
+    -- Order-preserving insertion of an unused assumption at any stack position.
+    -- This is affine weakening without exchange.
+    data InsertCtx : Ctx -> T -> Ctx -> Set where
+      insertEnd : ∀ {g t} ->
+        InsertCtx g t (g ∷ᶜ (t , □))
+      insertUnder : ∀ {g g′ t x usage} ->
+        InsertCtx g t g′ ->
+        InsertCtx
+          (g ∷ᶜ (x , usage))
+          t
+          (g′ ∷ᶜ (x , usage))
+  
+    allZero : Ctx -> Ctx
+    allZero ε              = ε
+    allZero (g ∷ᶜ (t , _)) = allZero g ∷ᶜ (t , □)
+  
+    data _∋_ : Ctx -> T -> Set where
+      zVar : ∀ {g t u} -> (g ∷ᶜ (t , u)) ∋ t
+      sVar : ∀ {g t x u} -> g ∋ t -> (g ∷ᶜ (x , u)) ∋ t
+  
+    markVar : ∀ {g t} -> g ∋ t -> Ctx
+    markVar (zVar {g} {t})    = allZero g ∷ᶜ (t , ■)
+    markVar (sVar {x = x} ix) = markVar ix ∷ᶜ (x , □)
+  
+    data _⊎_≅_ : Ctx -> Ctx -> Ctx -> Set where
+      spNil  : ε ⊎ ε ≅ ε
+      spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
+               (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
+  
+    -- Additive branch contexts retain stack order and join usage pointwise.
+    data JoinCtx : Ctx -> Ctx -> Ctx -> Set where
+      joinNil : JoinCtx ε ε ε
+      joinCons : ∀ {g1 g2 g3 t u1 u2 u3} ->
+        JoinCtx g1 g2 g3 -> JoinOcc u1 u2 u3 ->
+        JoinCtx
+          (g1 ∷ᶜ (t , u1))
+          (g2 ∷ᶜ (t , u2))
+          (g3 ∷ᶜ (t , u3))
+  
+    infix 4 _⊢_
+  
+    data _⊢_ : Ctx -> J -> Set where
+      var        : ∀ {g t} (ix : g ∋ t) -> markVar ix ⊢ :- t
+      _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
+      affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
+      affineDropAt : ∀ {g g′ j t} ->
+        g ⊢ j -> InsertCtx g t g′ -> g′ ⊢ j
+      ⊢𝟙         : ε ⊢ :- (○ 𝟙)
+      -- linTop is true without using any assumption in the context.
+      ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
+      ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
+      ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
+      ⊢⊕₂        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ b) -> g ⊢ :- (○ (a ⊕ b))
+      ⊢&         : ∀ {g1 g2 g3} {a b : 𝕋 neg} ->
+                   g1 ⊢ :- (● a) -> g2 ⊢ :- (● b) ->
+                   JoinCtx g1 g2 g3 -> g3 ⊢ :- (● (a & b))
+      ⊢⅋         : ∀ {g} {a b : 𝕋 neg} -> ((g ∷ᶜ (○ (↓ a) , ■)) ∷ᶜ (○ (↓ b) , ■)) ⊢ # -> g ⊢ :- (● (a ⅋ b))
+      ⊢↑         : ∀ {g} {a : 𝕋 pos} -> (g ∷ᶜ (○ a , ■)) ⊢ # -> g ⊢ :- (○ (↑ a))
+      ⊢↓         : ∀ {g} {a : 𝕋 neg} -> (g ∷ᶜ (● a , ■)) ⊢ # -> g ⊢ :- (● (↓ a))
+  
+    splitZeroL : (g : Ctx) -> allZero g ⊎ g ≅ g
+    splitZeroL ε              = spNil
+    splitZeroL (g ∷ᶜ (_ , □)) = spCons (splitZeroL g) sp00
+    splitZeroL (g ∷ᶜ (_ , ■)) = spCons (splitZeroL g) spRL
+  
+  
+    ctxFromOccs : List Occur -> Ctx
+    ctxFromOccs [] = ε
+    ctxFromOccs (usage ∷ usages) =
+      ctxFromOccs usages ∷ᶜ (○ 𝟙 , usage)
+  
+    tensorOfOccs : List Occur -> 𝕋 pos
+    tensorOfOccs [] = 𝟙
+    tensorOfOccs (□ ∷ usages) = tensorOfOccs usages
+    tensorOfOccs (■ ∷ usages) = 𝟙 ⊗ tensorOfOccs usages
+  
+    synthTensorProof :
+      (usages : List Occur) ->
+      ctxFromOccs usages ⊢ :- (○ tensorOfOccs usages)
+    synthTensorProof [] = ⊢𝟙
+    synthTensorProof (□ ∷ usages) = affineDrop (synthTensorProof usages)
+    synthTensorProof (■ ∷ usages) =
+      ⊢⊗ (var (zVar {g = ctxFromOccs usages} {t = ○ 𝟙} {u = ■}))
+         (affineDrop (synthTensorProof usages))
+         (spCons (splitZeroL (ctxFromOccs usages)) spLR)
+  
+    mkAffCert :
+      (usages : List Occur) ->
+      Exists (List Occur)
+        (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
+    mkAffCert usages = witness usages (synthTensorProof usages)
+  
+    AffineUseWitness : Set
+    AffineUseWitness =
+      Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
+  
+    mkAffCerts : List (List Occur) -> List AffineUseWitness
+    mkAffCerts [] = []
+    mkAffCerts (usages ∷ rest) = mkAffCert usages ∷ mkAffCerts rest
 
 
 open Metatheory public
@@ -3959,7 +3906,7 @@ record BendFunctionCertificate : Set where
     @0 certifiedFunction : Name
     -- One abstract witness per source clause. Clause telescopes can differ
     -- in length and binder structure, so their usage vectors stay separate.
-    @0 certifiedClauseUses : List AffineUseWitness
+    @0 certifiedClauseUses : List Metatheory.Agda2HSAffineReflection.AffineUseWitness
 
 record BendCertificate : Set where
   no-eta-equality
@@ -4115,6 +4062,9 @@ learnerBendManifest = record
 -}
 
 module ReflectionAudit where
+  open Metatheory.Agda2HSAffineReflection
+    using (Occur; ■; □; AffineUseWitness; mkAffCerts)
+
 
   infixl 1 _>>=TC_ _>>TC_
 
