@@ -7,6 +7,7 @@
 --no-fast-reduce
 --lossy-unification
 --double-check
+--confluence-check
 #-}
 
 module TheoremsMonolith where
