@@ -5341,7 +5341,7 @@ module ReflectionAudit where
              else returnTC (occs , refs)
       caseFunction _ = typeError (Refl.nameErr fn ∷ [])
 
-      caseDef : Definition -> TC (List Occur × List Name)
+      caseDef : Definition -> TC (List (List Occur) × List Name)
       caseDef (function _) =
         Refl.withReconstructed True (getDefinition fn) >>=TC caseFunction
       caseDef (data-type _ cs) =
