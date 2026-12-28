@@ -20,6 +20,9 @@ for the first labour-shortage period.
 --erased-propext
 --erased-quotients
 --confluence-check
+--erased-funext
+--erased-propext
+--erased-quotients
 #-}
 
 module MalthusianLabourMonolith where
@@ -29,6 +32,9 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
+open import Agda.Builtin.Erased.Funext using (funext)
+open import Agda.Builtin.Erased.Propext using (propext)
+open import Agda.Builtin.Erased.Quotient using (_/_; [_]; resp; set; qrec)
 open import Haskell.Prim using (itsTrue)
 
 import Agda.Builtin.Erased.Funext as ErasedFunext
@@ -39,6 +45,7 @@ module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
 module PublicThunk = Haskell.Prim.Thunk
 module PublicDelay = Haskell.Extra.Delay
+module PublicErasedQuotient = Agda.Builtin.Erased.Quotient
 
 {-
 ==============================================================================
