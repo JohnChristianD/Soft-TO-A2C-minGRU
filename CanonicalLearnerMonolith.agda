@@ -15,13 +15,13 @@
 
 module CanonicalLearnerMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi)
+open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Primitive.Cubical public
+open import Agda.Cubical.Primitive public
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
