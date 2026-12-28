@@ -188,21 +188,27 @@ open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
 
-pow2Integer : Integer → Integer
-pow2Integer n =
-  if n == 0
-  then 1
-  else 2 * pow2Integer (n - 1)
+private
+  pow2Integer : Integer → Integer
+  pow2Integer n =
+    if n == 0
+    then 1
+    else 2 * pow2Integer (n - 1)
 
-{-# COMPILE AGDA2HS pow2Integer #-}
+  {-# COMPILE AGDA2HS pow2Integer #-}
+
+pow2Natural : Nat → Integer
+pow2Natural n = pow2Integer (fromNat n)
+
+{-# COMPILE AGDA2HS pow2Natural #-}
 
 dyadicAdd : DyadicRational → DyadicRational → DyadicRational
 dyadicAdd left right =
   dyadicRational
     (dyadicNumeratorValue left *
-       pow2Integer (fromNat (denominatorPower right)) +
+       pow2Natural (denominatorPower right) +
      dyadicNumeratorValue right *
-       pow2Integer (fromNat (denominatorPower left)))
+       pow2Natural (denominatorPower left))
     (denominatorPower left + denominatorPower right)
 
 dyadicNegate : DyadicRational → DyadicRational
@@ -255,7 +261,7 @@ record CobbDouglasElasticity : Type where
     @0 elasticityBelowOne :
       IsTrue
         (fromNat elasticityNumerator <
-         pow2Integer (fromNat elasticityScale))
+         pow2Natural elasticityScale)
 open CobbDouglasElasticity public
 
 {-# COMPILE AGDA2HS CobbDouglasElasticity #-}
