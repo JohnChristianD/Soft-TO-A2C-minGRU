@@ -9,7 +9,6 @@
 --no-termination-check
 --lossy-unification
 --double-check
---no-level-universe
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
