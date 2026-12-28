@@ -310,10 +310,10 @@ Trunc-rec :
   (A → B) →
   Trunc A →
   B
-Trunc-rec prop f =
+Trunc-rec isProp f =
   ErasedQuotient.qrec _ f
-    (λ _ → prop _ _)
-    (λ _ → IsPropositionToSet prop)
+    (λ _ → isProp _ _)
+    (λ _ → IsPropositionToSet isProp)
 
 @0 Trunc-is-proposition :
   ∀ {ℓ} {A : Set ℓ} →
