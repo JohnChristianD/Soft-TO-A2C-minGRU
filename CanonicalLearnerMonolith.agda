@@ -1107,6 +1107,18 @@ module Metatheory where
     ε    : Ctx
     _∷ᶜ_ : Ctx -> (T × Occur) -> Ctx
 
+  -- Order-preserving insertion of an unused assumption at any stack position.
+  -- This is affine weakening without exchange.
+  data InsertCtx : Ctx -> T -> Ctx -> Set where
+    insertEnd : ∀ {g t} ->
+      InsertCtx g t (g ∷ᶜ (t , □))
+    insertUnder : ∀ {g g′ t x usage} ->
+      InsertCtx g t g′ ->
+      InsertCtx
+        (g ∷ᶜ (x , usage))
+        t
+        (g′ ∷ᶜ (x , usage))
+
   allZero : Ctx -> Ctx
   allZero ε              = ε
   allZero (g ∷ᶜ (t , _)) = allZero g ∷ᶜ (t , □)
@@ -1144,6 +1156,8 @@ module Metatheory where
     var        : ∀ {g t} (ix : g ∋ t) -> markVar ix ⊢ :- t
     _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
     affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
+    affineDropAt : ∀ {g g′ j t} ->
+      g ⊢ j -> InsertCtx g t g′ -> g′ ⊢ j
     ⊢𝟙         : ε ⊢ :- (○ 𝟙)
     -- linTop is true without using any assumption in the context.
     ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
