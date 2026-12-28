@@ -240,9 +240,9 @@ dyadicFromInteger value = dyadicRational value zero
 DyadicRationalEquivalent left right =
   IsTrue
     (dyadicNumeratorValue left *
-       pow2Integer (fromNat (denominatorPower right)) ==
+       pow2Natural (denominatorPower right) ==
      dyadicNumeratorValue right *
-       pow2Integer (fromNat (denominatorPower left)))
+       pow2Natural (denominatorPower left))
 
 {-# COMPILE AGDA2HS dyadicAdd #-}
 {-# COMPILE AGDA2HS dyadicNegate #-}
