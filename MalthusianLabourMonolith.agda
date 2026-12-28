@@ -192,8 +192,12 @@ pow2Nat : Nat → Nat
 pow2Nat zero    = 1
 pow2Nat (suc n) = 2 * pow2Nat n
 
+{-# COMPILE AGDA2HS pow2Nat #-}
+
 maxNat : Nat → Nat → Nat
 maxNat left right = if left <= right then right else left
+
+{-# COMPILE AGDA2HS maxNat #-}
 
 dyadicScaleNumerator : DyadicRational → Nat → Integer
 dyadicScaleNumerator value targetScale =
