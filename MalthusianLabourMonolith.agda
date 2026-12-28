@@ -1,10 +1,11 @@
 {-
 Constructive Malthusian model with labour-capacity accounting.
 
-The options and Agda2HS base imports match CanonicalLearnerMonolith.
+The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
-Delay is reserved for an unbounded search for the first labour-shortage
-period, with a HasResult witness required to extract its index.
+Delay is used only for the unbounded first-labour-shortage search, whose
+result requires a HasResult witness. Erased quotients imply erased funext;
+propext remains independently required for cut extensionality.
 -}
 {-# OPTIONS
 --erasure
@@ -25,9 +26,9 @@ period, with a HasResult witness required to extract its index.
 module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Extra.Sigma public
+open import Haskell.Extra.Sigma public using (Σ; Σ-syntax)
 open import Haskell.Prim.Thunk public hiding (↑_)
-open import Haskell.Extra.Delay public
+open import Haskell.Extra.Delay public using (Delay; HasResult; runDelay)
 
 open import Agda.Builtin.Erased.Funext public using (funext)
 open import Agda.Builtin.Erased.Propext public using (Is-proposition; propext)
