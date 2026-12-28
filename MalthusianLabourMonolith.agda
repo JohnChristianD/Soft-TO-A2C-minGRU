@@ -616,9 +616,7 @@ economyTrajectory :
   EconomyStream i
 economyTrajectory flow state =
   economyCons state
-    (λ where .force →
-      economyTrajectory flow
-        (advanceEconomy state (flow state)))
+    (λ where .force → economyTrajectory flow (advanceEconomy state (flow state)))
 
 {-# COMPILE AGDA2HS economyTrajectory #-}
 
@@ -632,13 +630,7 @@ firstLabourShortage flow initial = seek initial 0
     seek : ∀ {@0 j} → Economy → Nat → Delay Nat j
     seek state elapsed =
       if labourShortage (labour state) == 0
-      then
-        PublicDelay.later
-          (λ where .force →
-            fmap suc
-              (seek
-                (advanceEconomy state (flow state))
-                (suc elapsed)))
+      then PublicDelay.later (λ where .force → fmap suc (seek (advanceEconomy state (flow state)) (suc elapsed)))
       else PublicDelay.now elapsed
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
@@ -674,13 +666,10 @@ open MalthusianModel public
 malthusianTrajectory :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianTrajectory model state =
-  malthusianCons
-    state
-    (realFrame model (realParameters model) state)
-    (λ where .force →
-      let frame = realFrame model (realParameters model) state
-      in malthusianTrajectory model
-           (advanceEconomy state (periodFlow model state frame)))
+  malthusianCons state (realFrame model (realParameters model) state)
+    (λ where .force → malthusianTrajectory model
+      (advanceEconomy state
+        (periodFlow model state (realFrame model (realParameters model) state))))
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
 {-# COMPILE AGDA2HS malthusianTrajectory #-}
