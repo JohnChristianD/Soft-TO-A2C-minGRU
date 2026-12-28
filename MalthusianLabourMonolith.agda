@@ -121,12 +121,12 @@ I. ON-DEMAND DYADIC REALS
 ==============================================================================
 
 A DyadicReal is an integer part followed by an infinite binary digit stream.
-The tail is delayed by Haskell.Prim.Thunk. No quotient of functions or
-extensional equality is used.
+The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
+returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
-At precision n, binaryNumeratorFrom returns an integer Nₙ. The represented
-real is enclosed by [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ]. Each next digit refines the
-interval to one of its two dyadic halves.
+The proof layer below pairs a runtime observer with a Dedekind cut and an
+erased realization certificate. Extensional equality identifies cuts that
+have the same lower and upper predicates.
 
 This represents constructive reals supplied by computable binary expansions.
 It does not claim that every abstract Bishop real has such a computable
@@ -369,10 +369,10 @@ Trunc A =
   (A → propositionCarrier P) →
   propositionCarrier P
 
-truncate : A → Trunc A
+@0 truncate : A → Trunc A
 truncate value P eliminate = eliminate value
 
-Trunc-rec :
+@0 Trunc-rec :
   (P : ResizedProposition) →
   (A → propositionCarrier P) →
   Trunc A →
@@ -946,10 +946,8 @@ is forced only when requested. This proves productive infinite-time
 representation, not convergence or eventual crisis.
 
 Delay is useful for a different operation: searching for the first period
-in which labour demand exceeds capacity. The result can diverge when no
-such period exists. Extracting a result requires HasResult evidence through
-Haskell.Extra.Delay.runDelay; no Markov principle or classical existence
-conversion is built in.
+in which labour demand exceeds capacity. The search may run forever when no shortage occurs. Extracting a result
+requires a HasResult witness through Haskell.Extra.Delay.runDelay.
 -}
 
 firstLabourShortage :
@@ -995,21 +993,16 @@ record MalthusianModel : Type where
     periodFlow     : Economy → MalthusianRealFrame → PeriodFlow
 open MalthusianModel public
 
-malthusianNext :
-  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
-malthusianNext model state =
-  let frame = realFrame model (realParameters model) state
-  in malthusianTrajectory model
-       (advanceEconomy state (periodFlow model state frame))
-
 malthusianTrajectory :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianTrajectory model state =
-  malthusianCons state (realFrame model (realParameters model) state)
-    (λ where .force → malthusianNext model state)
+  let frame = realFrame model (realParameters model) state
+  in malthusianCons state frame
+       (λ where .force →
+         malthusianTrajectory model
+           (advanceEconomy state (periodFlow model state frame)))
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
-{-# COMPILE AGDA2HS malthusianNext #-}
 {-# COMPILE AGDA2HS malthusianTrajectory #-}
 
 {-
