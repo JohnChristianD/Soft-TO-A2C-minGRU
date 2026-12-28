@@ -9,6 +9,7 @@
 --no-termination-check
 --lossy-unification
 --double-check
+--confluence-check
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -3801,7 +3802,7 @@ module ReflectionAudit where
     nameMember nm (trustedPrimitives learnerBendManifest) ||
     nameMember nm (trustedInstances learnerBendManifest) ||
     nameMember nm (trustedUniverses learnerBendManifest) ||
-    primQNameEquality nm (quote Level)
+    primQNameEquality nm (quote Agda.Primitive.Level)
 
   {-
     One hereditary occurrence scan defines the small/big frontier. Every
@@ -4015,7 +4016,7 @@ module ReflectionAudit where
   trustedPrimitive nm = nameMember nm (trustedPrimitives learnerBendManifest)
 
   isUniverseTypeName : Name -> Bool
-  isUniverseTypeName nm = primQNameEquality nm (quote Level)
+  isUniverseTypeName nm = primQNameEquality nm (quote Agda.Primitive.Level)
 
   trustedInstance : Name -> Bool
   trustedInstance nm = nameMember nm (trustedInstances learnerBendManifest)
@@ -4044,7 +4045,7 @@ module ReflectionAudit where
     (isRawDup fn && nameMember fn adapters)
 
   @0 levelUniverseIsAnAuditLeaf :
-    isLeafAllowed [] (quote Level) (quote Level) ≡ True
+    isLeafAllowed [] (quote Agda.Primitive.Level) (quote Agda.Primitive.Level) ≡ True
   levelUniverseIsAnAuditLeaf = refl
 
   @0 existingEqClassIsAnAuditLeaf :
@@ -4524,7 +4525,7 @@ module ReflectionAudit where
         else auditValTypeArgs es
 
     isLevelTypeDomain : Term -> Bool
-    isLevelTypeDomain (def nm []) = primQNameEquality nm (quote Level)
+    isLevelTypeDomain (def nm []) = primQNameEquality nm (quote Agda.Primitive.Level)
     isLevelTypeDomain _ = False
 
     isDataTypeParameterDomain : Term -> Bool
