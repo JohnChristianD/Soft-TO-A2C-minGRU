@@ -949,10 +949,10 @@ economyNext model state =
 
 firstLabourShortageFrom :
   ∀ {@0 i} → MalthusianModel → Economy → Nat → Delay Nat i
-firstLabourShortageFrom model state elapsed =
+firstLabourShortageFrom {i = i} model state elapsed =
   if dyadicLessBool dyadicZero (labourShortage (labour state))
   then Haskell.Extra.Delay.now elapsed
-  else Haskell.Extra.Delay.later
+  else Haskell.Extra.Delay.later {i = i}
     (λ where .force {j} → firstLabourShortageFrom {i = j} model (economyNext model state) (suc elapsed))
 
 {-# COMPILE AGDA2HS firstLabourShortageFrom #-}
