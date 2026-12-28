@@ -20,7 +20,6 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 
-module PublicAgdaPrimitive = Agda.Primitive
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
 module PublicThunk = Haskell.Prim.Thunk
@@ -885,342 +884,16 @@ withAffPair (MkAffPair x y) k = k x y
 
 {-
   ============================================================================
-  SECTION I.A. METATHEORY CORE (SMN)
+  SECTION I.A. REFLECTION-ONLY AFFINE FOOTPRINT
   ============================================================================
+
+  ReflectionAudit emits one per-clause binder-usage profile. Its scan enforces
+  the affine bound; these markers are retained only in the erased certificate.
 -}
 
-module Metatheory where
-
-  @0 eqSym : ∀ {a : Set} {x y : a} -> x ≡ y -> y ≡ x
-  eqSym refl = refl
-
-  @0 eqTrans : ∀ {a : Set} {x y z : a} -> x ≡ y -> y ≡ z -> x ≡ z
-  eqTrans refl q = q
-
-  {-
-    BendTT's Rwt: the sole proof-directed equality transport.
-    Its refl computation is definitional; it is not a global rewrite rule.
-  -}
-  @0 bendRwt :
-    ∀ {a : Set} (P : a -> Set) {x y : a} ->
-      x ≡ y -> P x -> P y
-  bendRwt _ refl px = px
-
-  data Bot : Set where
-
-  record Exists (dom : Set) (pred : dom -> Set) : Set where
-    no-eta-equality
-    constructor witness
-    field
-      val : dom
-      prf : pred val
-
-  data StepRes : Set where
-    halt    : Nat -> StepRes
-    pending : StepRes
-
-  {-
-    The only code-level metatheory assumption: a partial evaluator on codes,
-    a pairing operation, and the s-m-n specialization equation. Its payload
-    is erased from the generated Haskell.
-  -}
-  record SMNOnCodes : Set where
-    no-eta-equality
-    constructor mkSMNOnCodes
-    field
-      codeStep : Nat -> Nat -> Nat -> StepRes
-      codeSMN : Nat -> Nat -> Nat
-      codePair : Nat -> Nat -> Nat
-      codeZero : ∀ e x -> codeStep e x zero ≡ pending
-      codeSMNRule :
-        ∀ e idx x fuel ->
-        codeStep (codeSMN e idx) x (suc fuel) ≡
-        codeStep e (codePair idx x) fuel
-
-  postulate
-    smnOnCodes : SMNOnCodes
-
-  qStep : Nat -> Nat -> Nat -> StepRes
-  qStep = SMNOnCodes.codeStep smnOnCodes
-
-  qSmn : Nat -> Nat -> Nat
-  qSmn = SMNOnCodes.codeSMN smnOnCodes
-
-  qPair : Nat -> Nat -> Nat
-  qPair = SMNOnCodes.codePair smnOnCodes
-
-  RunsTo : Nat -> Nat -> Nat -> Set
-  RunsTo e x v = Exists Nat (λ fuel → qStep e x fuel ≡ halt v)
-
-  qStepZero : ∀ e x -> qStep e x zero ≡ pending
-  qStepZero e x = SMNOnCodes.codeZero smnOnCodes e x
-
-  qStepSmnRule :
-    ∀ e idx x fuel ->
-    qStep (qSmn e idx) x (suc fuel) ≡
-    qStep e (qPair idx x) fuel
-  qStepSmnRule e idx x fuel =
-    SMNOnCodes.codeSMNRule smnOnCodes e idx x fuel
-
-  pending≢halt : ∀ {v} -> pending ≡ halt v -> Bot
-  pending≢halt ()
-
-  @0 qStepZeroCannotHalt :
-    ∀ e x v -> qStep e x zero ≡ halt v -> Bot
-  qStepZeroCannotHalt e x v impossible =
-    pending≢halt (eqTrans (eqSym (qStepZero e x)) impossible)
-
-  botElim : ∀ {@0 a : Set} -> Bot -> a
-  botElim ()
-  qStepSmn :
-    ∀ e idx x v ->
-    AffPair
-      (RunsTo (qSmn e idx) x v ->
-       RunsTo e (qPair idx x) v)
-      (RunsTo e (qPair idx x) v ->
-       RunsTo (qSmn e idx) x v)
-  qStepSmn e idx x v = MkAffPair fwd bwd
-    where
-      eqSymRelevant : ∀ {a : Set} {left right : a} ->
-        left ≡ right -> right ≡ left
-      eqSymRelevant refl = refl
-
-      eqTransRelevant :
-        ∀ {a : Set} {left middle right : a} ->
-        left ≡ middle -> middle ≡ right -> left ≡ right
-      eqTransRelevant refl next = next
-
-      fwd : RunsTo (qSmn e idx) x v -> RunsTo e (qPair idx x) v
-      fwd p with Exists.val p | Exists.prf p
-      ... | zero | eq =
-        botElim
-          (pending≢halt
-            (eqTransRelevant
-              (eqSymRelevant (qStepZero (qSmn e idx) x)) eq))
-      ... | suc k | eq =
-        witness k
-          (eqTransRelevant
-            (eqSymRelevant (qStepSmnRule e idx x k)) eq)
-
-      bwd : RunsTo e (qPair idx x) v -> RunsTo (qSmn e idx) x v
-      bwd p =
-        witness
-          (suc (Exists.val p))
-          (eqTransRelevant
-            (qStepSmnRule e idx x (Exists.val p))
-            (Exists.prf p))
-
-  record CanonicalLearnerSemantics : Set where
-    no-eta-equality
-    constructor mkCanonicalLearnerSemantics
-    field
-      semanticsSMN :
-        ∀ e idx x v ->
-        AffPair
-          (RunsTo (qSmn e idx) x v ->
-           RunsTo e (qPair idx x) v)
-          (RunsTo e (qPair idx x) v ->
-           RunsTo (qSmn e idx) x v)
-
-  module Agda2HSAffineReflection where
-
-    {-
-      Reflection-only affine usage certificates for Agda2HS roots.
-
-      Occur records support, not an arbitrary usage semiring:
-        □ = unused, ■ = used.
-      SplitOcc accepts (used, unused), (unused, used), and (unused, unused);
-      it rejects (used, used), so simultaneous premises cannot duplicate
-      an affine assumption.
-      JoinOcc combines exclusive additive branches; (used, used) is allowed
-      because only one branch executes on any path.
-
-      This is a small affine support discipline for Agda2HS reflection.
-      It is not Wood–Atkey's generic semiring metatheory or its
-      renaming/substitution framework. Its focused formula shape is closer
-      to Trebor Huang's Zeilberger-style encoding.
-    -}
-
-    data Polarity : Set where
-      pos : Polarity
-      neg : Polarity
-  
-    infixr 7 _⊗_ _⊕_ _&_ _⅋_
-    infix  8 ↑_ ↓_ ¬⁺_ ¬⁻_
-  
-    data 𝕋 : Polarity -> Set where
-      _⊗_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
-      _⊕_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
-      _&_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
-      _⅋_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
-      𝟙         : 𝕋 pos
-      𝟘         : 𝕋 pos
-      linTop    : 𝕋 neg
-      linBottom : 𝕋 neg
-      ↑_        : 𝕋 pos -> 𝕋 neg
-      ↓_        : 𝕋 neg -> 𝕋 pos
-      ¬⁺_       : 𝕋 pos -> 𝕋 pos
-      ¬⁻_       : 𝕋 neg -> 𝕋 neg
-  
-    infix 9 ○_ ●_
-  
-    data T : Set where
-      ○_ : ∀ {p} -> 𝕋 p -> T
-      ●_ : ∀ {p} -> 𝕋 p -> T
-  
-    infix 5 :-_
-  
-    data J : Set where
-      :-_ : T -> J
-      #   : J
-  
-    data Occur : Set where
-      ■ : Occur
-      □ : Occur
-  
-    -- Multiplicative composition: simultaneous premises consume
-    -- disjoint portions of an affine context.
-    data SplitOcc : Occur -> Occur -> Occur -> Set where
-      spLR : SplitOcc ■ □ ■
-      spRL : SplitOcc □ ■ ■
-      sp00 : SplitOcc □ □ □
-  
-    -- Additive alternatives: usage in either exclusive branch contributes
-    -- to the joined footprint of the whole case distinction.
-    data JoinOcc : Occur -> Occur -> Occur -> Set where
-      join00 : JoinOcc □ □ □
-      joinLR : JoinOcc ■ □ ■
-      joinRL : JoinOcc □ ■ ■
-      join11 : JoinOcc ■ ■ ■
-  
-    infixl 6 _∷ᶜ_
-  
-    data Ctx : Set where
-      ε    : Ctx
-      _∷ᶜ_ : Ctx -> (T × Occur) -> Ctx
-  
-    -- Order-preserving insertion of an unused assumption at any stack position.
-    -- This is affine weakening without exchange.
-    data InsertCtx : Ctx -> T -> Ctx -> Set where
-      insertEnd : ∀ {g t} ->
-        InsertCtx g t (g ∷ᶜ (t , □))
-      insertUnder : ∀ {g g′ t x usage} ->
-        InsertCtx g t g′ ->
-        InsertCtx
-          (g ∷ᶜ (x , usage))
-          t
-          (g′ ∷ᶜ (x , usage))
-  
-    allZero : Ctx -> Ctx
-    allZero ε              = ε
-    allZero (g ∷ᶜ (t , _)) = allZero g ∷ᶜ (t , □)
-  
-    data _∋_ : Ctx -> T -> Set where
-      zVar : ∀ {g t u} -> (g ∷ᶜ (t , u)) ∋ t
-      sVar : ∀ {g t x u} -> g ∋ t -> (g ∷ᶜ (x , u)) ∋ t
-  
-    markVar : ∀ {g t} -> g ∋ t -> Ctx
-    markVar (zVar {g} {t})    = allZero g ∷ᶜ (t , ■)
-    markVar (sVar {x = x} ix) = markVar ix ∷ᶜ (x , □)
-  
-    data _⊎_≅_ : Ctx -> Ctx -> Ctx -> Set where
-      spNil  : ε ⊎ ε ≅ ε
-      spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
-               (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
-  
-    -- Additive branch contexts retain stack order and join usage pointwise.
-    data JoinCtx : Ctx -> Ctx -> Ctx -> Set where
-      joinNil : JoinCtx ε ε ε
-      joinCons : ∀ {g1 g2 g3 t u1 u2 u3} ->
-        JoinCtx g1 g2 g3 -> JoinOcc u1 u2 u3 ->
-        JoinCtx
-          (g1 ∷ᶜ (t , u1))
-          (g2 ∷ᶜ (t , u2))
-          (g3 ∷ᶜ (t , u3))
-  
-    infix 4 _⊢_
-  
-    data _⊢_ : Ctx -> J -> Set where
-      var        : ∀ {g t} (ix : g ∋ t) -> markVar ix ⊢ :- t
-      _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
-      affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
-      affineDropAt : ∀ {g g′ j t} ->
-        g ⊢ j -> InsertCtx g t g′ -> g′ ⊢ j
-      ⊢𝟙         : ε ⊢ :- (○ 𝟙)
-      -- linTop is true without using any assumption in the context.
-      ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
-      ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
-      ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
-      ⊢⊕₂        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ b) -> g ⊢ :- (○ (a ⊕ b))
-      ⊢&         : ∀ {g1 g2 g3} {a b : 𝕋 neg} ->
-                   g1 ⊢ :- (● a) -> g2 ⊢ :- (● b) ->
-                   JoinCtx g1 g2 g3 -> g3 ⊢ :- (● (a & b))
-      ⊢⅋         : ∀ {g} {a b : 𝕋 neg} -> ((g ∷ᶜ (○ (↓ a) , ■)) ∷ᶜ (○ (↓ b) , ■)) ⊢ # -> g ⊢ :- (● (a ⅋ b))
-      ⊢↑         : ∀ {g} {a : 𝕋 pos} -> (g ∷ᶜ (○ a , ■)) ⊢ # -> g ⊢ :- (○ (↑ a))
-      ⊢↓         : ∀ {g} {a : 𝕋 neg} -> (g ∷ᶜ (● a , ■)) ⊢ # -> g ⊢ :- (● (↓ a))
-  
-    splitZeroL : (g : Ctx) -> allZero g ⊎ g ≅ g
-    splitZeroL ε              = spNil
-    splitZeroL (g ∷ᶜ (_ , □)) = spCons (splitZeroL g) sp00
-    splitZeroL (g ∷ᶜ (_ , ■)) = spCons (splitZeroL g) spRL
-  
-  
-    ctxFromOccs : List Occur -> Ctx
-    ctxFromOccs [] = ε
-    ctxFromOccs (usage ∷ usages) =
-      ctxFromOccs usages ∷ᶜ (○ 𝟙 , usage)
-  
-    tensorOfOccs : List Occur -> 𝕋 pos
-    tensorOfOccs [] = 𝟙
-    tensorOfOccs (□ ∷ usages) = tensorOfOccs usages
-    tensorOfOccs (■ ∷ usages) = 𝟙 ⊗ tensorOfOccs usages
-  
-    synthTensorProof :
-      (usages : List Occur) ->
-      ctxFromOccs usages ⊢ :- (○ tensorOfOccs usages)
-    synthTensorProof [] = ⊢𝟙
-    synthTensorProof (□ ∷ usages) = affineDrop (synthTensorProof usages)
-    synthTensorProof (■ ∷ usages) =
-      ⊢⊗ (var (zVar {g = ctxFromOccs usages} {t = ○ 𝟙} {u = ■}))
-         (affineDrop (synthTensorProof usages))
-         (spCons (splitZeroL (ctxFromOccs usages)) spLR)
-  
-    mkAffCert :
-      (usages : List Occur) ->
-      Exists (List Occur)
-        (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
-    mkAffCert usages = witness usages (synthTensorProof usages)
-  
-    AffineUseWitness : Set
-    AffineUseWitness =
-      Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
-  
-    mkAffCerts : List (List Occur) -> List AffineUseWitness
-    mkAffCerts [] = []
-    mkAffCerts (usages ∷ rest) = mkAffCert usages ∷ mkAffCerts rest
-
-
-open Metatheory public
-
-open CanonicalLearnerSemantics public
-
-canonicalLearnerSemantics : CanonicalLearnerSemantics
-canonicalLearnerSemantics =
-  mkCanonicalLearnerSemantics qStepSmn
-
-
-@0 split2Spec :
-  ∀ {@0 a b : Set}
-    (duplicate : a -> a × a) ->
-    (∀ x -> duplicate x ≡ (x , x)) ->
-    (x : a) -> (k : a -> a -> b) ->
-    split2 duplicate x k ≡ k x x
-split2Spec duplicate duplicateSpec x k =
-  bendRwt (λ p -> withPair p k ≡ k x x)
-    (eqSym (duplicateSpec x)) refl
-
-
-
+data Occur : Set where
+  ■ : Occur
+  □ : Occur
 
 
 {-
@@ -3857,18 +3530,16 @@ stepModelRaw h model key0 key1 episode stepIndex noiseSite
 
 
 stepModelConnected :
-  (@0 semantics : CanonicalLearnerSemantics) ->
   Hyper ->
   Int -> Int -> Nat -> Nat -> Nat ->
   List Int -> Int ->
   Bool -> Model -> ModelStepResult
-stepModelConnected _ h key0 key1 episode stepIndex noiseSite
+stepModelConnected h key0 key1 episode stepIndex noiseSite
   observation reward terminal model =
   stepModelRaw h model key0 key1 episode stepIndex noiseSite
     observation reward terminal
 
 stepModelConnectedCRN :
-  (@0 semantics : CanonicalLearnerSemantics) ->
   Hyper ->
   Int -> Int -> Nat -> Nat -> Nat ->
   List Int -> Int ->
@@ -3886,14 +3557,10 @@ record BendManifest : Set where
     runtimeRoots : List Name
     reusableDataTypes : List Name
     cotangentRoots : List Name
-    trustedAxioms : List Name
-    trustedMetatheoryAxioms : List Name
     trustedPrimitives : List Name
     trustedInstances : List Name
     trustedUniverses : List Name
     erasedConstraints : List Name
-    rewriteRules : List Name
-    metatheorySymbols : List Name
     copyPolicy : List (Name × Name)
 
 open BendManifest public
@@ -3903,9 +3570,8 @@ record BendFunctionCertificate : Set where
   constructor mkBendFunctionCertificate
   field
     @0 certifiedFunction : Name
-    -- One abstract witness per source clause. Clause telescopes can differ
-    -- in length and binder structure, so their usage vectors stay separate.
-    @0 certifiedClauseUses : List Metatheory.Agda2HSAffineReflection.AffineUseWitness
+    -- One erased per-clause binder-usage profile from the reflected scan.
+    @0 certifiedClauseUses : List (List Occur)
 
 record BendCertificate : Set where
   no-eta-equality
@@ -3914,9 +3580,6 @@ record BendCertificate : Set where
     @0 certifiedRoots : List BendFunctionCertificate
     @0 certifiedRuntimeClosure : List Name
     @0 certifiedCotangentClosure : List Name
-    @0 certifiedRewriteRules : List Name
-    @0 certifiedMetatheoryAxioms : List Name
-    @0 certifiedMetatheorySymbols : List Name
 
 
 learnerBendManifest : BendManifest
@@ -3961,10 +3624,6 @@ learnerBendManifest = record
   ; cotangentRoots =
       quote minGruSequenceCotangents
       ∷ quote pufferEncoderCotangents
-      ∷ []
-  ; trustedAxioms = []
-  ; trustedMetatheoryAxioms =
-        quote smnOnCodes
       ∷ []
   ; trustedPrimitives =
       quote Haskell.Prelude.Num._+_
@@ -4025,25 +3684,6 @@ learnerBendManifest = record
   ; erasedConstraints =
       quote IsTrue
       ∷ []
-  ; rewriteRules =
-      quote qStepZero
-      ∷ quote qStepSmnRule
-      ∷ []
-  ; metatheorySymbols =
-        quote wordBitwise
-      ∷ quote integerLog2Kernel
-      ∷ quote integerLog2
-      ∷ quote fixedLogPositiveFromLog2
-      ∷ quote fixedLogPositive
-      ∷ quote SMNOnCodes
-      ∷ quote smnOnCodes
-      ∷ quote qStep
-      ∷ quote qSmn
-      ∷ quote qPair
-      ∷ quote RunsTo
-      ∷ quote qStepSmn
-      ∷ quote canonicalLearnerSemantics
-      ∷ []
   ; copyPolicy =
       (quote split2 , quote dupInt)
       ∷ (quote split2 , quote dupInteger)
@@ -4061,8 +3701,6 @@ learnerBendManifest = record
 -}
 
 module ReflectionAudit where
-  open Metatheory.Agda2HSAffineReflection
-    using (Occur; ■; □; AffineUseWitness; mkAffCerts)
 
 
   infixl 1 _>>=TC_ _>>TC_
@@ -4373,9 +4011,6 @@ module ReflectionAudit where
   isRawDup : Name -> Bool
   isRawDup nm = rawCopyMember nm (copyPolicy learnerBendManifest)
 
-  trustedAxiom : Name -> Bool
-  trustedAxiom nm = nameMember nm (trustedAxioms learnerBendManifest)
-
   trustedPrimitive : Name -> Bool
   trustedPrimitive nm = nameMember nm (trustedPrimitives learnerBendManifest)
 
@@ -4399,13 +4034,9 @@ module ReflectionAudit where
   isAgda2HsErasedConstraint : Name -> Bool
   isAgda2HsErasedConstraint nm = nameMember nm (erasedConstraints learnerBendManifest)
 
-  isAllowedRewriteRule : Name -> Bool
-  isAllowedRewriteRule nm = nameMember nm (rewriteRules learnerBendManifest)
-
 
   isLeafAllowed : List Name -> Name -> Name -> Bool
   isLeafAllowed adapters _ fn =
-    trustedAxiom fn ||
     trustedPrimitive fn ||
     trustedInstance fn ||
     trustedUniverse fn ||
@@ -5340,7 +4971,7 @@ module ReflectionAudit where
                   else returnTC ([] , removeName d (refsPolType ty))))
           else typeError (Refl.nameErr d ∷ [])
       caseDef axiom =
-        if trustedAxiom fn || trustedInstance fn
+        if trustedInstance fn
           then returnTC ([] , [])
           else getType fn >>=TC \ ty ->
             if (nameMember fn (reusableDataTypes learnerBendManifest) || isUniverseTypeName fn) && isTypeUniverseTerm ty
@@ -5418,51 +5049,23 @@ module ReflectionAudit where
         collectAndCheckRoots fuel wl seen′ roots >>=TC \ (closure , certificates) ->
           returnTC
             ( closure
-            , mkBendFunctionCertificate fn (mkAffCerts uses) ∷ certificates
+            , mkBendFunctionCertificate fn uses ∷ certificates
             )
-
-  isAxiomDefinition : Definition -> Bool
-  isAxiomDefinition axiom = True
-  isAxiomDefinition _ = False
-
-  checkMetatheoryAxioms : List Name -> TC ⊤
-  checkMetatheoryAxioms [] = returnTC tt
-  checkMetatheoryAxioms (axiomName ∷ rest) =
-    getDefinition axiomName
-      >>=TC λ definition ->
-        if isAxiomDefinition definition
-          then checkMetatheoryAxioms rest
-          else typeError
-            (Refl.nameErr axiomName ∷ [])
-
-  checkRewriteList : List Name -> TC ⊤
-  checkRewriteList [] = returnTC tt
-  checkRewriteList (r ∷ rs) =
-    if not (isAllowedRewriteRule r)
-      then typeError (Refl.nameErr r ∷ [])
-      else getType r >>TC checkRewriteList rs
 
   macro
     deriveBend : Term -> TC ⊤
     deriveBend hole =
-      checkMetatheoryAxioms (trustedMetatheoryAxioms learnerBendManifest) >>TC
-      checkRewriteList (rewriteRules learnerBendManifest) >>TC
       collectAndCheckRoots 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (runtimeRoots learnerBendManifest) >>=TC \ (closure , roots) ->
         collectAndCheck 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (cotangentRoots learnerBendManifest) >>=TC \ cotangentClosure ->
         quoteTC roots >>=TC \ qRoots ->
         quoteTC closure >>=TC \ qClosure ->
         quoteTC cotangentClosure >>=TC \ qCotangentClosure ->
-        quoteTC (rewriteRules learnerBendManifest) >>=TC \ qRewrites ->
-        quoteTC (trustedMetatheoryAxioms learnerBendManifest) >>=TC \ qAxioms ->
-        quoteTC (metatheorySymbols learnerBendManifest) >>=TC \ qMetatheory ->
           unify hole
             (con (quote mkBendCertificate)
               (arg (arg-info visible (modality relevant quantity-0)) qRoots ∷
                arg (arg-info visible (modality relevant quantity-0)) qClosure ∷
-               arg (arg-info visible (modality relevant quantity-0)) qCotangentClosure ∷
-               arg (arg-info visible (modality relevant quantity-0)) qRewrites ∷
-               arg (arg-info visible (modality relevant quantity-0)) qAxioms ∷
-               arg (arg-info visible (modality relevant quantity-0)) qMetatheory ∷ []))
+               arg (arg-info visible (modality relevant quantity-0)) qCotangentClosure ∷ []))
+
 
 open ReflectionAudit public
 
