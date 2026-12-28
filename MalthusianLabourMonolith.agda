@@ -886,22 +886,31 @@ No fixed land-slot cap replaces the Cobb-Douglas production specification.
 record FoodLedger : Type where
   constructor mkFoodLedger
   field
-    openingFood       : Nat
-    newFood           : Nat
-    householdUse      : Nat
-    publicUse         : Nat
-    seedUse           : Nat
-    physicalLoss      : Nat
-    closingFood       : Nat
+    openingFood       : DyadicRational
+    newFood           : DyadicRational
+    householdUse      : DyadicRational
+    publicUse         : DyadicRational
+    seedUse           : DyadicRational
+    physicalLoss      : DyadicRational
+    closingFood       : DyadicRational
     @0 foodConservation :
-      householdUse + publicUse + seedUse + physicalLoss + closingFood
-        ≡ openingFood + newFood
+      DyadicRationalEquivalent
+        (dyadicAdd
+          (dyadicAdd
+            (dyadicAdd householdUse publicUse)
+            seedUse)
+          (dyadicAdd physicalLoss closingFood))
+        (dyadicAdd openingFood newFood)
 open FoodLedger public
 
 foodLedgerConserves : (ledger : FoodLedger) →
-  householdUse ledger + publicUse ledger + seedUse ledger +
-    physicalLoss ledger + closingFood ledger
-  ≡ openingFood ledger + newFood ledger
+  DyadicRationalEquivalent
+    (dyadicAdd
+      (dyadicAdd
+        (dyadicAdd (householdUse ledger) (publicUse ledger))
+        (seedUse ledger))
+      (dyadicAdd (physicalLoss ledger) (closingFood ledger)))
+    (dyadicAdd (openingFood ledger) (newFood ledger))
 foodLedgerConserves ledger = foodConservation ledger
 
 record PopulationLedger : Type where
@@ -926,17 +935,22 @@ populationLedgerConserves ledger = populationConservation ledger
 record FiscalLedger : Type where
   constructor mkFiscalLedger
   field
-    openingDebt : Integer
-    expenditure : Integer
-    revenue     : Integer
-    closingDebt : Integer
+    openingDebt : DyadicRational
+    expenditure : DyadicRational
+    revenue     : DyadicRational
+    closingDebt : DyadicRational
     @0 fiscalConservation :
-      closingDebt ≡ openingDebt + expenditure - revenue
+      DyadicRationalEquivalent
+        closingDebt
+        (dyadicSubtract (dyadicAdd openingDebt expenditure) revenue)
 open FiscalLedger public
 
 fiscalLedgerConserves : (ledger : FiscalLedger) →
-  closingDebt ledger ≡
-    openingDebt ledger + expenditure ledger - revenue ledger
+  DyadicRationalEquivalent
+    (closingDebt ledger)
+    (dyadicSubtract
+      (dyadicAdd (openingDebt ledger) (expenditure ledger))
+      (revenue ledger))
 fiscalLedgerConserves ledger = fiscalConservation ledger
 
 {-# COMPILE AGDA2HS FoodLedger #-}
