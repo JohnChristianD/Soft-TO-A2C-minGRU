@@ -410,6 +410,25 @@ dyadicLessBool left right =
   dyadicNumeratorValue right *
     pow2Natural (denominatorPower left)
 
+
+dyadicZero : DyadicRational
+dyadicZero = dyadicRational 0 zero
+
+dyadicFromNat : Nat → DyadicRational
+dyadicFromNat n = dyadicRational (fromNat n) zero
+
+dyadicLessEqual : DyadicRational → DyadicRational → Bool
+dyadicLessEqual left right = not (dyadicLessBool right left)
+
+dyadicPositivePart : DyadicRational → DyadicRational
+dyadicPositivePart value =
+  if dyadicLessBool value dyadicZero then dyadicZero else value
+
+{-# COMPILE AGDA2HS dyadicZero #-}
+{-# COMPILE AGDA2HS dyadicFromNat #-}
+{-# COMPILE AGDA2HS dyadicLessEqual #-}
+{-# COMPILE AGDA2HS dyadicPositivePart #-}
+
 dyadicIntervalLower : DyadicInterval → DyadicRational
 dyadicIntervalLower interval =
   dyadicRational
@@ -632,6 +651,8 @@ record MalthusianRealParameters : Type where
     landQuality             : CertifiedDyadicReal
     elasticity              : CobbDouglasElasticity
     subsistenceIncome       : CertifiedDyadicReal
+    fertilityPreference    : CertifiedDyadicReal
+    childRearingTimeCost   : CertifiedDyadicReal
 open MalthusianRealParameters public
 
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
@@ -642,6 +663,7 @@ record MalthusianRealFrame : Type where
     outputPerWorker : CertifiedDyadicReal
     realWage        : CertifiedDyadicReal
     observedNeed    : CertifiedDyadicReal
+    childrenPerAdult : CertifiedDyadicReal
 open MalthusianRealFrame public
 
 {-# COMPILE AGDA2HS MalthusianRealFrame #-}
@@ -661,230 +683,270 @@ irrational exponentiation or to prove an evaluator correct.
 
 {-
 ==============================================================================
-II. LABOUR AS A PERIODIC PRODUCTIVE FLOW
+II. LABOUR-CAPACITY ACCOUNTING OVER EXACT DYADIC RATIONALS
 ==============================================================================
 
-People and labour services are separate quantities. workers is a population
-count. hoursPerWorker and skillFactor convert that stock into effective
-labour capacity for one period. Used labour is bounded by that capacity.
-Unused labour capacity is a flow for that period, not stored human time.
+Population and workforce sizes are Nat counts. Hours, skill-adjusted
+capacity, labour demand, labour use, food, and public finance are exact
+dyadic rationals. Proof fields certify non-negativity and feasibility;
+they erase from extracted Haskell.
 -}
-
-minNat : Nat → Nat → Nat
-minNat left right = if left <= right then left else right
-
-{-# COMPILE AGDA2HS minNat #-}
-
-@0 minNatBoundLeft :
-  ∀ left right → IsTrue (minNat left right <= left)
-minNatBoundLeft zero right = itsTrue
-minNatBoundLeft (suc left) zero = itsTrue
-minNatBoundLeft (suc left) (suc right) =
-  minNatBoundLeft left right
 
 record LabourAccount : Type where
   constructor mkLabourAccount
   field
-    workers         : Nat
-    hoursPerWorker  : Nat
-    skillFactor     : Nat
-    labourDemand    : Nat
-    labourUsed      : Nat
+    workers             : Nat
+    hoursPerWorker      : DyadicRational
+    skillFactor         : DyadicRational
+    labourDemand        : DyadicRational
+    labourUsed          : DyadicRational
+    @0 hoursNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero hoursPerWorker)
+    @0 skillNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero skillFactor)
+    @0 demandNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero labourDemand)
+    @0 useNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero labourUsed)
     @0 usedWithinCapacity :
-      IsTrue (labourUsed <= workers * hoursPerWorker * skillFactor)
+      IsTrue
+        (dyadicLessEqual labourUsed
+          (dyadicMultiply (dyadicFromNat workers)
+            (dyadicMultiply hoursPerWorker skillFactor)))
+    @0 usedWithinDemand :
+      IsTrue (dyadicLessEqual labourUsed labourDemand)
 open LabourAccount public
 
-labourCapacity : LabourAccount → Nat
+labourCapacity : LabourAccount → DyadicRational
 labourCapacity account =
-  workers account * hoursPerWorker account * skillFactor account
+  dyadicMultiply (dyadicFromNat (workers account))
+    (dyadicMultiply (hoursPerWorker account) (skillFactor account))
 
-makeLabourAccount :
-  Nat → Nat → Nat → Nat → LabourAccount
-makeLabourAccount people hours skill demand =
-  mkLabourAccount
-    people hours skill demand
-    (minNat (people * hours * skill) demand)
-    (minNatBoundLeft (people * hours * skill) demand)
-
-labourSurplus : LabourAccount → Nat
+labourSurplus : LabourAccount → DyadicRational
 labourSurplus account =
-  labourCapacity account - labourUsed account
+  dyadicPositivePart
+    (dyadicSubtract (labourCapacity account) (labourUsed account))
 
-labourShortage : LabourAccount → Nat
+labourShortage : LabourAccount → DyadicRational
 labourShortage account =
-  labourDemand account - labourUsed account
-
-productiveLabour : Nat → LabourAccount → Nat
-productiveLabour landSlots account =
-  minNat landSlots (labourUsed account)
-
-landInducedLabourDisplacement : Nat → LabourAccount → Nat
-landInducedLabourDisplacement landSlots account =
-  labourUsed account - productiveLabour landSlots account
-
-landBoundedLabour :
-  ∀ landSlots account →
-  IsTrue (productiveLabour landSlots account <= landSlots)
-landBoundedLabour landSlots account =
-  minNatBoundLeft landSlots (labourUsed account)
+  dyadicPositivePart
+    (dyadicSubtract (labourDemand account) (labourUsed account))
 
 {-# COMPILE AGDA2HS LabourAccount #-}
 {-# COMPILE AGDA2HS labourCapacity #-}
-{-# COMPILE AGDA2HS makeLabourAccount #-}
 {-# COMPILE AGDA2HS labourSurplus #-}
 {-# COMPILE AGDA2HS labourShortage #-}
-{-# COMPILE AGDA2HS productiveLabour #-}
-{-# COMPILE AGDA2HS landInducedLabourDisplacement #-}
 
-{-
-==============================================================================
-III. ECONOMIC STATE AND RESOURCE ACCOUNTING
-==============================================================================
--}
+outputPerWorkerLower : MalthusianRealFrame → Nat → DyadicRational
+outputPerWorkerLower frame precision =
+  dyadicIntervalLower
+    (dyadicApproximation
+      (dyadicSearch (outputPerWorker frame))
+      precision)
+
+outputPerWorkerUpper : MalthusianRealFrame → Nat → DyadicRational
+outputPerWorkerUpper frame precision =
+  dyadicIntervalUpper
+    (dyadicApproximation
+      (dyadicSearch (outputPerWorker frame))
+      precision)
+
+{-# COMPILE AGDA2HS outputPerWorkerLower #-}
+{-# COMPILE AGDA2HS outputPerWorkerUpper #-}
 
 record Economy : Type where
   constructor mkEconomy
   field
-    population       : Nat
-    labour           : LabourAccount
-    landSlots        : Nat
-    foodStock                 : Nat
-    foodProductivity          : Nat
-    subsistenceFoodPerPerson  : Nat
-    elitePositions            : Nat
-    incumbentElites  : Nat
-    eliteAspirants   : Nat
-    publicDebt       : Integer
+    population               : Nat
+    labour                   : LabourAccount
+    foodStock                : DyadicRational
+    subsistenceFoodPerPerson : DyadicRational
+    elitePositions           : Nat
+    incumbentElites          : Nat
+    eliteAspirants            : Nat
+    publicDebt               : DyadicRational
+    @0 foodStockNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero foodStock)
+    @0 subsistenceNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero subsistenceFoodPerPerson)
 open Economy public
 
-record PeriodFlow : Type where
+foodOutput :
+  Economy → MalthusianRealFrame → Nat → DyadicRational
+foodOutput state frame precision =
+  dyadicMultiply
+    (dyadicFromNat (workers (labour state)))
+    (dyadicPositivePart (outputPerWorkerLower frame precision))
+
+foodAvailable :
+  Economy → MalthusianRealFrame → Nat → DyadicRational
+foodAvailable state frame precision =
+  dyadicAdd (foodStock state) (foodOutput state frame precision)
+
+subsistenceRequirement : Economy → DyadicRational
+subsistenceRequirement state =
+  dyadicMultiply
+    (dyadicFromNat (population state))
+    (subsistenceFoodPerPerson state)
+
+foodShortfall :
+  Economy → MalthusianRealFrame → Nat → DyadicRational
+foodShortfall state frame precision =
+  dyadicPositivePart
+    (dyadicSubtract
+      (subsistenceRequirement state)
+      (foodAvailable state frame precision))
+
+eliteOverproduction : Economy → Nat
+eliteOverproduction state =
+  incumbentElites state + eliteAspirants state - elitePositions state
+
+{-
+PeriodFlow is indexed by current state, real frame, and accounting precision.
+It carries exact next-period accounts and erased certificates for workforce,
+food, and fiscal conservation. Natural subtraction is guarded by explicit
+non-overdraw proofs.
+-}
+
+record PeriodFlow
+    (state : Economy)
+    (frame : MalthusianRealFrame)
+    (precision : Nat) : Type where
   constructor mkPeriodFlow
   field
-    births             : Nat
-    deaths             : Nat
-    workforceEntries   : Nat
-    workforceExits     : Nat
-    labourDemandNext   : Nat
-    foodConsumption    : Nat
-    eliteAdmissions    : Nat
-    eliteExits          : Nat
-    publicRevenue      : Nat
-    publicSpending     : Nat
+    births            : Nat
+    deaths            : Nat
+    workforceEntries  : Nat
+    workforceExits    : Nat
+    @0 deathsWithinPopulation :
+      IsTrue (deaths <= population state + births)
+
+    nextLabour : LabourAccount
+    @0 workforceConservation :
+      workers nextLabour + workforceExits
+        ≡ workers (labour state) + workforceEntries
+    @0 nextWorkersWithinPopulation :
+      IsTrue (workers nextLabour <= population state + births - deaths)
+
+    foodConsumption : DyadicRational
+    nextFoodStock   : DyadicRational
+    @0 foodConsumptionNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero foodConsumption)
+    @0 nextFoodStockNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero nextFoodStock)
+    @0 foodConservation :
+      DyadicRationalEquivalent
+        (dyadicAdd nextFoodStock foodConsumption)
+        (dyadicAdd (foodStock state) (foodOutput state frame precision))
+
+    eliteAdmissions : Nat
+    eliteExits      : Nat
+    @0 eliteExitsWithinSupply :
+      IsTrue (eliteExits <= eliteAspirants state + eliteAdmissions)
+
+    publicRevenue  : DyadicRational
+    publicSpending : DyadicRational
+    nextPublicDebt : DyadicRational
+    @0 publicRevenueNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero publicRevenue)
+    @0 publicSpendingNonnegative :
+      IsTrue (dyadicLessEqual dyadicZero publicSpending)
+    @0 fiscalConservation :
+      DyadicRationalEquivalent
+        nextPublicDebt
+        (dyadicSubtract
+          (dyadicAdd (publicDebt state) publicSpending)
+          publicRevenue)
 open PeriodFlow public
 
-populationAfter : Economy → PeriodFlow → Nat
+populationAfter : (state : Economy) →
+  PeriodFlow state frame precision → Nat
 populationAfter state flow =
   population state + births flow - deaths flow
 
-candidateWorkersAfter : Economy → PeriodFlow → Nat
-candidateWorkersAfter state flow =
-  workers (labour state) +
-  workforceEntries flow -
-  workforceExits flow
+foodStockAfter :
+  (state : Economy) →
+  PeriodFlow state frame precision → DyadicRational
+foodStockAfter state flow = nextFoodStock flow
 
-workersAfter : Economy → PeriodFlow → Nat
-workersAfter state flow =
-  minNat
-    (populationAfter state flow)
-    (candidateWorkersAfter state flow)
+publicDebtAfter :
+  (state : Economy) →
+  PeriodFlow state frame precision → DyadicRational
+publicDebtAfter state flow = nextPublicDebt flow
 
-foodOutput : Economy → Nat
-foodOutput state =
-  foodProductivity state *
-  productiveLabour (landSlots state) (labour state)
-
-foodStockAfter : Economy → PeriodFlow → Nat
-foodStockAfter state flow =
-  foodStock state + foodOutput state - foodConsumption flow
-
-eliteAspirantsAfter : Economy → PeriodFlow → Nat
+eliteAspirantsAfter :
+  (state : Economy) →
+  PeriodFlow state frame precision → Nat
 eliteAspirantsAfter state flow =
   eliteAspirants state + eliteAdmissions flow - eliteExits flow
 
-natToInteger : Nat → Integer
-natToInteger = fromNat
-
-publicDebtAfter : Economy → PeriodFlow → Integer
-publicDebtAfter state flow =
-  publicDebt state +
-  natToInteger (publicSpending flow) -
-  natToInteger (publicRevenue flow)
-
-advanceEconomy : Economy → PeriodFlow → Economy
-advanceEconomy state flow =
+advanceEconomy :
+  (state : Economy) →
+  (frame : MalthusianRealFrame) →
+  (precision : Nat) →
+  PeriodFlow state frame precision →
+  Economy
+advanceEconomy state frame precision flow =
   mkEconomy
     (populationAfter state flow)
-    (makeLabourAccount
-      (workersAfter state flow)
-      (hoursPerWorker (labour state))
-      (skillFactor (labour state))
-      (labourDemandNext flow))
-    (landSlots state)
+    (nextLabour flow)
     (foodStockAfter state flow)
-    (foodProductivity state)
     (subsistenceFoodPerPerson state)
     (elitePositions state)
     (incumbentElites state)
     (eliteAspirantsAfter state flow)
     (publicDebtAfter state flow)
+    (nextFoodStockNonnegative flow)
+    (subsistenceNonnegative state)
 
-eliteOverproduction : Economy → Nat
-eliteOverproduction state =
-  incumbentElites state + eliteAspirants state -
-  elitePositions state
+record StructuralPressure : Type where
+  constructor mkStructuralPressure
+  field
+    unusedLabourCapacity : DyadicRational
+    unfilledLabourDemand : DyadicRational
+    subsistenceGap        : DyadicRational
+    eliteOverhang         : Nat
+open StructuralPressure public
 
-subsistenceRequirement : Economy → Nat
-subsistenceRequirement state =
-  population state * subsistenceFoodPerPerson state
-
-foodAvailable : Economy → Nat
-foodAvailable state =
-  foodStock state + foodOutput state
-
-foodShortfall : Economy → Nat
-foodShortfall state =
-  subsistenceRequirement state - foodAvailable state
-
-structuralPressure : Economy → Nat
-structuralPressure state =
-  labourSurplus (labour state) +
-  landInducedLabourDisplacement (landSlots state) (labour state) +
-  foodShortfall state +
-  eliteOverproduction state
+structuralPressure :
+  Economy → MalthusianRealFrame → Nat → StructuralPressure
+structuralPressure state frame precision =
+  mkStructuralPressure
+    (labourSurplus (labour state))
+    (labourShortage (labour state))
+    (foodShortfall state frame precision)
+    (eliteOverproduction state)
 
 {-# COMPILE AGDA2HS Economy #-}
 {-# COMPILE AGDA2HS PeriodFlow #-}
 {-# COMPILE AGDA2HS populationAfter #-}
-{-# COMPILE AGDA2HS candidateWorkersAfter #-}
-{-# COMPILE AGDA2HS workersAfter #-}
 {-# COMPILE AGDA2HS foodOutput #-}
+{-# COMPILE AGDA2HS foodAvailable #-}
+{-# COMPILE AGDA2HS subsistenceRequirement #-}
+{-# COMPILE AGDA2HS foodShortfall #-}
 {-# COMPILE AGDA2HS foodStockAfter #-}
-{-# COMPILE AGDA2HS eliteAspirantsAfter #-}
-{-# COMPILE AGDA2HS natToInteger #-}
 {-# COMPILE AGDA2HS publicDebtAfter #-}
+{-# COMPILE AGDA2HS eliteAspirantsAfter #-}
 {-# COMPILE AGDA2HS advanceEconomy #-}
 {-# COMPILE AGDA2HS eliteOverproduction #-}
-{-# COMPILE AGDA2HS subsistenceRequirement #-}
-{-# COMPILE AGDA2HS foodAvailable #-}
-{-# COMPILE AGDA2HS foodShortfall #-}
+{-# COMPILE AGDA2HS StructuralPressure #-}
 {-# COMPILE AGDA2HS structuralPressure #-}
 
 @0 workersBoundedAfterStep :
-  ∀ state flow →
+  (state : Economy) (frame : MalthusianRealFrame) (precision : Nat)
+  (flow : PeriodFlow state frame precision) →
   IsTrue
-    (workers (labour (advanceEconomy state flow)) <=
-     population (advanceEconomy state flow))
-workersBoundedAfterStep state flow =
-  minNatBoundLeft
-    (populationAfter state flow)
-    (candidateWorkersAfter state flow)
+    (workers (labour (advanceEconomy state frame precision flow))
+      <= population (advanceEconomy state frame precision flow))
+workersBoundedAfterStep state frame precision flow =
+  nextWorkersWithinPopulation flow
 
 {-
-The food-production fixture has a hard land-slot cap:
-foodOutput = foodProductivity × min(landSlots, labourUsed).
-It is a discrete accounting model with finite productive land slots.
-It is not advertised as a numerical implementation of the continuous
-Cobb-Douglas law above.
+Labour capacity is W × H × S in exact dyadic rational arithmetic.
+The production response is supplied as a certified real per-worker
+output. At each chosen precision its lower dyadic endpoint is multiplied
+by the workforce count, yielding a conservative exact dyadic output value.
+No fixed land-slot cap replaces the Cobb-Douglas production specification.
 -}
 
 record FoodLedger : Type where
