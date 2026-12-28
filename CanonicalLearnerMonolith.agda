@@ -4732,22 +4732,24 @@ module ReflectionAudit where
         (occs , (inOk , remCs)) = peelTel revTel copyFlags bcs
     in (reverseList occs , pok && bok && inOk && allZeroCounts remCs)
 
-  -- Reject a function with no clauses, but accept the empty tail after
-  -- its final clause. Keep each clause's telescope-local profile separate:
-  -- constructors may bind different numbers of variables.
-  auditTopClauses : List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
-  auditTopClauses _ _ [] = ([] , False)
-  auditTopClauses _ _ (absurd-clause _ _ ∷ _) = ([] , False)
-  auditTopClauses wl allowDup (clause tel ps body ∷ cs) =
-    let (uses , ok1) = auditClauseBody wl allowDup tel ps body
-        (rest , okR) = auditTopClausesTail wl allowDup cs
-    in (uses ∷ rest , ok1 && okR)
-
+  -- After the first clause, the tail fold accepts its empty base case.
+  -- Each clause keeps its own telescope-local profile; constructors may
+  -- bind different numbers of variables.
   auditTopClausesTail :
     List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
   auditTopClausesTail _ _ [] = ([] , True)
   auditTopClausesTail _ _ (absurd-clause _ _ ∷ _) = ([] , False)
   auditTopClausesTail wl allowDup (clause tel ps body ∷ cs) =
+    let (uses , ok1) = auditClauseBody wl allowDup tel ps body
+        (rest , okR) = auditTopClausesTail wl allowDup cs
+    in (uses ∷ rest , ok1 && okR)
+
+  -- Reject a function with no clauses, while accepting the empty tail
+  -- after its final clause.
+  auditTopClauses : List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
+  auditTopClauses _ _ [] = ([] , False)
+  auditTopClauses _ _ (absurd-clause _ _ ∷ _) = ([] , False)
+  auditTopClauses wl allowDup (clause tel ps body ∷ cs) =
     let (uses , ok1) = auditClauseBody wl allowDup tel ps body
         (rest , okR) = auditTopClausesTail wl allowDup cs
     in (uses ∷ rest , ok1 && okR)
