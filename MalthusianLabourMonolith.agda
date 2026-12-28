@@ -959,8 +959,8 @@ firstLabourShortageFrom {i = i} model state elapsed =
 
 firstLabourShortage :
   ∀ {@0 i} → MalthusianModel → Economy → Delay Nat i
-firstLabourShortage model state =
-  firstLabourShortageFrom model state 0
+firstLabourShortage {i = i} model state =
+  firstLabourShortageFrom {i = i} model state 0
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
 
