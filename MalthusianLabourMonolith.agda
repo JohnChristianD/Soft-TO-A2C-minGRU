@@ -293,7 +293,7 @@ pathTransSym refl = refl
 IsPropositionToSet :
   ∀ {ℓ} {A : Set ℓ} →
   IsProposition A → ErasedQuotient.Is-set A
-IsPropositionToSet prop p q =
+IsPropositionToSet {A = A} prop p q =
   pathTrans (pathSym (propPrimePath p)) (propPrimePath q)
   where
     propPrime : (x y : A) → x ≡ y
