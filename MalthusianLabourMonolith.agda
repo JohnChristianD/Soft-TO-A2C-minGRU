@@ -4,8 +4,10 @@ Constructive Malthusian model with labour-capacity accounting.
 The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
 Delay is used only for the unbounded first-labour-shortage search, whose
-result requires a HasResult witness. Erased quotients identify extensionally
-equivalent Dedekind cuts, and the quotient option already enables erased funext.
+result requires a HasResult witness. Erased propositional extensionality
+identifies each pair of equivalent cut-membership propositions. Dedekind
+reals remain an explicit setoid of cuts; no quotient or function extensionality
+is assumed.
 -}
 {-# OPTIONS
 --erasure
@@ -19,7 +21,7 @@ equivalent Dedekind cuts, and the quotient option already enables erased funext.
 --lossy-unification
 --double-check
 --confluence-check
---erased-quotients
+--erased-propext
 #-}
 
 module MalthusianLabourMonolith where
@@ -29,7 +31,7 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 
-open import Agda.Builtin.Erased.Quotient public hiding (_/_)
+open import Agda.Builtin.Erased.Propext public
 
 
 {-
@@ -41,9 +43,10 @@ A DyadicReal is an integer part followed by an infinite binary digit stream.
 The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
 returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
-The proof layer below pairs a runtime observer with a Dedekind-cut quotient
-and an erased realization certificate. The quotient identifies cuts related
-by mutual inclusion of their lower and upper predicates.
+The proof layer below pairs a runtime observer with a Dedekind cut and an
+erased realization certificate. Dedekind cuts are compared extensionally:
+propext turns mutual inclusion of proposition-valued lower and upper
+memberships into pointwise equality of those propositions.
 
 This represents constructive reals supplied by computable binary expansions.
 It does not claim that every abstract Bishop real has such a computable
@@ -253,10 +256,12 @@ I.a. DETAILED CUTS AND PROPOSITIONAL TRUNCATION
 
 Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
 constructor embeds a witness, while Agda restricts elimination from Prop
-to proposition-valued targets. This needs --prop, not erased quotients.
+to proposition-valued targets. This needs --prop.
 
-Dedekind reals below are set quotients of cuts by extensional equivalence.
-The quotient supplies equality between representatives and is set-truncated.
+Dedekind reals below form an extensional setoid of cuts. The relation records
+pointwise equality of lower and upper membership propositions. Propext
+constructs those equalities from mutual inclusion; no quotient or function
+extensionality is used.
 -}
 
 data Trunc {ℓ} (A : Set ℓ) : Prop where
@@ -351,24 +356,41 @@ record DyadicCutEquivalent
     (left right : DyadicCut) : Type where
   constructor mkDyadicCutEquivalent
   field
-    @0 lowerForward :
-      ∀ q → lowerCut left q → lowerCut right q
-    @0 lowerBackward :
-      ∀ q → lowerCut right q → lowerCut left q
-    @0 upperForward :
-      ∀ q → upperCut left q → upperCut right q
-    @0 upperBackward :
-      ∀ q → upperCut right q → upperCut left q
+    @0 lowerEquality :
+      ∀ q → lowerCut left q ≡ lowerCut right q
+    @0 upperEquality :
+      ∀ q → upperCut left q ≡ upperCut right q
 open DyadicCutEquivalent public
+
+@0 cutEquivalentFromInclusions :
+  ∀ {left right} →
+  (∀ q → lowerCut left q → lowerCut right q) →
+  (∀ q → lowerCut right q → lowerCut left q) →
+  (∀ q → upperCut left q → upperCut right q) →
+  (∀ q → upperCut right q → upperCut left q) →
+  DyadicCutEquivalent left right
+cutEquivalentFromInclusions {left} {right}
+  lowerForward lowerBackward upperForward upperBackward =
+  mkDyadicCutEquivalent
+    (λ q →
+      propext
+        (lowerIsProposition left q)
+        (lowerIsProposition right q)
+        (lowerForward q)
+        (lowerBackward q))
+    (λ q →
+      propext
+        (upperIsProposition left q)
+        (upperIsProposition right q)
+        (upperForward q)
+        (upperBackward q))
 
 @0 cutEquivalentRefl :
   ∀ cut → DyadicCutEquivalent cut cut
 cutEquivalentRefl cut =
   mkDyadicCutEquivalent
-    (λ q member → member)
-    (λ q member → member)
-    (λ q member → member)
-    (λ q member → member)
+    (λ q → refl)
+    (λ q → refl)
 
 @0 cutEquivalentSym :
   ∀ {left right} →
@@ -376,10 +398,8 @@ cutEquivalentRefl cut =
   DyadicCutEquivalent right left
 cutEquivalentSym equivalent =
   mkDyadicCutEquivalent
-    (lowerBackward equivalent)
-    (lowerForward equivalent)
-    (upperBackward equivalent)
-    (upperForward equivalent)
+    (λ q → sym (lowerEquality equivalent q))
+    (λ q → sym (upperEquality equivalent q))
 
 @0 cutEquivalentTrans :
   ∀ {left middle right} →
@@ -388,27 +408,23 @@ cutEquivalentSym equivalent =
   DyadicCutEquivalent left right
 cutEquivalentTrans first second =
   mkDyadicCutEquivalent
-    (λ q member → lowerForward second q (lowerForward first q member))
-    (λ q member → lowerBackward first q (lowerBackward second q member))
-    (λ q member → upperForward second q (upperForward first q member))
-    (λ q member → upperBackward first q (upperBackward second q member))
+    (λ q → trans (lowerEquality first q) (lowerEquality second q))
+    (λ q → trans (upperEquality first q) (upperEquality second q))
 
 DedekindReal : Type
-DedekindReal =
-  Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
+DedekindReal = DyadicCut
 
 realFromCut : DyadicCut → DedekindReal
-realFromCut cut = Agda.Builtin.Erased.Quotient.[_] cut
+realFromCut cut = cut
 
 DedekindRealEquivalent : DedekindReal → DedekindReal → Type
-DedekindRealEquivalent = _≡_
+DedekindRealEquivalent = DyadicCutEquivalent
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
   DedekindRealEquivalent (realFromCut left) (realFromCut right)
-realFromCutRespectsEquivalence left right equivalent =
-  Agda.Builtin.Erased.Quotient.resp equivalent
+realFromCutRespectsEquivalence left right equivalent = equivalent
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
