@@ -228,8 +228,8 @@ approximationHasRequestedPrecision real n = refl
 
 @0 binaryDigitIsBounded :
   ∀ bit → IsTrue (bitInteger bit <= 1)
-binaryDigitIsBounded False = itsTruesTrue
-binaryDigitIsBounded True  = itsTruesTrue
+binaryDigitIsBounded False = itsTrue
+binaryDigitIsBounded True  = itsTrue
 
 {-
 The interval width is exactly one numerator unit, hence 2⁻ⁿ at precision n.
@@ -329,23 +329,16 @@ DyadicRationalEquivalent left right =
 
 {-
 ==============================================================================
-I.a. DEDekIND CUTS AND IMPREDICATIVE PROPOSITIONAL TRUNCATION
+I.a. DEDEKIND CUTS AND QUOTIENT-BASED PROPOSITIONAL TRUNCATION
 ==============================================================================
 
 A Dedekind real over the dyadics is a pair of located lower and upper cuts.
 The cut representation identifies different binary expansions of the same
 real and different numerator/denominator representations of the same dyadic.
 
-ResizedProposition is Escardo's proposition-as-a-type encoding. Its carrier
-is Set₁, while the collection of such propositions lives in Type. This use
-of --type-in-type supplies the resizing step. It is logically inconsistent
-as an unrestricted Agda option, so every use here is proof-only and erased.
-
-Trunc quantifies over all propositions and supports elimination only into a
-proposition. Function extensionality proves proof irrelevance of Trunc.
-Propositional extensionality and function extensionality turn pointwise cut
-equivalence into equality of cut predicates. The quotient identifies cuts
-extensionally.
+Trunc A is the erased set quotient A / (λ _ _ → ⊤). Its eliminator is
+restricted to propositions by the quotient's set-truncation rule. No
+impredicative resizing axiom or --rewriting rule is needed here.
 -}
 
 IsProposition : ∀ {ℓ} → Set ℓ → Set ℓ
