@@ -293,7 +293,7 @@ IsPropositionToSet {A = A} isProp p q =
     propPrimePath {x = x} refl = pathTransSym (isProp x x)
 
 Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
-Trunc A = _/_ A (λ _ _ → ⊤)
+Trunc A = _//_ A (λ _ _ → ⊤)
 
 truncPoint : ∀ {ℓ} {A : Set ℓ} → A → Trunc A
 truncPoint = [_]
@@ -483,7 +483,7 @@ upperCutExtensionality left right equivalent =
 
 DedekindReal : Type
 DedekindReal =
-  _/_ DyadicCut DyadicCutEquivalent
+  _//_ DyadicCut DyadicCutEquivalent
 
 realFromCut : DyadicCut → DedekindReal
 realFromCut = [_]
