@@ -16,9 +16,6 @@ for the first labour-shortage period.
 --no-termination-check
 --lossy-unification
 --double-check
---erased-funext
---erased-propext
---erased-quotients
 --confluence-check
 --erased-funext
 --erased-propext
@@ -32,9 +29,6 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Agda.Builtin.Erased.Funext using (funext)
-open import Agda.Builtin.Erased.Propext using (propext)
-open import Agda.Builtin.Erased.Quotient using (_/_; [_]; resp; set; qrec; Is-set)
 open import Haskell.Prim using (itsTrue)
 
 import Agda.Builtin.Erased.Funext as ErasedFunext
@@ -45,7 +39,6 @@ module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
 module PublicThunk = Haskell.Prim.Thunk
 module PublicDelay = Haskell.Extra.Delay
-module PublicErasedQuotient = Agda.Builtin.Erased.Quotient
 
 {-
 Propositional truncation from Agda 2.9 erased set quotients.
@@ -355,41 +348,66 @@ equivalence into equality of cut predicates. The quotient identifies cuts
 extensionally.
 -}
 
-record ResizedProposition : Type where
-  constructor mkResizedProposition
-  field
-    @0 propositionCarrier : Set₁
-    @0 propositionIsProp :
-      ErasedPropext.Is-proposition propositionCarrier
-open ResizedProposition public
+IsProposition : ∀ {ℓ} → Set ℓ → Set ℓ
+IsProposition A = (x y : A) → x ≡ y
 
-Trunc : Type → Type
-Trunc A =
-  (P : ResizedProposition) →
-  (A → propositionCarrier P) →
-  propositionCarrier P
+pathSym : ∀ {ℓ} {A : Set ℓ} {x y : A} → x ≡ y → y ≡ x
+pathSym refl = refl
 
-@0 truncate : A → Trunc A
-truncate value P eliminate = eliminate value
+pathTrans :
+  ∀ {ℓ} {A : Set ℓ} {x y z : A} →
+  x ≡ y → y ≡ z → x ≡ z
+pathTrans refl refl = refl
 
-@0 Trunc-rec :
-  (P : ResizedProposition) →
-  (A → propositionCarrier P) →
+pathTransSym :
+  ∀ {ℓ} {A : Set ℓ} {x y : A} (p : x ≡ y) →
+  pathTrans p (pathSym p) ≡ refl
+pathTransSym refl = refl
+
+IsPropositionToSet :
+  ∀ {ℓ} {A : Set ℓ} →
+  IsProposition A → ErasedQuotient.Is-set A
+IsPropositionToSet prop p q =
+  pathTrans (pathSym (propPrimePath p)) (propPrimePath q)
+  where
+    propPrime : (x y : A) → x ≡ y
+    propPrime x y = pathTrans (prop x y) (pathSym (prop y y))
+
+    propPrimePath : {x y : A} (p : x ≡ y) →
+                    propPrime x y ≡ p
+    propPrimePath refl = pathTransSym refl
+
+Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
+Trunc A = ErasedQuotient._/_ A (λ _ _ → ⊤)
+
+truncate : ∀ {ℓ} {A : Set ℓ} → A → Trunc A
+truncate = ErasedQuotient.[_]
+
+Trunc-rec :
+  ∀ {ℓ₁ ℓ₂} {A : Set ℓ₁} {B : Set ℓ₂} →
+  IsProposition B →
+  (A → B) →
   Trunc A →
-  propositionCarrier P
-Trunc-rec P eliminate truncated = truncated P eliminate
+  B
+Trunc-rec prop f =
+  ErasedQuotient.qrec _ f
+    (λ _ → prop _ _)
+    (λ _ → IsPropositionToSet prop)
 
 @0 Trunc-is-proposition :
-  ∀ {A : Type} →
-  ErasedPropext.Is-proposition (Trunc A)
-Trunc-is-proposition {A} left right =
-  ErasedFunext.funext
-    (λ P →
-      ErasedFunext.funext
-        (λ eliminate →
-          propositionIsProp P
-            (left P eliminate)
-            (right P eliminate)))
+  ∀ {ℓ} {A : Set ℓ} →
+  IsProposition (Trunc A)
+Trunc-is-proposition {A} x y =
+  ErasedQuotient.qrec (λ y → x ≡ y)
+    (λ y →
+      ErasedQuotient.qrec (λ x → x ≡ ErasedQuotient.[ y ])
+        (λ _ → ErasedQuotient.resp tt)
+        (λ _ → ErasedQuotient.set _ _)
+        (λ _ → IsPropositionToSet (λ p q → ErasedQuotient.set _ _))
+        x)
+    (λ _ → ErasedQuotient.set _ _)
+    (λ _ → IsPropositionToSet (λ p q → ErasedQuotient.set _ _))
+    y
 
 dyadicLessBool : DyadicRational → DyadicRational → Bool
 dyadicLessBool left right =
