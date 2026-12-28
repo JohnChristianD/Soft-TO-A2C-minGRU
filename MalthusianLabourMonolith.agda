@@ -957,6 +957,26 @@ in which labour demand exceeds capacity. The search may run forever when no shor
 requires a HasResult witness through Haskell.Extra.Delay.runDelay.
 -}
 
+record MalthusianModel : Type where
+  constructor malthusianModel
+  field
+    accountingPrecision : Nat
+    realParameters      : MalthusianRealParameters
+    realFrame           :
+      MalthusianRealParameters → Economy → MalthusianRealFrame
+    periodFlow          :
+      (state : Economy) →
+      (frame : MalthusianRealFrame) →
+      PeriodFlow state frame accountingPrecision
+open MalthusianModel public
+
+economyNext : MalthusianModel → Economy → Economy
+economyNext model state =
+  let frame = realFrame model (realParameters model) state
+      precision = accountingPrecision model
+      flow = periodFlow model state frame
+  in advanceEconomy state frame precision flow
+
 firstLabourShortage :
   ∀ {@0 i} → MalthusianModel → Economy → Delay Nat i
 firstLabourShortage model initial = seek initial 0
@@ -1002,30 +1022,14 @@ data MalthusianStream (@0 i : Size) : Type where
 
 {-# COMPILE AGDA2HS MalthusianStream #-}
 
-record MalthusianModel : Type where
-  constructor malthusianModel
-  field
-    accountingPrecision : Nat
-    realParameters      : MalthusianRealParameters
-    realFrame           :
-      MalthusianRealParameters → Economy → MalthusianRealFrame
-    periodFlow          :
-      (state : Economy) →
-      (frame : MalthusianRealFrame) →
-      PeriodFlow state frame accountingPrecision
-open MalthusianModel public
-
-economyNext : MalthusianModel → Economy → Economy
-economyNext model state =
-  let frame = realFrame model (realParameters model) state
-      precision = accountingPrecision model
-      flow = periodFlow model state frame
-  in advanceEconomy state frame precision flow
-
 malthusianNext :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianNext model state =
-  malthusianTrajectory model (economyNext model state)
+  let nextState = economyNext model state
+  in malthusianCons
+       nextState
+       (realFrame model (realParameters model) nextState)
+       (λ where .force → malthusianNext model nextState)
 
 malthusianTrajectory :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
