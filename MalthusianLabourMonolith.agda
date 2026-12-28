@@ -192,6 +192,68 @@ pow2Nat : Nat → Nat
 pow2Nat zero    = 1
 pow2Nat (suc n) = 2 * pow2Nat n
 
+maxNat : Nat → Nat → Nat
+maxNat left right = if left <= right then right else left
+
+dyadicScaleNumerator : DyadicRational → Nat → Integer
+dyadicScaleNumerator value targetScale =
+  dyadicNumeratorValue value *
+  fromNat (pow2Nat (targetScale - denominatorPower value))
+
+dyadicCommonScale : DyadicRational → DyadicRational → Nat
+dyadicCommonScale left right =
+  maxNat (denominatorPower left) (denominatorPower right)
+
+dyadicAdd : DyadicRational → DyadicRational → DyadicRational
+dyadicAdd left right =
+  let scale = dyadicCommonScale left right
+  in dyadicRational
+       (dyadicScaleNumerator left scale +
+        dyadicScaleNumerator right scale)
+       scale
+
+dyadicNegate : DyadicRational → DyadicRational
+dyadicNegate value =
+  dyadicRational (negate (dyadicNumeratorValue value))
+                 (denominatorPower value)
+
+dyadicSubtract : DyadicRational → DyadicRational → DyadicRational
+dyadicSubtract left right =
+  dyadicAdd left (dyadicNegate right)
+
+dyadicMultiply : DyadicRational → DyadicRational → DyadicRational
+dyadicMultiply left right =
+  dyadicRational
+    (dyadicNumeratorValue left * dyadicNumeratorValue right)
+    (denominatorPower left + denominatorPower right)
+
+dyadicHalf : DyadicRational → DyadicRational
+dyadicHalf value =
+  dyadicRational
+    (dyadicNumeratorValue value)
+    (suc (denominatorPower value))
+
+dyadicFromInteger : Integer → DyadicRational
+dyadicFromInteger value = dyadicRational value zero
+
+@0 DyadicRationalEquivalent :
+  DyadicRational → DyadicRational → Type
+DyadicRationalEquivalent left right =
+  IsTrue
+    (dyadicNumeratorValue left *
+       fromNat (pow2Nat (denominatorPower right)) ==
+     dyadicNumeratorValue right *
+       fromNat (pow2Nat (denominatorPower left)))
+
+{-# COMPILE AGDA2HS dyadicScaleNumerator #-}
+{-# COMPILE AGDA2HS dyadicCommonScale #-}
+{-# COMPILE AGDA2HS dyadicAdd #-}
+{-# COMPILE AGDA2HS dyadicNegate #-}
+{-# COMPILE AGDA2HS dyadicSubtract #-}
+{-# COMPILE AGDA2HS dyadicMultiply #-}
+{-# COMPILE AGDA2HS dyadicHalf #-}
+{-# COMPILE AGDA2HS dyadicFromInteger #-}
+
 record CobbDouglasElasticity : Type where
   constructor mkCobbDouglasElasticity
   field
@@ -563,6 +625,16 @@ firstLabourShortage flow initial = seek initial 0
       else PublicDelay.now elapsed
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
+
+firstLabourShortageWithWitness :
+  (search : Delay Nat ∞) →
+  {@0 elapsed : Nat} →
+  @0 HasResult elapsed search →
+  Nat
+firstLabourShortageWithWitness search witness =
+  runDelay search witness
+
+{-# COMPILE AGDA2HS firstLabourShortageWithWitness #-}
 
 data MalthusianStream (@0 i : Size) : Type where
   malthusianCons :
