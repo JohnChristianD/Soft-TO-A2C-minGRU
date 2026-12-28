@@ -953,7 +953,7 @@ firstLabourShortageFrom model state elapsed =
   if dyadicLessBool dyadicZero (labourShortage (labour state))
   then Haskell.Extra.Delay.now elapsed
   else Haskell.Extra.Delay.later
-    (λ where .force → firstLabourShortageFrom model (economyNext model state) (suc elapsed))
+    (λ where .force {j} → firstLabourShortageFrom {i = j} model (economyNext model state) (suc elapsed))
 
 {-# COMPILE AGDA2HS firstLabourShortageFrom #-}
 
