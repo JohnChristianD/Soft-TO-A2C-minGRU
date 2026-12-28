@@ -1190,12 +1190,46 @@ module Metatheory where
   mkAffCert usages = witness usages (synthTensorProof usages)
 
   -- Distinct branches may consume distinct affine assumptions.
+  affineWithDifferentBranchesLeft :
+    ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □)) ⊢ :- (● linTop)
+  affineWithDifferentBranchesLeft =
+    var
+      (sVar {x = ● linTop} {u = □}
+        (zVar {g = ε} {t = ● linTop} {u = ■}))
+
+  affineWithDifferentBranchesRight :
+    ((ε ∷ᶜ (● linTop , □)) ∷ᶜ (● linTop , ■)) ⊢ :- (● linTop)
+  affineWithDifferentBranchesRight =
+    var
+      (zVar
+        {g = ε ∷ᶜ (● linTop , □)}
+        {t = ● linTop}
+        {u = ■})
+
+  affineWithDifferentBranchesJoin :
+    JoinCtx
+      ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □))
+      ((ε ∷ᶜ (● linTop , □)) ∷ᶜ (● linTop , ■))
+      ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■))
+  affineWithDifferentBranchesJoin =
+    joinCons
+      {t = ● linTop} {u1 = □} {u2 = ■} {u3 = ■}
+      (joinCons
+        {t = ● linTop} {u1 = ■} {u2 = □} {u3 = ■}
+        joinNil joinLR)
+      joinRL
+
   affineWithDifferentBranches :
     ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■)) ⊢ :-
       (● (linTop & linTop))
   affineWithDifferentBranches =
-    ⊢& (var (sVar zVar)) (var zVar)
-      (joinCons (joinCons joinNil joinLR) joinRL)
+    ⊢& {g1 = ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □))}
+       {g2 = ((ε ∷ᶜ (● linTop , □)) ∷ᶜ (● linTop , ■))}
+       {g3 = ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , ■))}
+       {a = linTop} {b = linTop}
+       affineWithDifferentBranchesLeft
+       affineWithDifferentBranchesRight
+       affineWithDifferentBranchesJoin
 
 
 open Metatheory public
