@@ -843,7 +843,7 @@ record FoodLedger : Type where
         (dyadicAdd openingFood newFood)
 open FoodLedger public
 
-foodLedgerConserves : (ledger : FoodLedger) →
+@0 foodLedgerConserves : (ledger : FoodLedger) →
   DyadicRationalEquivalent
     (dyadicAdd
       (dyadicAdd
@@ -867,7 +867,7 @@ record PopulationLedger : Type where
         ≡ openingPopulation + birthsRecorded + immigration
 open PopulationLedger public
 
-populationLedgerConserves : (ledger : PopulationLedger) →
+@0 populationLedgerConserves : (ledger : PopulationLedger) →
   closingPopulation ledger + deathsRecorded ledger + emigration ledger
     ≡ openingPopulation ledger + birthsRecorded ledger + immigration ledger
 populationLedgerConserves ledger = populationConservation ledger
@@ -885,7 +885,7 @@ record FiscalLedger : Type where
         (dyadicSubtract (dyadicAdd openingDebt expenditure) revenue)
 open FiscalLedger public
 
-fiscalLedgerConserves : (ledger : FiscalLedger) →
+@0 fiscalLedgerConserves : (ledger : FiscalLedger) →
   DyadicRationalEquivalent
     (closingDebt ledger)
     (dyadicSubtract
