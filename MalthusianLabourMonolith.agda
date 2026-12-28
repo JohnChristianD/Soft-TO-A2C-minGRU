@@ -742,9 +742,9 @@ non-overdraw proofs.
 -}
 
 record PeriodFlow
-    (state : Economy)
-    (frame : MalthusianRealFrame)
-    (precision : Nat) : Type where
+    (@0 state : Economy)
+    (@0 frame : MalthusianRealFrame)
+    (@0 precision : Nat) : Type where
   constructor mkPeriodFlow
   field
     births            : Nat
