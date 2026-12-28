@@ -364,6 +364,10 @@ productiveLabour : Nat → LabourAccount → Nat
 productiveLabour landSlots account =
   minNat landSlots (labourUsed account)
 
+landInducedLabourDisplacement : Nat → LabourAccount → Nat
+landInducedLabourDisplacement landSlots account =
+  labourUsed account - productiveLabour landSlots account
+
 landBoundedLabour :
   ∀ landSlots account →
   IsTrue (productiveLabour landSlots account <= landSlots)
@@ -376,6 +380,7 @@ landBoundedLabour landSlots account =
 {-# COMPILE AGDA2HS labourSurplus #-}
 {-# COMPILE AGDA2HS labourShortage #-}
 {-# COMPILE AGDA2HS productiveLabour #-}
+{-# COMPILE AGDA2HS landInducedLabourDisplacement #-}
 
 {-
 ==============================================================================
@@ -389,9 +394,10 @@ record Economy : Type where
     population       : Nat
     labour           : LabourAccount
     landSlots        : Nat
-    foodStock        : Nat
-    foodProductivity : Nat
-    elitePositions   : Nat
+    foodStock                 : Nat
+    foodProductivity          : Nat
+    subsistenceFoodPerPerson  : Nat
+    elitePositions            : Nat
     incumbentElites  : Nat
     eliteAspirants   : Nat
     publicDebt       : Integer
@@ -472,13 +478,22 @@ eliteOverproduction state =
   incumbentElites state + eliteAspirants state -
   elitePositions state
 
+subsistenceRequirement : Economy → Nat
+subsistenceRequirement state =
+  population state * subsistenceFoodPerPerson state
+
+foodAvailable : Economy → Nat
+foodAvailable state =
+  foodStock state + foodOutput state
+
 foodShortfall : Economy → Nat
 foodShortfall state =
-  population state - foodStock state
+  subsistenceRequirement state - foodAvailable state
 
 structuralPressure : Economy → Nat
 structuralPressure state =
-  labourShortage (labour state) +
+  labourSurplus (labour state) +
+  landInducedLabourDisplacement (landSlots state) (labour state) +
   foodShortfall state +
   eliteOverproduction state
 
@@ -494,6 +509,8 @@ structuralPressure state =
 {-# COMPILE AGDA2HS publicDebtAfter #-}
 {-# COMPILE AGDA2HS advanceEconomy #-}
 {-# COMPILE AGDA2HS eliteOverproduction #-}
+{-# COMPILE AGDA2HS subsistenceRequirement #-}
+{-# COMPILE AGDA2HS foodAvailable #-}
 {-# COMPILE AGDA2HS foodShortfall #-}
 {-# COMPILE AGDA2HS structuralPressure #-}
 
@@ -653,9 +670,9 @@ record MalthusianModel : Type where
   constructor malthusianModel
   field
     realParameters : MalthusianRealParameters
-    periodFlow     : Economy → PeriodFlow
     realFrame      :
       MalthusianRealParameters → Economy → MalthusianRealFrame
+    periodFlow     : Economy → MalthusianRealFrame → PeriodFlow
 open MalthusianModel public
 
 malthusianTrajectory :
@@ -665,8 +682,9 @@ malthusianTrajectory model state =
     state
     (realFrame model (realParameters model) state)
     (λ where .force →
-      malthusianTrajectory model
-        (advanceEconomy state (periodFlow model state)))
+      let frame = realFrame model (realParameters model) state
+      in malthusianTrajectory model
+           (advanceEconomy state (periodFlow model state frame)))
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
 {-# COMPILE AGDA2HS malthusianTrajectory #-}
