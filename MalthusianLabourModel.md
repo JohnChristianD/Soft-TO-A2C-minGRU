@@ -47,19 +47,21 @@ A \`CertifiedDyadicReal\` pairs the runtime observer with a cut and an erased \`
 
 This is the boundary between exact computation and mathematical identity. Runtime code asks for finite precision. Proofs identify observers that denote the same Dedekind real.
 
-### Truncation and resizing
+### Truncation, quotients, and universe levels
 
-\`Trunc\` uses the impredicative encoding
+\`Trunc A\` is the indiscrete set quotient
 
 \[
-\|A\|=\prod_{P:\mathsf{ResizedProposition}}(A\to P)\to P.
+\|A\|=A/(\lambda x\,y.\top).
 \]
 
-\`ResizedProposition\` stores a proposition carrier in \`Set₁\` with a proof that it is a proposition. The existing \`--type-in-type\` option makes that collection small enough for the impredicative quantification. \`Trunc-is-proposition\` uses erased function extensionality to prove proof irrelevance.
+The quotient constructor computes as the identity. Its relation proof and set-truncation rule are erased. \`Trunc-rec\` uses the builtin quotient recursor, with the target required to be a proposition. \`Trunc-is-proposition\` proves that any two quotient elements are equal by eliminating both representatives and using the quotient's set witness.
 
-The module uses \`--erased-funext\`, \`--erased-propext\`, and \`--erased-quotients\`, with qualified imports of the corresponding \`Agda.Builtin.Erased\` modules. The quotient relation and all extensionality arguments are erased.
+This is the better fit for the pinned Agda 2.9 backend than adding a second impredicative encoding. It gives the propositional truncation interface expected by the Dedekind-cut definitions while keeping the quotient equations in the erased proof layer.
 
-**Logical caveat:** \`--type-in-type\` is inconsistent. Agda disables universe consistency checking under this option. It is already part of the learner's source options, and this module uses it for the Escardo-style resizing encoding. The code does not enable \`--rewriting\`; rewrite rules are unnecessary for this encoding. Erasure removes these proof arguments from generated Haskell, but it does not make the Agda theory consistent.
+The module enables \`--erased-funext\`, \`--erased-propext\`, and \`--erased-quotients\`, and imports the corresponding \`Agda.Builtin.Erased\` interfaces under qualified names. Function extensionality turns pointwise equality into equality of cut predicates; propositional extensionality turns logical equivalence of proposition-valued memberships into equality; the quotient identifies extensionally equivalent cuts.
+
+The file retains \`--type-in-type\` from the learner's options for the universe-resizing boundary around the cut predicates. **This option is logically inconsistent:** Agda disables universe consistency checking under it. The truncation implementation itself does not need \`--type-in-type\` or \`--rewriting\`; \`--rewriting\` is not enabled. Erasure removes these proof arguments from generated Haskell, but it does not make the Agda theory consistent.
 
 ### Real evaluator boundary
 
@@ -187,7 +189,7 @@ References:
 - [MarkovStationary.lean](https://github.com/danlyng/Econlib/blob/d7bd9477476cade1c6695c8891746048ceddc52f/EconlibExamples/Equilibrium/MarkovStationary.lean)
 - [Finite-support and stationary kernels](https://github.com/danlyng/Econlib/blob/d7bd9477476cade1c6695c8891746048ceddc52f/Econlib/Probability/Markov/Endogenous.lean)
 - [Aggregate accounting](https://github.com/danlyng/Econlib/blob/d7bd9477476cade1c6695c8891746048ceddc52f/Econlib/Equilibrium/AggregateAccounting.lean)
-- [Finite Markov chains](https://github.com/danlyng/Econlib/blob/d7bd9477476cade1c6695c8891746046048ceddc52f/Econlib/Probability/Markov/Basic.lean)
+- [Finite Markov chains](https://github.com/danlyng/Econlib/blob/d7bd9477476cade1c6695c8891746048ceddc52f/Econlib/Probability/Markov/Basic.lean)
 
 ### Streamly
 
