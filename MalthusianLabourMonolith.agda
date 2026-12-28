@@ -312,9 +312,9 @@ record DyadicCut : Type where
     @0 upperCut : DyadicRational → Set₁
 
     @0 lowerIsProposition :
-      ∀ q → Is-proposition (lowerCut q)
+      ∀ q → (x y : lowerCut q) → x ≡ y
     @0 upperIsProposition :
-      ∀ q → Is-proposition (upperCut q)
+      ∀ q → (x y : upperCut q) → x ≡ y
 
     @0 lowerInhabited :
       Trunc (Σ[ q ∈ DyadicRational ] lowerCut q)
