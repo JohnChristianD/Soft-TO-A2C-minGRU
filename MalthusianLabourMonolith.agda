@@ -78,7 +78,7 @@ intervalWidthNumerator interval =
 {-# COMPILE AGDA2HS intervalWidthNumerator #-}
 
 data BinaryDigits (@0 i : Size) : Type where
-  bitCons : Bool → Thunk BinaryDigits i → BinaryDigits i
+  bitCons : Bool → Thunk (λ j → BinaryDigits j) i → BinaryDigits i
 
 {-# COMPILE AGDA2HS BinaryDigits #-}
 
@@ -1031,7 +1031,7 @@ data MalthusianStream (@0 i : Size) : Type where
   malthusianCons :
     Economy →
     MalthusianRealFrame →
-    Thunk MalthusianStream i →
+    Thunk (λ j → MalthusianStream j) i →
     MalthusianStream i
 
 {-# COMPILE AGDA2HS MalthusianStream #-}
