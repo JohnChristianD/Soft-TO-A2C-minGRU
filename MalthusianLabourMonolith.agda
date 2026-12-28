@@ -725,9 +725,18 @@ foodShortfall state frame precision =
       (subsistenceRequirement state)
       (foodAvailable state frame precision))
 
+natMonus : Nat → Nat → Nat
+natMonus zero _ = zero
+natMonus (suc n) zero = suc n
+natMonus (suc n) (suc m) = natMonus n m
+
+{-# COMPILE AGDA2HS natMonus #-}
+
 eliteOverproduction : Economy → Nat
 eliteOverproduction state =
-  incumbentElites state + eliteAspirants state - elitePositions state
+  natMonus
+    (incumbentElites state + eliteAspirants state)
+    (elitePositions state)
 
 {-
 PeriodFlow is indexed by current state, real frame, and accounting precision.
