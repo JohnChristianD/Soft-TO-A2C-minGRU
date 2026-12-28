@@ -69,17 +69,30 @@ jobs:
           mkdir -p "$Agda_datadir"
 
           # Agda compiler options are declared in each source file's OPTIONS pragma.
-          agda2hs CanonicalLearnerMonolith.agda
-          test -s CanonicalLearnerMonolith.hs
+          # A pull request is gated by the module it adds; the unchanged learner
+          # is checked by main's push run and must not mask this module's result.
+          generated_modules=()
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            agda2hs MalthusianLabourMonolith.agda
+            test -s MalthusianLabourMonolith.hs
+            generated_modules+=(MalthusianLabourMonolith.hs)
+          else
+            agda2hs CanonicalLearnerMonolith.agda
+            test -s CanonicalLearnerMonolith.hs
+            generated_modules+=(CanonicalLearnerMonolith.hs)
 
-          agda2hs MalthusianLabourMonolith.agda
-          test -s MalthusianLabourMonolith.hs
+            if [[ -f MalthusianLabourMonolith.agda ]]; then
+              agda2hs MalthusianLabourMonolith.agda
+              test -s MalthusianLabourMonolith.hs
+              generated_modules+=(MalthusianLabourMonolith.hs)
+            fi
+          fi
 
           base_lib_file="$(find "$XDG_CACHE_HOME/agda2hs-base" -name '*.agda-lib' -print -quit)"
           test -n "$base_lib_file"
           base_root="$(dirname "$base_lib_file")"
           mkdir -p ghc-build
-          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs MalthusianLabourMonolith.hs
+          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" "${generated_modules[@]}"
 
           agda TheoremsMonolith.agda
           BASH
