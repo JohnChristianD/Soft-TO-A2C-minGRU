@@ -21,7 +21,6 @@ propext remains independently required for cut extensionality.
 --confluence-check
 --erased-funext
 --erased-propext
---erased-quotients
 #-}
 
 module MalthusianLabourMonolith where
@@ -33,7 +32,6 @@ open import Haskell.Extra.Delay public
 
 open import Agda.Builtin.Erased.Funext public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Quotient public renaming (_/_ to _//_)
 
 
 {-
@@ -151,8 +149,8 @@ approximationHasRequestedPrecision real n = refl
 
 @0 binaryDigitIsBounded :
   ∀ bit → IsTrue (bitInteger bit <= 1)
-binaryDigitIsBounded False = itsTrue
-binaryDigitIsBounded True  = itsTrue
+binaryDigitIsBounded False = Haskell.Prelude.IsTrue.itsTrue
+binaryDigitIsBounded True  = Haskell.Prelude.IsTrue.itsTrue
 
 {-
 The interval width is exactly one numerator unit, hence 2⁻ⁿ at precision n.
@@ -252,78 +250,20 @@ DyadicRationalEquivalent left right =
 
 {-
 ==============================================================================
-I.a. DEDEKIND CUTS AND QUOTIENT-BASED PROPOSITIONAL TRUNCATION
+I.a. DETAILED CUTS AND PROPOSITIONAL TRUNCATION
 ==============================================================================
 
-A Dedekind real over the dyadics is a pair of located lower and upper cuts.
-The cut representation identifies different binary expansions of the same
-real and different numerator/denominator representations of the same dyadic.
+Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
+constructor embeds a witness, while Agda restricts elimination from Prop
+to proposition-valued targets. This needs --prop, not erased quotients.
 
-Trunc A is the erased set quotient A / (λ _ _ → ⊤). Its eliminator is
-restricted to propositions by the quotient's set-truncation rule. No
-impredicative resizing axiom or --rewriting rule is needed here.
+Dedekind reals below use a setoid of cuts: equivalent cuts represent the
+same real, with equality kept intensional rather than quotienting the
+representatives.
 -}
 
-IsProposition : ∀ {ℓ} → Set ℓ → Set ℓ
-IsProposition A = (x y : A) → x ≡ y
-
-pathSym : ∀ {ℓ} {A : Set ℓ} {x y : A} → x ≡ y → y ≡ x
-pathSym refl = refl
-
-pathTrans :
-  ∀ {ℓ} {A : Set ℓ} {x y z : A} →
-  x ≡ y → y ≡ z → x ≡ z
-pathTrans refl refl = refl
-
-pathTransSym :
-  ∀ {ℓ} {A : Set ℓ} {x y : A} (p : x ≡ y) →
-  pathTrans p (pathSym p) ≡ refl
-pathTransSym refl = refl
-
-IsPropositionToSet :
-  ∀ {ℓ} {A : Set ℓ} →
-  IsProposition A → Is-set A
-IsPropositionToSet {A = A} isProp p q =
-  pathTrans (pathSym (propPrimePath p)) (propPrimePath q)
-  where
-    propPrime : (x y : A) → x ≡ y
-    propPrime x y = pathTrans (isProp x y) (pathSym (isProp y y))
-
-    propPrimePath : {x y : A} (p : x ≡ y) →
-                    propPrime x y ≡ p
-    propPrimePath {x = x} refl = pathTransSym (isProp x x)
-
-Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
-Trunc A = _//_ A (λ _ _ → ⊤)
-
-truncPoint : ∀ {ℓ} {A : Set ℓ} → A → Trunc A
-truncPoint = [_]
-
-Trunc-rec :
-  ∀ {ℓ₁ ℓ₂} {A : Set ℓ₁} {B : Set ℓ₂} →
-  IsProposition B →
-  (A → B) →
-  Trunc A →
-  B
-Trunc-rec isProp f =
-  qrec _ f
-    (λ _ → isProp _ _)
-    (λ _ → IsPropositionToSet isProp)
-
-@0 Trunc-is-proposition :
-  ∀ {ℓ} {A : Set ℓ} →
-  IsProposition (Trunc A)
-Trunc-is-proposition {A} x y =
-  qrec (λ y → x ≡ y)
-    (λ y →
-      qrec (λ x → x ≡ [ y ])
-        (λ _ → resp tt)
-        (λ _ → set _ _)
-        (λ _ → IsPropositionToSet (λ p q → set _ _))
-        x)
-    (λ _ → set _ _)
-    (λ _ → IsPropositionToSet (λ p q → set _ _))
-    y
+data Trunc {ℓ} (A : Set ℓ) : Prop where
+  squash : A → Trunc A
 
 dyadicLessBool : DyadicRational → DyadicRational → Bool
 dyadicLessBool left right =
@@ -483,18 +423,19 @@ upperCutExtensionality left right equivalent =
         (upperBackward equivalent q))
 
 DedekindReal : Type
-DedekindReal =
-  _//_ DyadicCut DyadicCutEquivalent
+DedekindReal = DyadicCut
 
 realFromCut : DyadicCut → DedekindReal
-realFromCut = [_]
+realFromCut cut = cut
+
+DedekindRealEquivalent : DedekindReal → DedekindReal → Type
+DedekindRealEquivalent = DyadicCutEquivalent
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
-  realFromCut left ≡ realFromCut right
-realFromCutRespectsEquivalence left right equivalent =
-  resp equivalent
+  DedekindRealEquivalent (realFromCut left) (realFromCut right)
+realFromCutRespectsEquivalence left right equivalent = equivalent
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
@@ -1013,18 +954,12 @@ firstLabourShortageWithWitness search witness =
 
 {-# COMPILE AGDA2HS firstLabourShortageWithWitness #-}
 
-@0 EventuallyLabourShortage :
-  MalthusianModel → Economy → Type
+EventuallyLabourShortage :
+  MalthusianModel → Economy → Prop
 EventuallyLabourShortage model initial =
   Trunc
     (Σ[ elapsed ∈ Nat ]
       HasResult elapsed (firstLabourShortage model initial))
-
-@0 EventuallyLabourShortageIsProposition :
-  (model : MalthusianModel) (initial : Economy) →
-  IsProposition (EventuallyLabourShortage model initial)
-EventuallyLabourShortageIsProposition model initial =
-  Trunc-is-proposition
 
 data MalthusianStream : Type where
   malthusianCons :
