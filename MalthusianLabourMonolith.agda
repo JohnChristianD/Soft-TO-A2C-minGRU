@@ -663,15 +663,21 @@ record MalthusianModel : Type where
     periodFlow     : Economy → MalthusianRealFrame → PeriodFlow
 open MalthusianModel public
 
+malthusianNext :
+  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
+malthusianNext model state =
+  let frame = realFrame model (realParameters model) state
+  in malthusianTrajectory model
+       (advanceEconomy state (periodFlow model state frame))
+
 malthusianTrajectory :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianTrajectory model state =
   malthusianCons state (realFrame model (realParameters model) state)
-    (λ where .force → malthusianTrajectory model
-      (advanceEconomy state
-        (periodFlow model state (realFrame model (realParameters model) state))))
+    (λ where .force → malthusianNext model state)
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
+{-# COMPILE AGDA2HS malthusianNext #-}
 {-# COMPILE AGDA2HS malthusianTrajectory #-}
 
 {-
@@ -719,9 +725,11 @@ workersBoundedAtPositiveTime initial flow n =
     (economyAt initial flow n)
     (flow (economyAt initial flow n))
 
+@0 economyHead : ∀ {@0 i} → EconomyStream i → Economy
+economyHead (economyCons current _) = current
+
 @0 economyStreamHead :
   ∀ {@0 i} flow state →
-  (case economyTrajectory {i} flow state of λ where
-    (economyCons current _) → current) ≡ state
+  economyHead (economyTrajectory {i} flow state) ≡ state
 economyStreamHead flow state = refl
 
