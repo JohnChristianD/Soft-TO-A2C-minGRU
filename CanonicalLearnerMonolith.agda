@@ -1189,6 +1189,14 @@ module Metatheory where
       (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
   mkAffCert usages = witness usages (synthTensorProof usages)
 
+  AffineUseWitness : Set
+  AffineUseWitness =
+    Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
+
+  mkAffCerts : List (List Occur) -> List AffineUseWitness
+  mkAffCerts [] = []
+  mkAffCerts (usages ∷ rest) = mkAffCert usages ∷ mkAffCerts rest
+
   -- Distinct branches may consume distinct affine assumptions.
   affineWithDifferentBranchesLeft :
     ((ε ∷ᶜ (● linTop , ■)) ∷ᶜ (● linTop , □)) ⊢ :- (● linTop)
@@ -3935,8 +3943,9 @@ record BendFunctionCertificate : Set where
   constructor mkBendFunctionCertificate
   field
     @0 certifiedFunction : Name
-    @0 certifiedAffineUse :
-      Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
+    -- One abstract witness per source clause. Clause telescopes can differ
+    -- in length and binder structure, so their usage vectors stay separate.
+    @0 certifiedClauseUses : List AffineUseWitness
 
 record BendCertificate : Set where
   no-eta-equality
@@ -4748,14 +4757,6 @@ module ReflectionAudit where
       patternAuditClauses wl cs
 
 
-  mergeOcc : Occur -> Occur -> Occur
-  mergeOcc = joinOcc
-
-  lubOccsFlex : List Occur -> List Occur -> List Occur
-  lubOccsFlex []       ys       = ys
-  lubOccsFlex xs       []       = xs
-  lubOccsFlex (x ∷ xs) (y ∷ ys) = mergeOcc x y ∷ lubOccsFlex xs ys
-
   auditClauseBody : List Name -> Bool -> Refl.Telescope -> List (Arg Refl.Pattern) -> Term -> (List Occur × Bool)
   auditClauseBody wl allowDup tel ps body =
     let pok                    = auditPatterns wl ps
@@ -4767,21 +4768,16 @@ module ReflectionAudit where
         (occs , (inOk , remCs)) = peelTel revTel copyFlags bcs
     in (reverseList occs , pok && bok && inOk && allZeroCounts remCs)
 
-  auditTopClausesAcc : List Name -> Bool -> List Occur -> List Clause -> (List Occur × Bool)
-  auditTopClausesAcc _ _ acc [] = (acc , True)
-  auditTopClausesAcc _ _ _ (absurd-clause _ _ ∷ _) = ([] , False)
-  auditTopClausesAcc wl allowDup acc (clause tel ps body ∷ cs) =
-    let (o1 , ok1)  = auditClauseBody wl allowDup tel ps body
-        (res , okR) = auditTopClausesAcc wl allowDup (lubOccsFlex acc o1) cs
-    in (res , ok1 && okR)
-
-  auditTopClauses : List Name -> Bool -> List Clause -> (List Occur × Bool)
+  -- Keep mutually exclusive source clauses independent. Each Agda clause
+  -- has its own telescope of pattern-bound variables; distinct constructors
+  -- need not have matching binder counts or positional correspondence.
+  auditTopClauses : List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
   auditTopClauses _ _ [] = ([] , False)
   auditTopClauses _ _ (absurd-clause _ _ ∷ _) = ([] , False)
   auditTopClauses wl allowDup (clause tel ps body ∷ cs) =
-    let (o1 , ok1)  = auditClauseBody wl allowDup tel ps body
-        (res , okR) = auditTopClausesAcc wl allowDup o1 cs
-    in (res , ok1 && okR)
+    let (uses , ok1) = auditClauseBody wl allowDup tel ps body
+        (rest , okR) = auditTopClauses wl allowDup cs
+    in (uses ∷ rest , ok1 && okR)
 
   mutual
     refsTermAcc : Term -> List Name -> List Name
@@ -5328,11 +5324,11 @@ module ReflectionAudit where
     A completed helper may be shared; only references into the active path
     constitute a mutual-recursion back edge.
   -}
-  auditSingleFn : List Name -> Name -> TC (List Occur × List Name)
+  auditSingleFn : List Name -> Name -> TC (List (List Occur) × List Name)
   auditSingleFn wl fn =
     getDefinition fn >>=TC caseDef
     where
-      caseFunction : Definition -> TC (List Occur × List Name)
+      caseFunction : Definition -> TC (List (List Occur) × List Name)
       caseFunction (function clauses) =
         getType fn >>=TC \ ty ->
           let (occs , affineOK) = auditTopClauses wl (isPrimitiveCopyBoundary fn) clauses
@@ -5440,7 +5436,7 @@ module ReflectionAudit where
     typeError (Refl.nameErr (quote learnerBendManifest) ∷ [])
   collectAndCheckRoots _ _ seen [] = returnTC (seen , [])
   collectAndCheckRoots (suc fuel) wl seen (fn ∷ roots) =
-    auditSingleFn wl fn >>=TC \ (occs , refs) ->
+    auditSingleFn wl fn >>=TC \ (uses , refs) ->
       (if nameMember fn seen then returnTC seen
        else if isLeafAllowed wl fn fn then returnTC (fn ∷ seen)
        else auditRefs fuel wl (fn ∷ seen) fn (fn ∷ []) refs)
@@ -5448,7 +5444,7 @@ module ReflectionAudit where
         collectAndCheckRoots fuel wl seen′ roots >>=TC \ (closure , certificates) ->
           returnTC
             ( closure
-            , mkBendFunctionCertificate fn (mkAffCert occs) ∷ certificates
+            , mkBendFunctionCertificate fn (mkAffCerts uses) ∷ certificates
             )
 
   isAxiomDefinition : Definition -> Bool
