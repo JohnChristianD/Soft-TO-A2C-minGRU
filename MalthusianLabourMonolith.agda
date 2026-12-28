@@ -4,9 +4,9 @@ Constructive Malthusian model with labour-capacity accounting.
 The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
 Delay is used only for the unbounded first-labour-shortage search, whose
-result requires a HasResult witness. Erased propositional extensionality
-identifies equivalent cut-membership propositions; erased quotients then
-identify extensionally equivalent Dedekind cuts.
+result requires a HasResult witness. Erased propositional extensionality turns mutual inclusion into equality of
+cut-membership propositions. Cubical paths lift those pointwise equalities
+into equality of lower/upper predicate-pair real representations.
 -}
 {-# OPTIONS
 --erasure
@@ -21,7 +21,9 @@ identify extensionally equivalent Dedekind cuts.
 --double-check
 --confluence-check
 --erased-propext
---erased-quotients
+--cubical=no-glue
+--cubical=erased
+--with-K
 #-}
 
 module MalthusianLabourMonolith where
@@ -32,7 +34,7 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Quotient public hiding (_/_)
+import Agda.Builtin.Cubical.Path as CubicalPath
 
 
 {-
@@ -259,10 +261,10 @@ Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
 constructor embeds a witness, while Agda restricts elimination from Prop
 to proposition-valued targets. This needs --prop.
 
-Dedekind reals below are set quotients of cuts by extensional equivalence.
-The cut relation records pointwise equality of lower and upper membership
-propositions; propext constructs those equalities from mutual inclusion.
-The quotient option also supplies erased function extensionality.
+DedekindReal is the pair of lower/upper membership predicates. DyadicCut
+retains the erased evidence that this pair satisfies the cut laws. Propext
+turns mutual inclusion into equality of membership propositions; Cubical
+paths lift the two pointwise equalities into equality of the predicate pair.
 -}
 
 data Trunc {ℓ} (A : Set ℓ) : Prop where
@@ -386,6 +388,16 @@ cutEquivalentFromInclusions {left} {right}
         (upperForward q)
         (upperBackward q))
 
+@0 equalitySym :
+  ∀ {ℓ} {A : Set ℓ} {x y : A} →
+  x ≡ y → y ≡ x
+equalitySym refl = refl
+
+@0 equalityTrans :
+  ∀ {ℓ} {A : Set ℓ} {x y z : A} →
+  x ≡ y → y ≡ z → x ≡ z
+equalityTrans refl second = second
+
 @0 cutEquivalentRefl :
   ∀ cut → DyadicCutEquivalent cut cut
 cutEquivalentRefl cut =
@@ -399,8 +411,8 @@ cutEquivalentRefl cut =
   DyadicCutEquivalent right left
 cutEquivalentSym equivalent =
   mkDyadicCutEquivalent
-    (λ q → sym (lowerEquality equivalent q))
-    (λ q → sym (upperEquality equivalent q))
+    (λ q → equalitySym (lowerEquality equivalent q))
+    (λ q → equalitySym (upperEquality equivalent q))
 
 @0 cutEquivalentTrans :
   ∀ {left middle right} →
@@ -409,25 +421,36 @@ cutEquivalentSym equivalent =
   DyadicCutEquivalent left right
 cutEquivalentTrans first second =
   mkDyadicCutEquivalent
-    (λ q → trans (lowerEquality first q) (lowerEquality second q))
-    (λ q → trans (upperEquality first q) (upperEquality second q))
+    (λ q → equalityTrans (lowerEquality first q) (lowerEquality second q))
+    (λ q → equalityTrans (upperEquality first q) (upperEquality second q))
 
-DedekindReal : Type
-DedekindReal =
-  Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
+record DedekindReal : Type where
+  constructor dedekindReal
+  field
+    @0 lowerRealPredicate : DyadicRational → Set₁
+    @0 upperRealPredicate : DyadicRational → Set₁
+open DedekindReal public
 
-realFromCut : DyadicCut → DedekindReal
-realFromCut cut = Agda.Builtin.Erased.Quotient.[_] cut
+@0 realFromCut : DyadicCut → DedekindReal
+realFromCut cut =
+  dedekindReal (lowerCut cut) (upperCut cut)
 
 DedekindRealEquivalent : DedekindReal → DedekindReal → Type
-DedekindRealEquivalent = _≡_
+DedekindRealEquivalent = CubicalPath._≡_
+
+@0 equalityToCubicalPath :
+  ∀ {ℓ} {A : Set ℓ} {x y : A} →
+  x ≡ y → CubicalPath._≡_ x y
+equalityToCubicalPath {x = x} refl i = x
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
   DedekindRealEquivalent (realFromCut left) (realFromCut right)
-realFromCutRespectsEquivalence left right equivalent =
-  Agda.Builtin.Erased.Quotient.resp equivalent
+realFromCutRespectsEquivalence left right equivalent i =
+  dedekindReal
+    (λ q → equalityToCubicalPath (lowerEquality equivalent q) i)
+    (λ q → equalityToCubicalPath (upperEquality equivalent q) i)
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
