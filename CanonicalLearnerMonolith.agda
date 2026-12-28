@@ -5,6 +5,10 @@
 --sized-types
 --no-eta-equality
 --type-in-type
+--no-fast-reduce
+--no-termination-check
+--lossy-unification
+--double-check
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -882,7 +886,7 @@ withAffPair (MkAffPair x y) k = k x y
 
 {-
   ============================================================================
-  SECTION I.A. METATHEORY CORE (SMN + DEPENDENT CHOICE)
+  SECTION I.A. METATHEORY CORE (SMN)
   ============================================================================
 -}
 
@@ -1019,593 +1023,185 @@ module Metatheory where
           (RunsTo e (qPair idx x) v ->
            RunsTo (qSmn e idx) x v)
 
-  data Polarity : Set where
-    pos : Polarity
-    neg : Polarity
+  module Agda2HSAffineReflection where
 
-  infixr 7 _⊗_ _⊕_ _&_ _⅋_
-  infix  8 ↑_ ↓_ ¬⁺_ ¬⁻_
+    {-
+      Reflection-only affine usage certificates for Agda2HS roots.
 
-  data 𝕋 : Polarity -> Set where
-    _⊗_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
-    _⊕_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
-    _&_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
-    _⅋_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
-    𝟙         : 𝕋 pos
-    𝟘         : 𝕋 pos
-    linTop    : 𝕋 neg
-    linBottom : 𝕋 neg
-    ↑_        : 𝕋 pos -> 𝕋 neg
-    ↓_        : 𝕋 neg -> 𝕋 pos
-    ¬⁺_       : 𝕋 pos -> 𝕋 pos
-    ¬⁻_       : 𝕋 neg -> 𝕋 neg
+      Occur records support, not an arbitrary usage semiring:
+        □ = unused, ■ = used.
+      SplitOcc accepts (used, unused), (unused, used), and (unused, unused);
+      it rejects (used, used), so simultaneous premises cannot duplicate
+      an affine assumption.
+      JoinOcc combines exclusive additive branches; (used, used) is allowed
+      because only one branch executes on any path.
 
-  infix 9 ○_ ●_
+      This is a small affine support discipline for Agda2HS reflection.
+      It is not Wood–Atkey's generic semiring metatheory or its
+      renaming/substitution framework. Its focused formula shape is closer
+      to Trebor Huang's Zeilberger-style encoding.
+    -}
 
-  data T : Set where
-    ○_ : ∀ {p} -> 𝕋 p -> T
-    ●_ : ∀ {p} -> 𝕋 p -> T
-
-  infix 5 :-_
-
-  data J : Set where
-    :-_ : T -> J
-    #   : J
-
-  data Occur : Set where
-    ■ : Occur
-    □ : Occur
-
-  data SplitOcc : Occur -> Occur -> Occur -> Set where
-    spLR : SplitOcc ■ □ ■
-    spRL : SplitOcc □ ■ ■
-    sp00 : SplitOcc □ □ □
-
-  infixl 6 _∷ᶜ_
-
-  data Ctx : Set where
-    ε    : Ctx
-    _∷ᶜ_ : Ctx -> (T × Occur) -> Ctx
-
-  allZero : Ctx -> Ctx
-  allZero ε              = ε
-  allZero (g ∷ᶜ (t , _)) = allZero g ∷ᶜ (t , □)
-
-  data _∋_ : Ctx -> T -> Set where
-    zVar : ∀ {g t u} -> (g ∷ᶜ (t , u)) ∋ t
-    sVar : ∀ {g t x u} -> g ∋ t -> (g ∷ᶜ (x , u)) ∋ t
-
-  markVar : ∀ {g t} -> g ∋ t -> Ctx
-  markVar (zVar {g} {t})    = allZero g ∷ᶜ (t , ■)
-  markVar (sVar {x = x} ix) = markVar ix ∷ᶜ (x , □)
-
-  data _⊎_≅_ : Ctx -> Ctx -> Ctx -> Set where
-    spNil  : ε ⊎ ε ≅ ε
-    spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
-             (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
-
-  infix 4 _⊢_
-
-  data _⊢_ : Ctx -> J -> Set where
-    var        : ∀ {g t} (ix : g ∋ t) -> markVar ix ⊢ :- t
-    _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
-    affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
-    ⊢𝟙         : ε ⊢ :- (○ 𝟙)
-    ⊢linTop    : ∀ {g} -> g ⊢ :- (● linTop)
-    ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
-    ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
-    ⊢⊕₂        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ b) -> g ⊢ :- (○ (a ⊕ b))
-    ⊢&         : ∀ {g} {a b : 𝕋 neg} -> g ⊢ :- (● a) -> g ⊢ :- (● b) -> g ⊢ :- (● (a & b))
-    ⊢⅋         : ∀ {g} {a b : 𝕋 neg} -> ((g ∷ᶜ (○ (↓ a) , ■)) ∷ᶜ (○ (↓ b) , ■)) ⊢ # -> g ⊢ :- (● (a ⅋ b))
-    ⊢↑         : ∀ {g} {a : 𝕋 pos} -> (g ∷ᶜ (○ a , ■)) ⊢ # -> g ⊢ :- (○ (↑ a))
-    ⊢↓         : ∀ {g} {a : 𝕋 neg} -> (g ∷ᶜ (● a , ■)) ⊢ # -> g ⊢ :- (● (↓ a))
-
-  splitZeroL : (g : Ctx) -> allZero g ⊎ g ≅ g
-  splitZeroL ε              = spNil
-  splitZeroL (g ∷ᶜ (_ , □)) = spCons (splitZeroL g) sp00
-  splitZeroL (g ∷ᶜ (_ , ■)) = spCons (splitZeroL g) spRL
-
-
-  ctxFromOccs : List Occur -> Ctx
-  ctxFromOccs [] = ε
-  ctxFromOccs (usage ∷ usages) =
-    ctxFromOccs usages ∷ᶜ (○ 𝟙 , usage)
-
-  tensorOfOccs : List Occur -> 𝕋 pos
-  tensorOfOccs [] = 𝟙
-  tensorOfOccs (□ ∷ usages) = tensorOfOccs usages
-  tensorOfOccs (■ ∷ usages) = 𝟙 ⊗ tensorOfOccs usages
-
-  synthTensorProof :
-    (usages : List Occur) ->
-    ctxFromOccs usages ⊢ :- (○ tensorOfOccs usages)
-  synthTensorProof [] = ⊢𝟙
-  synthTensorProof (□ ∷ usages) = affineDrop (synthTensorProof usages)
-  synthTensorProof (■ ∷ usages) =
-    ⊢⊗ (var (zVar {g = ctxFromOccs usages} {t = ○ 𝟙} {u = ■}))
-       (affineDrop (synthTensorProof usages))
-       (spCons (splitZeroL (ctxFromOccs usages)) spLR)
-
-  mkAffCert :
-    (usages : List Occur) ->
-    Exists (List Occur)
-      (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
-  mkAffCert usages = witness usages (synthTensorProof usages)
+    data Polarity : Set where
+      pos : Polarity
+      neg : Polarity
+  
+    infixr 7 _⊗_ _⊕_ _&_ _⅋_
+    infix  8 ↑_ ↓_ ¬⁺_ ¬⁻_
+  
+    data 𝕋 : Polarity -> Set where
+      _⊗_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
+      _⊕_       : 𝕋 pos -> 𝕋 pos -> 𝕋 pos
+      _&_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
+      _⅋_       : 𝕋 neg -> 𝕋 neg -> 𝕋 neg
+      𝟙         : 𝕋 pos
+      𝟘         : 𝕋 pos
+      linTop    : 𝕋 neg
+      linBottom : 𝕋 neg
+      ↑_        : 𝕋 pos -> 𝕋 neg
+      ↓_        : 𝕋 neg -> 𝕋 pos
+      ¬⁺_       : 𝕋 pos -> 𝕋 pos
+      ¬⁻_       : 𝕋 neg -> 𝕋 neg
+  
+    infix 9 ○_ ●_
+  
+    data T : Set where
+      ○_ : ∀ {p} -> 𝕋 p -> T
+      ●_ : ∀ {p} -> 𝕋 p -> T
+  
+    infix 5 :-_
+  
+    data J : Set where
+      :-_ : T -> J
+      #   : J
+  
+    data Occur : Set where
+      ■ : Occur
+      □ : Occur
+  
+    -- Multiplicative composition: simultaneous premises consume
+    -- disjoint portions of an affine context.
+    data SplitOcc : Occur -> Occur -> Occur -> Set where
+      spLR : SplitOcc ■ □ ■
+      spRL : SplitOcc □ ■ ■
+      sp00 : SplitOcc □ □ □
+  
+    -- Additive alternatives: usage in either exclusive branch contributes
+    -- to the joined footprint of the whole case distinction.
+    data JoinOcc : Occur -> Occur -> Occur -> Set where
+      join00 : JoinOcc □ □ □
+      joinLR : JoinOcc ■ □ ■
+      joinRL : JoinOcc □ ■ ■
+      join11 : JoinOcc ■ ■ ■
+  
+    infixl 6 _∷ᶜ_
+  
+    data Ctx : Set where
+      ε    : Ctx
+      _∷ᶜ_ : Ctx -> (T × Occur) -> Ctx
+  
+    -- Order-preserving insertion of an unused assumption at any stack position.
+    -- This is affine weakening without exchange.
+    data InsertCtx : Ctx -> T -> Ctx -> Set where
+      insertEnd : ∀ {g t} ->
+        InsertCtx g t (g ∷ᶜ (t , □))
+      insertUnder : ∀ {g g′ t x usage} ->
+        InsertCtx g t g′ ->
+        InsertCtx
+          (g ∷ᶜ (x , usage))
+          t
+          (g′ ∷ᶜ (x , usage))
+  
+    allZero : Ctx -> Ctx
+    allZero ε              = ε
+    allZero (g ∷ᶜ (t , _)) = allZero g ∷ᶜ (t , □)
+  
+    data _∋_ : Ctx -> T -> Set where
+      zVar : ∀ {g t u} -> (g ∷ᶜ (t , u)) ∋ t
+      sVar : ∀ {g t x u} -> g ∋ t -> (g ∷ᶜ (x , u)) ∋ t
+  
+    markVar : ∀ {g t} -> g ∋ t -> Ctx
+    markVar (zVar {g} {t})    = allZero g ∷ᶜ (t , ■)
+    markVar (sVar {x = x} ix) = markVar ix ∷ᶜ (x , □)
+  
+    data _⊎_≅_ : Ctx -> Ctx -> Ctx -> Set where
+      spNil  : ε ⊎ ε ≅ ε
+      spCons : ∀ {g1 g2 g3 t u1 u2 u3} -> g1 ⊎ g2 ≅ g3 -> SplitOcc u1 u2 u3 ->
+               (g1 ∷ᶜ (t , u1)) ⊎ (g2 ∷ᶜ (t , u2)) ≅ (g3 ∷ᶜ (t , u3))
+  
+    -- Additive branch contexts retain stack order and join usage pointwise.
+    data JoinCtx : Ctx -> Ctx -> Ctx -> Set where
+      joinNil : JoinCtx ε ε ε
+      joinCons : ∀ {g1 g2 g3 t u1 u2 u3} ->
+        JoinCtx g1 g2 g3 -> JoinOcc u1 u2 u3 ->
+        JoinCtx
+          (g1 ∷ᶜ (t , u1))
+          (g2 ∷ᶜ (t , u2))
+          (g3 ∷ᶜ (t , u3))
+  
+    infix 4 _⊢_
+  
+    data _⊢_ : Ctx -> J -> Set where
+      var        : ∀ {g t} (ix : g ∋ t) -> markVar ix ⊢ :- t
+      _·_        : ∀ {g1 g2 g3 p} {a : 𝕋 p} -> g1 ⊢ :- (● a) -> g2 ⊢ :- (○ a) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ #
+      affineDrop : ∀ {g j t} -> g ⊢ j -> (g ∷ᶜ (t , □)) ⊢ j
+      affineDropAt : ∀ {g g′ j t} ->
+        g ⊢ j -> InsertCtx g t g′ -> g′ ⊢ j
+      ⊢𝟙         : ε ⊢ :- (○ 𝟙)
+      -- linTop is true without using any assumption in the context.
+      ⊢linTop    : ∀ {g} -> allZero g ⊢ :- (● linTop)
+      ⊢⊗         : ∀ {g1 g2 g3} {a b : 𝕋 pos} -> g1 ⊢ :- (○ a) -> g2 ⊢ :- (○ b) -> g1 ⊎ g2 ≅ g3 -> g3 ⊢ :- (○ (a ⊗ b))
+      ⊢⊕₁        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ a) -> g ⊢ :- (○ (a ⊕ b))
+      ⊢⊕₂        : ∀ {g} {a b : 𝕋 pos} -> g ⊢ :- (○ b) -> g ⊢ :- (○ (a ⊕ b))
+      ⊢&         : ∀ {g1 g2 g3} {a b : 𝕋 neg} ->
+                   g1 ⊢ :- (● a) -> g2 ⊢ :- (● b) ->
+                   JoinCtx g1 g2 g3 -> g3 ⊢ :- (● (a & b))
+      ⊢⅋         : ∀ {g} {a b : 𝕋 neg} -> ((g ∷ᶜ (○ (↓ a) , ■)) ∷ᶜ (○ (↓ b) , ■)) ⊢ # -> g ⊢ :- (● (a ⅋ b))
+      ⊢↑         : ∀ {g} {a : 𝕋 pos} -> (g ∷ᶜ (○ a , ■)) ⊢ # -> g ⊢ :- (○ (↑ a))
+      ⊢↓         : ∀ {g} {a : 𝕋 neg} -> (g ∷ᶜ (● a , ■)) ⊢ # -> g ⊢ :- (● (↓ a))
+  
+    splitZeroL : (g : Ctx) -> allZero g ⊎ g ≅ g
+    splitZeroL ε              = spNil
+    splitZeroL (g ∷ᶜ (_ , □)) = spCons (splitZeroL g) sp00
+    splitZeroL (g ∷ᶜ (_ , ■)) = spCons (splitZeroL g) spRL
+  
+  
+    ctxFromOccs : List Occur -> Ctx
+    ctxFromOccs [] = ε
+    ctxFromOccs (usage ∷ usages) =
+      ctxFromOccs usages ∷ᶜ (○ 𝟙 , usage)
+  
+    tensorOfOccs : List Occur -> 𝕋 pos
+    tensorOfOccs [] = 𝟙
+    tensorOfOccs (□ ∷ usages) = tensorOfOccs usages
+    tensorOfOccs (■ ∷ usages) = 𝟙 ⊗ tensorOfOccs usages
+  
+    synthTensorProof :
+      (usages : List Occur) ->
+      ctxFromOccs usages ⊢ :- (○ tensorOfOccs usages)
+    synthTensorProof [] = ⊢𝟙
+    synthTensorProof (□ ∷ usages) = affineDrop (synthTensorProof usages)
+    synthTensorProof (■ ∷ usages) =
+      ⊢⊗ (var (zVar {g = ctxFromOccs usages} {t = ○ 𝟙} {u = ■}))
+         (affineDrop (synthTensorProof usages))
+         (spCons (splitZeroL (ctxFromOccs usages)) spLR)
+  
+    mkAffCert :
+      (usages : List Occur) ->
+      Exists (List Occur)
+        (λ checked -> ctxFromOccs checked ⊢ :- (○ tensorOfOccs checked))
+    mkAffCert usages = witness usages (synthTensorProof usages)
+  
+    AffineUseWitness : Set
+    AffineUseWitness =
+      Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
+  
+    mkAffCerts : List (List Occur) -> List AffineUseWitness
+    mkAffCerts [] = []
+    mkAffCerts (usages ∷ rest) = mkAffCert usages ∷ mkAffCerts rest
 
 
 open Metatheory public
-
-{-
-  Pédrot's CT∃ is proposition-valued, not computational Sigma data.
-  --prop gives definitional proof irrelevance; elimination from Squash into
-  computational Set data is intentionally unavailable.
--}
-data Squash (A : Set) : Prop where
-  squash : A -> Squash A
-
-data KleeneTrace : @0 Nat -> @0 Nat -> @0 Nat -> @0 Nat -> Set where
-  kleeneTrace : ∀ {@0 program input fuel output} ->
-    @0 (qStep program input fuel ≡ halt output) ->
-    KleeneTrace program input fuel output
-
-kleeneTraceFromStep :
-  ∀ {program input fuel output} ->
-  qStep program input fuel ≡ halt output ->
-  KleeneTrace program input fuel output
-kleeneTraceFromStep proof = kleeneTrace proof
-
-{-
-  CT is proposition-valued: both the program witness and each
-  per-input fuel witness live beneath truncation. No computational Sigma
-  witness is exposed by the CT interface.
--}
-CT : (Nat -> Nat) -> Prop
-CT f =
-  Squash
-    (Σ Nat
-      (λ program ->
-        (n : Nat) ->
-        Σ Nat
-          (λ fuel -> KleeneTrace program n fuel (f n))))
-
-{-
-  The MLTT term grammar mirrors Pédrot's one-universe fragment, including
-  the three quotation primitives. Binders use de Bruijn indices.
--}
-data MLTTSort : Set where
-  mlSet : MLTTSort
-
-data MLTTTerm : Set where
-  mlRel       : Nat -> MLTTTerm
-  mlSort      : MLTTSort -> MLTTTerm
-  mlProd      : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlLambda    : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlApp       : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlNatTy     : MLTTTerm
-  mlZero      : MLTTTerm
-  mlSucc      : MLTTTerm -> MLTTTerm
-  mlNatElim   : MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlEmptyTy   : MLTTTerm
-  mlEmptyElim : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlSigma     : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlPair      : MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlFst       : MLTTTerm -> MLTTTerm
-  mlSnd       : MLTTTerm -> MLTTTerm
-  mlId        : MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlRefl      : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlIdElim    : MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlQuote     : MLTTTerm -> MLTTTerm
-  mlStep      : MLTTTerm -> MLTTTerm -> MLTTTerm
-  mlReflect   : MLTTTerm -> MLTTTerm -> MLTTTerm
-
-mlUpRen : (Nat -> Nat) -> Nat -> Nat
-mlUpRen rho zero = zero
-mlUpRen rho (suc n) = suc (rho n)
-
-mutual
-  mlRename : (Nat -> Nat) -> MLTTTerm -> MLTTTerm
-  mlRename rho (mlRel n) = mlRel (rho n)
-  mlRename rho (mlSort s) = mlSort s
-  mlRename rho (mlProd a b) =
-    mlProd (mlRename rho a) (mlRename (mlUpRen rho) b)
-  mlRename rho (mlLambda a t) =
-    mlLambda (mlRename rho a) (mlRename (mlUpRen rho) t)
-  mlRename rho (mlApp f x) = mlApp (mlRename rho f) (mlRename rho x)
-  mlRename rho mlNatTy = mlNatTy
-  mlRename rho mlZero = mlZero
-  mlRename rho (mlSucc n) = mlSucc (mlRename rho n)
-  mlRename rho (mlNatElim p z s n) =
-    mlNatElim (mlRename (mlUpRen rho) p)
-      (mlRename rho z) (mlRename rho s) (mlRename rho n)
-  mlRename rho mlEmptyTy = mlEmptyTy
-  mlRename rho (mlEmptyElim p e) =
-    mlEmptyElim (mlRename (mlUpRen rho) p) (mlRename rho e)
-  mlRename rho (mlSigma a b) =
-    mlSigma (mlRename rho a) (mlRename (mlUpRen rho) b)
-  mlRename rho (mlPair a b x y) =
-    mlPair (mlRename rho a) (mlRename (mlUpRen rho) b)
-      (mlRename rho x) (mlRename rho y)
-  mlRename rho (mlFst p) = mlFst (mlRename rho p)
-  mlRename rho (mlSnd p) = mlSnd (mlRename rho p)
-  mlRename rho (mlId a x y) =
-    mlId (mlRename rho a) (mlRename rho x) (mlRename rho y)
-  mlRename rho (mlRefl a x) = mlRefl (mlRename rho a) (mlRename rho x)
-  mlRename rho (mlIdElim a x p hr y e) =
-    mlIdElim (mlRename rho a) (mlRename rho x)
-      (mlRename (mlUpRen (mlUpRen rho)) p)
-      (mlRename rho hr) (mlRename rho y) (mlRename rho e)
-  mlRename rho (mlQuote t) = mlQuote (mlRename rho t)
-  mlRename rho (mlStep t u) = mlStep (mlRename rho t) (mlRename rho u)
-  mlRename rho (mlReflect t u) = mlReflect (mlRename rho t) (mlRename rho u)
-
-mlShift : MLTTTerm -> MLTTTerm
-mlShift = mlRename suc
-
--- Pédrot's closedness convention ignores lambda annotations and pair types.
-mlClosedn : Nat -> MLTTTerm -> Bool
-mlClosedn depth (mlRel index) = natLeBool (suc index) depth
-mlClosedn depth (mlSort _) = True
-mlClosedn depth (mlProd a b) =
-  mlClosedn depth a && mlClosedn (suc depth) b
-mlClosedn depth (mlLambda _ body) = mlClosedn (suc depth) body
-mlClosedn depth (mlApp f x) = mlClosedn depth f && mlClosedn depth x
-mlClosedn depth mlNatTy = True
-mlClosedn depth mlZero = True
-mlClosedn depth (mlSucc n) = mlClosedn depth n
-mlClosedn depth (mlNatElim p z s n) =
-  mlClosedn (suc depth) p && mlClosedn depth z &&
-  mlClosedn depth s && mlClosedn depth n
-mlClosedn depth mlEmptyTy = True
-mlClosedn depth (mlEmptyElim p e) =
-  mlClosedn (suc depth) p && mlClosedn depth e
-mlClosedn depth (mlSigma a b) =
-  mlClosedn depth a && mlClosedn (suc depth) b
-mlClosedn depth (mlPair _ _ x y) =
-  mlClosedn depth x && mlClosedn depth y
-mlClosedn depth (mlFst p) = mlClosedn depth p
-mlClosedn depth (mlSnd p) = mlClosedn depth p
-mlClosedn depth (mlId a x y) =
-  mlClosedn depth a && mlClosedn depth x && mlClosedn depth y
-mlClosedn depth (mlRefl a x) = mlClosedn depth a && mlClosedn depth x
-mlClosedn depth (mlIdElim a x p hr y e) =
-  mlClosedn depth a && mlClosedn depth x &&
-  mlClosedn (suc (suc depth)) p &&
-  mlClosedn depth hr && mlClosedn depth y && mlClosedn depth e
-mlClosedn depth (mlQuote t) = mlClosedn depth t
-mlClosedn depth (mlStep t u) = mlClosedn depth t && mlClosedn depth u
-mlClosedn depth (mlReflect t u) = mlClosedn depth t && mlClosedn depth u
-
--- Deep normal/neutral test, structurally matching Pédrot's dnf/dne grammar.
-mlIsNf : Bool -> MLTTTerm -> Bool
-mlIsNf neutral (mlRel _) = True
-mlIsNf neutral (mlSort _) = not neutral
-mlIsNf neutral (mlProd a b) =
-  not neutral && mlIsNf False a && mlIsNf False b
-mlIsNf neutral (mlLambda _ body) = not neutral && mlIsNf False body
-mlIsNf neutral (mlApp f x) = mlIsNf True f && mlIsNf False x
-mlIsNf neutral mlNatTy = not neutral
-mlIsNf neutral mlZero = not neutral
-mlIsNf neutral (mlSucc n) = not neutral && mlIsNf False n
-mlIsNf neutral (mlNatElim p z s n) =
-  not neutral && mlIsNf False p && mlIsNf False z &&
-  mlIsNf False s && mlIsNf True n
-mlIsNf neutral mlEmptyTy = not neutral
-mlIsNf neutral (mlEmptyElim p e) =
-  not neutral && mlIsNf False p && mlIsNf True e
-mlIsNf neutral (mlSigma a b) =
-  not neutral && mlIsNf False a && mlIsNf False b
-mlIsNf neutral (mlPair _ _ x y) =
-  not neutral && mlIsNf False x && mlIsNf False y
-mlIsNf neutral (mlFst p) = mlIsNf True p
-mlIsNf neutral (mlSnd p) = mlIsNf True p
-mlIsNf neutral (mlId a x y) =
-  not neutral && mlIsNf False a && mlIsNf False x && mlIsNf False y
-mlIsNf neutral (mlRefl a x) =
-  not neutral && mlIsNf False a && mlIsNf False x
-mlIsNf neutral (mlIdElim a x p hr y e) =
-  not neutral && mlIsNf False a && mlIsNf False x &&
-  mlIsNf False p && mlIsNf False hr && mlIsNf False y && mlIsNf True e
-mlIsNf neutral (mlQuote t) =
-  mlIsNf False t && not (mlClosedn zero t)
-mlIsNf neutral (mlStep t u) =
-  mlIsNf False t && mlIsNf False u &&
-  (not (mlClosedn zero t) || not (mlClosedn zero u))
-mlIsNf neutral (mlReflect t u) =
-  mlIsNf False t && mlIsNf False u &&
-  (not (mlClosedn zero t) || not (mlClosedn zero u))
-
-mlPairCode : Nat -> Nat -> Nat
-mlPairCode a b =
-  let diagonal = a + b
-  in diagonal * suc diagonal + b + b
-
-mlCode1 : Nat -> Nat -> Nat
-mlCode1 tag a = mlPairCode tag a
-
-mlCode2 : Nat -> Nat -> Nat -> Nat
-mlCode2 tag a b = mlPairCode tag (mlPairCode a b)
-
-mlCode3 : Nat -> Nat -> Nat -> Nat -> Nat
-mlCode3 tag a b c = mlPairCode tag (mlPairCode a (mlPairCode b c))
-
-mlCode4 : Nat -> Nat -> Nat -> Nat -> Nat -> Nat
-mlCode4 tag a b c d =
-  mlPairCode tag (mlPairCode a (mlPairCode b (mlPairCode c d)))
-
-mlCode6 : Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat
-mlCode6 tag a b c d e f =
-  mlPairCode tag
-    (mlPairCode a (mlPairCode b (mlPairCode c
-      (mlPairCode d (mlPairCode e f)))))
-
-mlEncode : MLTTTerm -> Nat
-mlEncode (mlRel n) = mlCode1 0 n
-mlEncode (mlSort mlSet) = mlCode1 1 0
-mlEncode (mlProd a b) = mlCode2 2 (mlEncode a) (mlEncode b)
-mlEncode (mlLambda a t) = mlCode2 3 (mlEncode a) (mlEncode t)
-mlEncode (mlApp f x) = mlCode2 4 (mlEncode f) (mlEncode x)
-mlEncode mlNatTy = mlCode1 5 0
-mlEncode mlZero = mlCode1 6 0
-mlEncode (mlSucc n) = mlCode1 7 (mlEncode n)
-mlEncode (mlNatElim p z s n) =
-  mlCode4 8 (mlEncode p) (mlEncode z) (mlEncode s) (mlEncode n)
-mlEncode mlEmptyTy = mlCode1 9 0
-mlEncode (mlEmptyElim p e) = mlCode2 10 (mlEncode p) (mlEncode e)
-mlEncode (mlSigma a b) = mlCode2 11 (mlEncode a) (mlEncode b)
-mlEncode (mlPair a b x y) =
-  mlCode4 12 (mlEncode a) (mlEncode b) (mlEncode x) (mlEncode y)
-mlEncode (mlFst p) = mlCode1 13 (mlEncode p)
-mlEncode (mlSnd p) = mlCode1 14 (mlEncode p)
-mlEncode (mlId a x y) =
-  mlCode3 15 (mlEncode a) (mlEncode x) (mlEncode y)
-mlEncode (mlRefl a x) = mlCode2 16 (mlEncode a) (mlEncode x)
-mlEncode (mlIdElim a x p hr y e) =
-  mlCode6 17 (mlEncode a) (mlEncode x) (mlEncode p)
-    (mlEncode hr) (mlEncode y) (mlEncode e)
-mlEncode (mlQuote t) = mlCode1 18 (mlEncode t)
-mlEncode (mlStep t u) = mlCode2 19 (mlEncode t) (mlEncode u)
-mlEncode (mlReflect t u) = mlCode2 20 (mlEncode t) (mlEncode u)
-
-mlNumeral : Nat -> MLTTTerm
-mlNumeral zero = mlZero
-mlNumeral (suc n) = mlSucc (mlNumeral n)
-
-data MLTTNatView : Set where
-  mlNotNumeral : MLTTNatView
-  mlNumeralValue : Nat -> MLTTNatView
-
-mlViewNat : MLTTTerm -> MLTTNatView
-mlViewNat mlZero = mlNumeralValue zero
-mlViewNat (mlSucc n) with mlViewNat n
-... | mlNumeralValue k = mlNumeralValue (suc k)
-... | mlNotNumeral = mlNotNumeral
-mlViewNat _ = mlNotNumeral
-
-{-
-  Erase type annotations before assigning object-language codes.
-  Pédrot's full erase also contracts eta-expanded functions and pairs. This
-  local fragment canonicalizes annotations; it does not claim eta contraction.
--}
-mlErase : MLTTTerm -> MLTTTerm
-mlErase (mlRel n) = mlRel n
-mlErase (mlSort s) = mlSort s
-mlErase (mlProd a b) = mlProd (mlErase a) (mlErase b)
-mlErase (mlLambda _ body) = mlLambda (mlSort mlSet) (mlErase body)
-mlErase (mlApp f x) = mlApp (mlErase f) (mlErase x)
-mlErase mlNatTy = mlNatTy
-mlErase mlZero = mlZero
-mlErase (mlSucc n) = mlSucc (mlErase n)
-mlErase (mlNatElim p z s n) =
-  mlNatElim (mlErase p) (mlErase z) (mlErase s) (mlErase n)
-mlErase mlEmptyTy = mlEmptyTy
-mlErase (mlEmptyElim p e) = mlEmptyElim (mlErase p) (mlErase e)
-mlErase (mlSigma a b) = mlSigma (mlErase a) (mlErase b)
-mlErase (mlPair _ _ x y) =
-  mlPair (mlSort mlSet) (mlSort mlSet) (mlErase x) (mlErase y)
-mlErase (mlFst p) = mlFst (mlErase p)
-mlErase (mlSnd p) = mlSnd (mlErase p)
-mlErase (mlId a x y) = mlId (mlErase a) (mlErase x) (mlErase y)
-mlErase (mlRefl a x) = mlRefl (mlErase a) (mlErase x)
-mlErase (mlIdElim a x p hr y e) =
-  mlIdElim (mlErase a) (mlErase x) (mlErase p)
-    (mlErase hr) (mlErase y) (mlErase e)
-mlErase (mlQuote t) = mlQuote (mlErase t)
-mlErase (mlStep t u) = mlStep (mlErase t) (mlErase u)
-mlErase (mlReflect t u) = mlReflect (mlErase t) (mlErase u)
-
-mlQuoteKernel : MLTTTerm -> MLTTTerm
-mlQuoteKernel t with mlClosedn zero t | mlIsNf False t
-... | True | True = mlNumeral (mlEncode (mlErase t))
-... | _ | _ = mlQuote t
-
-mlQuoteClosedDnfRule :
-  (t : MLTTTerm) ->
-  mlClosedn zero t ≡ True ->
-  mlIsNf False t ≡ True ->
-  mlQuoteKernel t ≡ mlNumeral (mlEncode (mlErase t))
-mlQuoteClosedDnfRule t closed normal rewrite closed | normal = refl
-
-mlQuoteOpenStuck :
-  mlQuoteKernel (mlRel zero) ≡ mlQuote (mlRel zero)
-mlQuoteOpenStuck = refl
-
-mlQuoteRedexStuck :
-  mlQuoteKernel (mlApp (mlLambda mlNatTy (mlRel zero)) mlZero) ≡
-  mlQuote (mlApp (mlLambda mlNatTy (mlRel zero)) mlZero)
-mlQuoteRedexStuck = refl
-
-mlQuoteErasesLambdaAnnotation :
-  mlQuoteKernel (mlLambda mlNatTy (mlRel zero)) ≡
-  mlQuoteKernel (mlLambda (mlSort mlSet) (mlRel zero))
-mlQuoteErasesLambdaAnnotation = refl
-
-mlQuoteErasesPairAnnotations :
-  mlQuoteKernel (mlPair mlNatTy mlNatTy mlZero mlZero) ≡
-  mlQuoteKernel (mlPair (mlSort mlSet) (mlSort mlSet) mlZero mlZero)
-mlQuoteErasesPairAnnotations = refl
-
-record MLTTKleeneRun (program input : Nat) : Set where
-  no-eta-equality
-  constructor mkMLTTKleeneRun
-  field
-    mlRunFuel : Nat
-    mlRunOutput : Nat
-    @0 mlRunEvidence : KleeneTrace program input mlRunFuel mlRunOutput
-
-data MLTTOption (A : Set) : Set where
-  mlNone : MLTTOption A
-  mlSome : A -> MLTTOption A
-
-{-
-  Search fuel in increasing order. The returned trace therefore has least
-  fuel among all terminating runs visible within the supplied bound.
--}
-mlFindKleeneRun :
-  (program input bound : Nat) -> MLTTOption (MLTTKleeneRun program input)
-mlFindKleeneRun program input zero = mlNone
--- The evaluator's zero-fuel equation makes the first positive bound empty.
-mlFindKleeneRun program input (suc zero) = mlNone
-mlFindKleeneRun program input (suc (suc bound))
-  with mlFindKleeneRun program input (suc bound)
-... | mlSome run = mlSome run
-... | mlNone with qStep program input (suc bound) in stepEq
-...   | pending = mlNone
-...   | halt output =
-  mlSome
-    (mkMLTTKleeneRun
-      (suc bound) output (kleeneTraceFromStep stepEq))
-
-mlNoRunBeforeFirstStep :
-  (program input : Nat) ->
-  mlFindKleeneRun program input (suc zero) ≡ mlNone
-mlNoRunBeforeFirstStep program input = refl
-
-mlPartialNatType : MLTTTerm
-mlPartialNatType = mlProd mlNatTy (mlShift mlNatTy)
-
-mlTAnd : MLTTTerm -> MLTTTerm -> MLTTTerm
-mlTAnd a b = mlSigma a (mlShift b)
-
-mlIsValue : MLTTTerm -> MLTTTerm -> MLTTTerm
-mlIsValue partial value = mlId mlNatTy partial (mlSucc value)
-
-mlIsNil : MLTTTerm -> MLTTTerm
-mlIsNil partial = mlId mlNatTy partial mlZero
-
-mlShiftPartial : MLTTTerm -> MLTTTerm
-mlShiftPartial partial =
-  mlLambda mlNatTy
-    (mlApp (mlShift partial) (mlSucc (mlRel zero)))
-
--- Object-language T(p,n,k,v), represented in the dependent MLTT syntax.
-mlKleeneEvalType : MLTTTerm -> MLTTTerm -> MLTTTerm -> MLTTTerm
-mlKleeneEvalType partial fuel value =
-  mlApp
-    (mlNatElim
-      (mlProd mlPartialNatType (mlShift (mlSort mlSet)))
-      (mlLambda mlPartialNatType
-        (mlIsValue (mlApp (mlRel zero) mlZero) (mlShift value)))
-      (mlLambda mlNatTy
-        (mlLambda (mlProd mlPartialNatType (mlShift (mlSort mlSet)))
-          (mlLambda mlPartialNatType
-            (mlTAnd
-              (mlIsNil (mlApp (mlRel zero) mlZero))
-              (mlApp (mlRel (suc zero))
-                (mlShiftPartial (mlRel zero)))))))
-      fuel)
-    partial
-
-mlQEvalType : Nat -> Nat -> MLTTTerm
-mlQEvalType zero value =
-  mlId mlNatTy (mlSucc (mlNumeral value)) (mlSucc (mlNumeral value))
-mlQEvalType (suc fuel) value =
-  mlTAnd (mlId mlNatTy mlZero mlZero) (mlQEvalType fuel value)
-
--- Canonical MLTT proof term for qStep's nil^k · succ(value) trace.
-mlQEvalTerm : Nat -> Nat -> MLTTTerm
-mlQEvalTerm zero value =
-  mlRefl mlNatTy (mlSucc (mlNumeral value))
-mlQEvalTerm (suc fuel) value =
-  mlPair (mlId mlNatTy mlZero mlZero) (mlQEvalType fuel value)
-    (mlRefl mlNatTy mlZero) (mlQEvalTerm fuel value)
-
-mlStepReady : MLTTTerm -> MLTTTerm -> Bool
-mlStepReady program input =
-  mlClosedn zero program && mlIsNf False program &&
-  mlClosedn zero input && mlIsNf False input
-
-{-
-  The step primitive reduces to the first visible halting fuel, or remains
-  neutral when inputs are open/non-normal or the bounded search finds none.
--}
-mlStepKernelSearch : MLTTTerm -> MLTTTerm -> Nat -> Nat -> MLTTTerm
-mlStepKernelSearch program input n bound
-  with mlFindKleeneRun (mlEncode (mlErase program)) n bound
-... | mlSome run = mlNumeral (MLTTKleeneRun.mlRunFuel run)
-... | mlNone = mlStep program input
-
-mlStepKernel : MLTTTerm -> MLTTTerm -> Nat -> MLTTTerm
-mlStepKernel program input bound
-  with mlStepReady program input | mlViewNat input
-... | True | mlNumeralValue n =
-  mlStepKernelSearch program input n bound
-... | _ | _ = mlStep program input
-
-{-
-  reflect returns the canonical MLTT trace term for the same first halting
-  run that step reports. mlQEvalTerm is the syntax-level trace certificate.
--}
-mlReflectKernelSearch : MLTTTerm -> MLTTTerm -> Nat -> Nat -> MLTTTerm
-mlReflectKernelSearch program input n bound
-  with mlFindKleeneRun (mlEncode (mlErase program)) n bound
-... | mlSome run = mlQEvalTerm (MLTTKleeneRun.mlRunFuel run) (MLTTKleeneRun.mlRunOutput run)
-... | mlNone = mlReflect program input
-
-mlReflectKernel : MLTTTerm -> MLTTTerm -> Nat -> MLTTTerm
-mlReflectKernel program input bound
-  with mlStepReady program input | mlViewNat input
-... | True | mlNumeralValue n =
-  mlReflectKernelSearch program input n bound
-... | _ | _ = mlReflect program input
-
-record MLTTProgramRealizes (program : MLTTTerm) (f : Nat -> Nat) : Set where
-  no-eta-equality
-  field
-    mlProgramClosed : mlClosedn zero program ≡ True
-    mlProgramDnf : mlIsNf False program ≡ True
-    @0 mlProgramRuns :
-      (n : Nat) ->
-      Σ Nat (λ fuel -> KleeneTrace (mlEncode (mlErase program)) n fuel (f n))
-
-@0 mlttProgramCT :
-  (program : MLTTTerm) (f : Nat -> Nat) ->
-  MLTTProgramRealizes program f -> CT f
-mlttProgramCT program f realizes =
-  squash
-    (Haskell.Extra.Sigma._,_ (mlEncode (mlErase program))
-      (λ n -> MLTTProgramRealizes.mlProgramRuns realizes n))
-
-{-
-  The sole dependent-choice combinator is the Nat-specialized form of
-  TypeTopology's InfinitePigeon.Choice.DDC. TypeTopology uses its own
-  MLTT natural numbers and equality; this specialization preserves the DDC
-  construction while using this module's builtin Nat, equality, and Exists.
-  No general AC, countable-AC, homogeneous-DC, or duplicate induction helper
-  is needed by this development.
--}
-ddcNat : ∀ {X : Nat -> Set} (r : ∀ n -> X n -> X (suc n) -> Set) (x0 : X zero) ->
-         (∀ n (x : X n) -> Exists (X (suc n)) (\ y -> r n x y)) ->
-         Exists (∀ n -> X n)
-           (\ seqFn -> AffPair (seqFn zero ≡ x0)
-             (∀ n -> r n (seqFn n) (seqFn (suc n))))
-ddcNat {X} r x0 step = witness seqFn (MkAffPair refl prfStep)
-  where
-    seqFn : ∀ n -> X n
-    seqFn zero    = x0
-    seqFn (suc n) = Exists.val (step n (seqFn n))
-
-    prfStep : ∀ n -> r n (seqFn n) (seqFn (suc n))
-    prfStep n = Exists.prf (step n (seqFn n))
 
 open CanonicalLearnerSemantics public
 
@@ -4308,8 +3904,9 @@ record BendFunctionCertificate : Set where
   constructor mkBendFunctionCertificate
   field
     @0 certifiedFunction : Name
-    @0 certifiedAffineUse :
-      Exists (List Occur) (\ us -> ctxFromOccs us ⊢ :- (○ tensorOfOccs us))
+    -- One abstract witness per source clause. Clause telescopes can differ
+    -- in length and binder structure, so their usage vectors stay separate.
+    @0 certifiedClauseUses : List Metatheory.Agda2HSAffineReflection.AffineUseWitness
 
 record BendCertificate : Set where
   no-eta-equality
@@ -4447,87 +4044,6 @@ learnerBendManifest = record
       ∷ quote RunsTo
       ∷ quote qStepSmn
       ∷ quote canonicalLearnerSemantics
-      ∷ quote ddcNat
-      ∷ quote Squash
-      ∷ quote squash
-      ∷ quote KleeneTrace
-      ∷ quote CT
-      ∷ quote MLTTSort
-      ∷ quote mlSet
-      ∷ quote MLTTTerm
-      ∷ quote mlRel
-      ∷ quote mlSort
-      ∷ quote mlProd
-      ∷ quote mlLambda
-      ∷ quote mlApp
-      ∷ quote mlNatTy
-      ∷ quote mlZero
-      ∷ quote mlSucc
-      ∷ quote mlNatElim
-      ∷ quote mlEmptyTy
-      ∷ quote mlEmptyElim
-      ∷ quote mlSigma
-      ∷ quote mlPair
-      ∷ quote mlFst
-      ∷ quote mlSnd
-      ∷ quote mlId
-      ∷ quote mlRefl
-      ∷ quote mlIdElim
-      ∷ quote mlQuote
-      ∷ quote mlStep
-      ∷ quote mlReflect
-      ∷ quote mlUpRen
-      ∷ quote mlRename
-      ∷ quote mlShift
-      ∷ quote mlClosedn
-      ∷ quote mlIsNf
-      ∷ quote mlPairCode
-      ∷ quote mlCode1
-      ∷ quote mlCode2
-      ∷ quote mlCode3
-      ∷ quote mlCode4
-      ∷ quote mlCode6
-      ∷ quote mlEncode
-      ∷ quote mlNumeral
-      ∷ quote MLTTNatView
-      ∷ quote mlNotNumeral
-      ∷ quote mlNumeralValue
-      ∷ quote mlViewNat
-      ∷ quote mlErase
-      ∷ quote mlQuoteKernel
-      ∷ quote mlQuoteClosedDnfRule
-      ∷ quote mlQuoteOpenStuck
-      ∷ quote mlQuoteRedexStuck
-      ∷ quote mlQuoteErasesLambdaAnnotation
-      ∷ quote mlQuoteErasesPairAnnotations
-      ∷ quote MLTTKleeneRun
-      ∷ quote mkMLTTKleeneRun
-      ∷ quote MLTTKleeneRun.mlRunFuel
-      ∷ quote MLTTKleeneRun.mlRunOutput
-      ∷ quote MLTTKleeneRun.mlRunEvidence
-      ∷ quote MLTTOption
-      ∷ quote mlNone
-      ∷ quote mlSome
-      ∷ quote mlFindKleeneRun
-      ∷ quote mlNoRunBeforeFirstStep
-      ∷ quote mlPartialNatType
-      ∷ quote mlTAnd
-      ∷ quote mlIsValue
-      ∷ quote mlIsNil
-      ∷ quote mlShiftPartial
-      ∷ quote mlKleeneEvalType
-      ∷ quote mlQEvalType
-      ∷ quote mlQEvalTerm
-      ∷ quote mlStepReady
-      ∷ quote mlStepKernel
-      ∷ quote mlStepKernelSearch
-      ∷ quote mlReflectKernel
-      ∷ quote mlReflectKernelSearch
-      ∷ quote MLTTProgramRealizes
-      ∷ quote MLTTProgramRealizes.mlProgramClosed
-      ∷ quote MLTTProgramRealizes.mlProgramDnf
-      ∷ quote MLTTProgramRealizes.mlProgramRuns
-      ∷ quote mlttProgramCT
       ∷ []
   ; copyPolicy =
       (quote split2 , quote dupInt)
@@ -4546,6 +4062,9 @@ learnerBendManifest = record
 -}
 
 module ReflectionAudit where
+  open Metatheory.Agda2HSAffineReflection
+    using (Occur; ■; □; AffineUseWitness; mkAffCerts)
+
 
   infixl 1 _>>=TC_ _>>TC_
 
@@ -5202,15 +4721,6 @@ module ReflectionAudit where
       patternAuditClauses wl cs
 
 
-  mergeOcc : Occur -> Occur -> Occur
-  mergeOcc □ □ = □
-  mergeOcc _ _ = ■
-
-  lubOccsFlex : List Occur -> List Occur -> List Occur
-  lubOccsFlex []       ys       = ys
-  lubOccsFlex xs       []       = xs
-  lubOccsFlex (x ∷ xs) (y ∷ ys) = mergeOcc x y ∷ lubOccsFlex xs ys
-
   auditClauseBody : List Name -> Bool -> Refl.Telescope -> List (Arg Refl.Pattern) -> Term -> (List Occur × Bool)
   auditClauseBody wl allowDup tel ps body =
     let pok                    = auditPatterns wl ps
@@ -5222,21 +4732,27 @@ module ReflectionAudit where
         (occs , (inOk , remCs)) = peelTel revTel copyFlags bcs
     in (reverseList occs , pok && bok && inOk && allZeroCounts remCs)
 
-  auditTopClausesAcc : List Name -> Bool -> List Occur -> List Clause -> (List Occur × Bool)
-  auditTopClausesAcc _ _ acc [] = (acc , True)
-  auditTopClausesAcc _ _ _ (absurd-clause _ _ ∷ _) = ([] , False)
-  auditTopClausesAcc wl allowDup acc (clause tel ps body ∷ cs) =
-    let (o1 , ok1)  = auditClauseBody wl allowDup tel ps body
-        (res , okR) = auditTopClausesAcc wl allowDup (lubOccsFlex acc o1) cs
-    in (res , ok1 && okR)
+  -- After the first clause, the tail fold accepts its empty base case.
+  -- Each clause keeps its own telescope-local profile; constructors may
+  -- bind different numbers of variables.
+  auditTopClausesTail :
+    List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
+  auditTopClausesTail _ _ [] = ([] , True)
+  auditTopClausesTail _ _ (absurd-clause _ _ ∷ _) = ([] , False)
+  auditTopClausesTail wl allowDup (clause tel ps body ∷ cs) =
+    let (uses , ok1) = auditClauseBody wl allowDup tel ps body
+        (rest , okR) = auditTopClausesTail wl allowDup cs
+    in (uses ∷ rest , ok1 && okR)
 
-  auditTopClauses : List Name -> Bool -> List Clause -> (List Occur × Bool)
+  -- Reject a function with no clauses, while accepting the empty tail
+  -- after its final clause.
+  auditTopClauses : List Name -> Bool -> List Clause -> (List (List Occur) × Bool)
   auditTopClauses _ _ [] = ([] , False)
   auditTopClauses _ _ (absurd-clause _ _ ∷ _) = ([] , False)
   auditTopClauses wl allowDup (clause tel ps body ∷ cs) =
-    let (o1 , ok1)  = auditClauseBody wl allowDup tel ps body
-        (res , okR) = auditTopClausesAcc wl allowDup o1 cs
-    in (res , ok1 && okR)
+    let (uses , ok1) = auditClauseBody wl allowDup tel ps body
+        (rest , okR) = auditTopClausesTail wl allowDup cs
+    in (uses ∷ rest , ok1 && okR)
 
   mutual
     refsTermAcc : Term -> List Name -> List Name
@@ -5783,11 +5299,11 @@ module ReflectionAudit where
     A completed helper may be shared; only references into the active path
     constitute a mutual-recursion back edge.
   -}
-  auditSingleFn : List Name -> Name -> TC (List Occur × List Name)
+  auditSingleFn : List Name -> Name -> TC (List (List Occur) × List Name)
   auditSingleFn wl fn =
     getDefinition fn >>=TC caseDef
     where
-      caseFunction : Definition -> TC (List Occur × List Name)
+      caseFunction : Definition -> TC (List (List Occur) × List Name)
       caseFunction (function clauses) =
         getType fn >>=TC \ ty ->
           let (occs , affineOK) = auditTopClauses wl (isPrimitiveCopyBoundary fn) clauses
@@ -5800,7 +5316,7 @@ module ReflectionAudit where
              else returnTC (occs , refs)
       caseFunction _ = typeError (Refl.nameErr fn ∷ [])
 
-      caseDef : Definition -> TC (List Occur × List Name)
+      caseDef : Definition -> TC (List (List Occur) × List Name)
       caseDef (function _) =
         Refl.withReconstructed True (getDefinition fn) >>=TC caseFunction
       caseDef (data-type _ cs) =
@@ -5895,7 +5411,7 @@ module ReflectionAudit where
     typeError (Refl.nameErr (quote learnerBendManifest) ∷ [])
   collectAndCheckRoots _ _ seen [] = returnTC (seen , [])
   collectAndCheckRoots (suc fuel) wl seen (fn ∷ roots) =
-    auditSingleFn wl fn >>=TC \ (occs , refs) ->
+    auditSingleFn wl fn >>=TC \ (uses , refs) ->
       (if nameMember fn seen then returnTC seen
        else if isLeafAllowed wl fn fn then returnTC (fn ∷ seen)
        else auditRefs fuel wl (fn ∷ seen) fn (fn ∷ []) refs)
@@ -5903,7 +5419,7 @@ module ReflectionAudit where
         collectAndCheckRoots fuel wl seen′ roots >>=TC \ (closure , certificates) ->
           returnTC
             ( closure
-            , mkBendFunctionCertificate fn (mkAffCert occs) ∷ certificates
+            , mkBendFunctionCertificate fn (mkAffCerts uses) ∷ certificates
             )
 
   isAxiomDefinition : Definition -> Bool

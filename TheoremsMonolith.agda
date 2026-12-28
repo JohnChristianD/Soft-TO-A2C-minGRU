@@ -1,8 +1,12 @@
 {-# OPTIONS
 --no-eta-equality
+--no-projection-like
 --guardedness
 --without-K
 --safe
+--no-fast-reduce
+--lossy-unification
+--double-check
 #-}
 
 module TheoremsMonolith where

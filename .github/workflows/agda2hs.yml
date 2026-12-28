@@ -68,7 +68,8 @@ jobs:
           export Agda_datadir="$XDG_CACHE_HOME/agda-data/$agda_version"
           mkdir -p "$Agda_datadir"
 
-          agda2hs -j2 CanonicalLearnerMonolith.agda
+          # Agda compiler options are declared in each source file's OPTIONS pragma.
+          agda2hs CanonicalLearnerMonolith.agda
           test -s CanonicalLearnerMonolith.hs
 
           base_lib_file="$(find "$XDG_CACHE_HOME/agda2hs-base" -name '*.agda-lib' -print -quit)"
