@@ -4,7 +4,6 @@
 --prop
 --sized-types
 --no-eta-equality
---type-in-type
 --no-fast-reduce
 --cubical=no-glue
 --cubical=erased
@@ -22,6 +21,7 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
+open import Agda.Primitive.Cubical public
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
