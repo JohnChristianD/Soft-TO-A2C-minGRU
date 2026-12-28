@@ -4,8 +4,8 @@ Constructive Malthusian model with labour-capacity accounting.
 The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
 Delay is used only for the unbounded first-labour-shortage search, whose
-result requires a HasResult witness. Erased funext and propext support cut extensionality;
-propext remains independently required for cut extensionality.
+result requires a HasResult witness. Erased quotients identify extensionally
+equivalent Dedekind cuts, and the quotient option already enables erased funext.
 -}
 {-# OPTIONS
 --erasure
@@ -19,8 +19,7 @@ propext remains independently required for cut extensionality.
 --lossy-unification
 --double-check
 --confluence-check
---erased-funext
---erased-propext
+--erased-quotients
 #-}
 
 module MalthusianLabourMonolith where
@@ -30,8 +29,7 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 
-open import Agda.Builtin.Erased.Funext public
-open import Agda.Builtin.Erased.Propext public
+open import Agda.Builtin.Erased.Quotient public hiding (_/_)
 
 
 {-
@@ -43,9 +41,9 @@ A DyadicReal is an integer part followed by an infinite binary digit stream.
 The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
 returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
-The proof layer below pairs a runtime observer with a Dedekind cut and an
-erased realization certificate. Extensional equality identifies cuts that
-have the same lower and upper predicates.
+The proof layer below pairs a runtime observer with a Dedekind-cut quotient
+and an erased realization certificate. The quotient identifies cuts related
+by mutual inclusion of their lower and upper predicates.
 
 This represents constructive reals supplied by computable binary expansions.
 It does not claim that every abstract Bishop real has such a computable
@@ -257,9 +255,8 @@ Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
 constructor embeds a witness, while Agda restricts elimination from Prop
 to proposition-valued targets. This needs --prop, not erased quotients.
 
-Dedekind reals below use a setoid of cuts: equivalent cuts represent the
-same real, with equality kept intensional rather than quotienting the
-representatives.
+Dedekind reals below are set quotients of cuts by extensional equivalence.
+The quotient supplies equality between representatives and is set-truncated.
 -}
 
 data Trunc {ℓ} (A : Set ℓ) : Prop where
@@ -396,46 +393,22 @@ cutEquivalentTrans first second =
     (λ q member → upperForward second q (upperForward first q member))
     (λ q member → upperBackward first q (upperBackward second q member))
 
-@0 lowerCutExtensionality :
-  ∀ left right →
-  DyadicCutEquivalent left right →
-  lowerCut left ≡ lowerCut right
-lowerCutExtensionality left right equivalent =
-  funext
-    (λ q →
-      propext
-        (lowerIsProposition left q)
-        (lowerIsProposition right q)
-        (lowerForward equivalent q)
-        (lowerBackward equivalent q))
-
-@0 upperCutExtensionality :
-  ∀ left right →
-  DyadicCutEquivalent left right →
-  upperCut left ≡ upperCut right
-upperCutExtensionality left right equivalent =
-  funext
-    (λ q →
-      propext
-        (upperIsProposition left q)
-        (upperIsProposition right q)
-        (upperForward equivalent q)
-        (upperBackward equivalent q))
-
-DedekindReal : Type
-DedekindReal = DyadicCut
+@0 DedekindReal : Type
+DedekindReal =
+  Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
 
 realFromCut : DyadicCut → DedekindReal
-realFromCut cut = cut
+realFromCut cut = Agda.Builtin.Erased.Quotient.[_] cut
 
 DedekindRealEquivalent : DedekindReal → DedekindReal → Type
-DedekindRealEquivalent = DyadicCutEquivalent
+DedekindRealEquivalent = _≡_
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
   DedekindRealEquivalent (realFromCut left) (realFromCut right)
-realFromCutRespectsEquivalence left right equivalent = equivalent
+realFromCutRespectsEquivalence left right equivalent =
+  Agda.Builtin.Erased.Quotient.resp equivalent
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
@@ -933,14 +906,12 @@ economyNext model state =
 
 firstLabourShortage :
   ∀ {@0 i} → MalthusianModel → Economy → Delay Nat i
-firstLabourShortage model initial = seek initial 0
-  where
-    seek : ∀ {@0 j} → Economy → Nat → Delay Nat j
-    seek state elapsed =
-      if dyadicLessBool dyadicZero (labourShortage (labour state))
-      then Haskell.Extra.Delay.now elapsed
-      else Haskell.Extra.Delay.later
-        (λ where .force → fmap suc (seek (economyNext model state) (suc elapsed)))
+firstLabourShortage model state =
+  if dyadicLessBool dyadicZero (labourShortage (labour state))
+  then Haskell.Extra.Delay.now 0
+  else Haskell.Extra.Delay.later
+    (λ where .force →
+      fmap suc (firstLabourShortage model (economyNext model state)))
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
 
