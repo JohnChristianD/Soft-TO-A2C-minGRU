@@ -42,74 +42,6 @@ module PublicThunk = Haskell.Prim.Thunk
 module PublicDelay = Haskell.Extra.Delay
 
 {-
-Propositional truncation from Agda 2.9 erased set quotients.
-
-The quotient is formed by the indiscrete relation. Its point constructor is
-computationally the identity; its quotient equations and recursor are erased.
-This gives a proof-only existential interface without Cubical Agda or an
-extra library postulate.
--}
-
-IsProposition : Type → Type
-IsProposition A = (x y : A) → x ≡ y
-
-pathSym : {A : Type} {x y : A} → x ≡ y → y ≡ x
-pathSym refl = refl
-
-pathTrans :
-  {A : Type} {x y z : A} → x ≡ y → y ≡ z → x ≡ z
-pathTrans refl refl = refl
-
-pathTransSym :
-  {A : Type} {x y : A} (p : x ≡ y) →
-  pathTrans p (pathSym p) ≡ refl
-pathTransSym refl = refl
-
-IsPropositionToSet :
-  {A : Type} → IsProposition A → Is-set A
-IsPropositionToSet prop p q =
-  pathTrans (pathSym (propPrimePath p)) (propPrimePath q)
-  where
-    propPrime : (x y : A) → x ≡ y
-    propPrime x y = pathTrans (prop x y) (pathSym (prop y y))
-
-    propPrimePath : {x y : A} (p : x ≡ y) →
-                    propPrime x y ≡ p
-    propPrimePath refl = pathTransSym refl
-
-∥_∥ : Type → Type
-∥ A ∥ = A / (λ _ _ → ⊤)
-
-∣_∣ : {A : Type} → A → ∥ A ∥
-∣ x ∣ = [ x ]
-
-@0 truncationIsProposition :
-  {A : Type} → IsProposition (∥ A ∥)
-truncationIsProposition {A} x y =
-  qrec (λ y → x ≡ y)
-    (λ y →
-      qrec (λ x → x ≡ [ y ])
-        (λ _ → resp tt)
-        (λ _ → set _ _)
-        (λ _ → IsPropositionToSet (λ p q → set _ _))
-        x)
-    (λ _ → set _ _)
-    (λ _ → IsPropositionToSet (λ p q → set _ _))
-    y
-
-@0 truncationRec :
-  {A B : Type} →
-  IsProposition B →
-  (A → B) →
-  ∥ A ∥ →
-  B
-truncationRec prop f =
-  qrec _ f
-    (λ _ → prop _ _)
-    (λ _ → IsPropositionToSet prop)
-
-
-{-
 ==============================================================================
 I. ON-DEMAND DYADIC REALS
 ==============================================================================
@@ -369,7 +301,7 @@ IsPropositionToSet prop p q =
 
     propPrimePath : {x y : A} (p : x ≡ y) →
                     propPrime x y ≡ p
-    propPrimePath refl = pathTransSym refl
+    propPrimePath {x = x} refl = pathTransSym (prop x x)
 
 Trunc : ∀ {ℓ} → Set ℓ → Set ℓ
 Trunc A = ErasedQuotient._/_ A (λ _ _ → ⊤)
