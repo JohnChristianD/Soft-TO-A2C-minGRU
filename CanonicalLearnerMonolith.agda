@@ -4,22 +4,25 @@
 --prop
 --sized-types
 --no-eta-equality
---type-in-type
 --no-fast-reduce
---no-termination-check
---lossy-unification
---double-check
---confluence-check
+--cubical=no-glue
+--cubical=erased
+--with-K
+--erased-propext
+--type-in-type
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
 
 module CanonicalLearnerMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi)
+open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
+open import Haskell.Extra.Delay public
+open import Agda.Builtin.Erased.Propext public
+open import Agda.Primitive.Cubical public
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
