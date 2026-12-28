@@ -46,10 +46,11 @@ A DyadicReal is an integer part followed by an infinite binary digit stream.
 The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
 returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
-The proof layer below pairs a runtime observer with a Dedekind-cut quotient
-and an erased realization certificate. Propext turns mutual inclusion of
-proposition-valued lower and upper memberships into pointwise equality of
-those propositions; the quotient then identifies extensionally equivalent cuts.
+The proof layer pairs the runtime observer with an erased Dedekind-cut
+certificate and an extensional predicate-pair real representation. Propext
+turns mutual inclusion of proposition-valued lower and upper memberships into
+equality of those propositions; Cubical paths lift the pointwise equalities
+into a path between real representations.
 
 This represents constructive reals supplied by computable binary expansions.
 It does not claim that every abstract Bishop real has such a computable
