@@ -1073,17 +1073,6 @@ finite state on demand. It does not assert convergence or eventual crisis.
   IsTrue (dyadicLessEqual (labourUsed account) (labourCapacity account))
 labourUseIsBounded account = usedWithinCapacity account
 
-@0 workersBoundedAfterStep :
-  (state : Economy) →
-  (frame : MalthusianRealFrame) →
-  (precision : Nat) →
-  (flow : PeriodFlow state frame precision) →
-  IsTrue
-    (workers (labour (advanceEconomy state frame precision flow))
-      <= population (advanceEconomy state frame precision flow))
-workersBoundedAfterStep state frame precision flow =
-  nextWorkersWithinPopulation flow
-
 economyAt : MalthusianModel → Economy → Nat → Economy
 economyAt model initial zero = initial
 economyAt model initial (suc n) =
