@@ -99,17 +99,12 @@ bitInteger True  = 1
 
 binaryNumeratorFrom :
   ∀ {@0 i} → BinaryDigits i → Nat → Integer → Integer
-binaryNumeratorFrom digits n accumulator =
-  if n == 0
-  then accumulator
-  else
-    binaryNumeratorFrom
-      (case digits of λ where
-        (bitCons _ rest) → rest .force)
-      (n - 1)
-      (2 * accumulator +
-        bitInteger (case digits of λ where
-          (bitCons bit _) → bit))
+binaryNumeratorFrom digits zero accumulator = accumulator
+binaryNumeratorFrom (bitCons bit rest) (suc n) accumulator =
+  binaryNumeratorFrom
+    (rest .force)
+    n
+    (2 * accumulator + bitInteger bit)
 
 {-# COMPILE AGDA2HS binaryNumeratorFrom #-}
 
