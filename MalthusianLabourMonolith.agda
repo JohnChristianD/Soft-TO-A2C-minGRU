@@ -763,7 +763,7 @@ record PeriodFlow
       workers nextLabour + workforceExits
         ≡ workers (labour state) + workforceEntries
     @0 nextWorkersWithinPopulation :
-      IsTrue (workers nextLabour <= population state + births - deaths)
+      IsTrue (workers nextLabour <= natMonus (population state + births) deaths)
 
     foodConsumption : DyadicRational
     nextFoodStock   : DyadicRational
@@ -800,7 +800,7 @@ populationAfter :
   ∀ {frame : MalthusianRealFrame} {precision : Nat} →
   (state : Economy) → PeriodFlow state frame precision → Nat
 populationAfter state flow =
-  population state + births flow - deaths flow
+  natMonus (population state + births flow) (deaths flow)
 
 foodStockAfter :
   ∀ {frame : MalthusianRealFrame} {precision : Nat} →
@@ -816,7 +816,7 @@ eliteAspirantsAfter :
   ∀ {frame : MalthusianRealFrame} {precision : Nat} →
   (state : Economy) → PeriodFlow state frame precision → Nat
 eliteAspirantsAfter state flow =
-  eliteAspirants state + eliteAdmissions flow - eliteExits flow
+  natMonus (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
 
 advanceEconomy :
   (state : Economy) →
