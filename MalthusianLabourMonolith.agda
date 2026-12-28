@@ -19,6 +19,7 @@ propext remains independently required for cut extensionality.
 --lossy-unification
 --double-check
 --confluence-check
+--erased-funext
 --erased-propext
 --erased-quotients
 #-}
@@ -26,13 +27,13 @@ propext remains independently required for cut extensionality.
 module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Extra.Sigma public using (Σ; Σ-syntax)
+open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
-open import Haskell.Extra.Delay public using (Delay; HasResult; runDelay)
+open import Haskell.Extra.Delay public
 
-open import Agda.Builtin.Erased.Funext public using (funext)
-open import Agda.Builtin.Erased.Propext public using (Is-proposition; propext)
-open import Agda.Builtin.Erased.Quotient public using (Is-set; _/_; [_]; qrec; resp; set)
+open import Agda.Builtin.Erased.Funext public
+open import Agda.Builtin.Erased.Propext public
+open import Agda.Builtin.Erased.Quotient public renaming (_/_ to _//_)
 
 
 {-
