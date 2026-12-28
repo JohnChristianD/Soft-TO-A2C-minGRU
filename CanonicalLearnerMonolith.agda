@@ -6,7 +6,6 @@
 --no-eta-equality
 --type-in-type
 --no-fast-reduce
---lossy-unification
 --erased-quotients
 #-}
 
