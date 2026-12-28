@@ -6,10 +6,8 @@
 --no-eta-equality
 --type-in-type
 --no-fast-reduce
---no-termination-check
 --lossy-unification
---double-check
---confluence-check
+--erased-quotients
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -20,6 +18,8 @@ open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
+open import Haskell.Extra.Delay public
+open import Agda.Builtin.Erased.Quotient public hiding (_/_)
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
