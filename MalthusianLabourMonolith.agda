@@ -393,7 +393,7 @@ cutEquivalentTrans first second =
     (λ q member → upperForward second q (upperForward first q member))
     (λ q member → upperBackward first q (upperBackward second q member))
 
-@0 DedekindReal : Type
+DedekindReal : Type
 DedekindReal =
   Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
 
