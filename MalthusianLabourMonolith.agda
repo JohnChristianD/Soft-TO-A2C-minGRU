@@ -189,8 +189,10 @@ open DyadicRational public
 {-# COMPILE AGDA2HS DyadicRational #-}
 
 pow2Nat : Nat → Nat
-pow2Nat zero    = 1
-pow2Nat (suc n) = 2 * pow2Nat n
+pow2Nat n =
+  if n == 0
+  then 1
+  else 2 * pow2Nat (n - 1)
 
 {-# COMPILE AGDA2HS pow2Nat #-}
 
@@ -468,6 +470,7 @@ advanceEconomy state flow =
     (landSlots state)
     (foodStockAfter state flow)
     (foodProductivity state)
+    (subsistenceFoodPerPerson state)
     (elitePositions state)
     (incumbentElites state)
     (eliteAspirantsAfter state flow)
