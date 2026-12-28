@@ -915,7 +915,7 @@ foodLedgerConserves : (ledger : FoodLedger) →
         (seedUse ledger))
       (dyadicAdd (physicalLoss ledger) (closingFood ledger)))
     (dyadicAdd (openingFood ledger) (newFood ledger))
-foodLedgerConserves ledger = foodConservation ledger
+foodLedgerConserves ledger = FoodLedger.foodConservation ledger
 
 record PopulationLedger : Type where
   constructor mkPopulationLedger
@@ -955,7 +955,7 @@ fiscalLedgerConserves : (ledger : FiscalLedger) →
     (dyadicSubtract
       (dyadicAdd (openingDebt ledger) (expenditure ledger))
       (revenue ledger))
-fiscalLedgerConserves ledger = fiscalConservation ledger
+fiscalLedgerConserves ledger = FiscalLedger.fiscalConservation ledger
 
 {-# COMPILE AGDA2HS FoodLedger #-}
 {-# COMPILE AGDA2HS PopulationLedger #-}
