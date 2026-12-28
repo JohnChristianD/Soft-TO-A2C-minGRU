@@ -9,6 +9,7 @@
 --cubical=erased
 --with-K
 --erased-propext
+--type-in-type
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
