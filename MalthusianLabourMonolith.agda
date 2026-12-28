@@ -2,8 +2,9 @@
 Constructive Malthusian model with labour-capacity accounting.
 
 The options and Agda2HS base imports match CanonicalLearnerMonolith.
-The additional Delay import is used only for a witness-sensitive search
-for the first labour-shortage period.
+Thunk provides productive observation of the infinite trajectory.
+Delay is reserved for an unbounded search for the first labour-shortage
+period, with a HasResult witness required to extract its index.
 -}
 {-# OPTIONS
 --erasure
@@ -859,24 +860,25 @@ record PeriodFlow
           publicRevenue)
 open PeriodFlow public
 
-populationAfter : (state : Economy) →
-  PeriodFlow state frame precision → Nat
+populationAfter :
+  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
+  (state : Economy) → PeriodFlow state frame precision → Nat
 populationAfter state flow =
   population state + births flow - deaths flow
 
 foodStockAfter :
-  (state : Economy) →
-  PeriodFlow state frame precision → DyadicRational
+  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
+  (state : Economy) → PeriodFlow state frame precision → DyadicRational
 foodStockAfter state flow = nextFoodStock flow
 
 publicDebtAfter :
-  (state : Economy) →
-  PeriodFlow state frame precision → DyadicRational
+  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
+  (state : Economy) → PeriodFlow state frame precision → DyadicRational
 publicDebtAfter state flow = nextPublicDebt flow
 
 eliteAspirantsAfter :
-  (state : Economy) →
-  PeriodFlow state frame precision → Nat
+  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
+  (state : Economy) → PeriodFlow state frame precision → Nat
 eliteAspirantsAfter state flow =
   eliteAspirants state + eliteAdmissions flow - eliteExits flow
 
@@ -1024,17 +1026,15 @@ requires a HasResult witness through Haskell.Extra.Delay.runDelay.
 -}
 
 firstLabourShortage :
-  ∀ {@0 i} →
-  (Economy → PeriodFlow) →
-  Economy →
-  Delay Nat i
-firstLabourShortage flow initial = seek initial 0
+  ∀ {@0 i} → MalthusianModel → Economy → Delay Nat i
+firstLabourShortage model initial = seek initial 0
   where
     seek : ∀ {@0 j} → Economy → Nat → Delay Nat j
     seek state elapsed =
-      if labourShortage (labour state) == 0
-      then PublicDelay.later (λ where .force → fmap suc (seek (advanceEconomy state (flow state)) (suc elapsed)))
-      else PublicDelay.now elapsed
+      if dyadicLessBool dyadicZero (labourShortage (labour state))
+      then PublicDelay.now elapsed
+      else PublicDelay.later
+        (λ where .force → fmap suc (seek (economyNext model state) (suc elapsed)))
 
 {-# COMPILE AGDA2HS firstLabourShortage #-}
 
@@ -1048,6 +1048,19 @@ firstLabourShortageWithWitness search witness =
 
 {-# COMPILE AGDA2HS firstLabourShortageWithWitness #-}
 
+@0 EventuallyLabourShortage :
+  MalthusianModel → Economy → Type
+EventuallyLabourShortage model initial =
+  Trunc
+    (Σ[ elapsed ∈ Nat ]
+      HasResult elapsed (firstLabourShortage model initial))
+
+@0 EventuallyLabourShortageIsProposition :
+  (model : MalthusianModel) (initial : Economy) →
+  IsProposition (EventuallyLabourShortage model initial)
+EventuallyLabourShortageIsProposition model initial =
+  Trunc-is-proposition
+
 data MalthusianStream (@0 i : Size) : Type where
   malthusianCons :
     Economy →
@@ -1060,22 +1073,39 @@ data MalthusianStream (@0 i : Size) : Type where
 record MalthusianModel : Type where
   constructor malthusianModel
   field
-    realParameters : MalthusianRealParameters
-    realFrame      :
+    accountingPrecision : Nat
+    realParameters      : MalthusianRealParameters
+    realFrame           :
       MalthusianRealParameters → Economy → MalthusianRealFrame
-    periodFlow     : Economy → MalthusianRealFrame → PeriodFlow
+    periodFlow          :
+      (state : Economy) →
+      (frame : MalthusianRealFrame) →
+      PeriodFlow state frame accountingPrecision
 open MalthusianModel public
+
+economyNext : MalthusianModel → Economy → Economy
+economyNext model state =
+  let frame = realFrame model (realParameters model) state
+      precision = accountingPrecision model
+      flow = periodFlow model state frame
+  in advanceEconomy state frame precision flow
+
+malthusianNext :
+  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
+malthusianNext model state =
+  malthusianTrajectory model (economyNext model state)
 
 malthusianTrajectory :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianTrajectory model state =
-  let frame = realFrame model (realParameters model) state
-  in malthusianCons state frame
-       (λ where .force →
-         malthusianTrajectory model
-           (advanceEconomy state (periodFlow model state frame)))
+  malthusianCons
+    state
+    (realFrame model (realParameters model) state)
+    (λ where .force → malthusianNext model state)
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
+{-# COMPILE AGDA2HS economyNext #-}
+{-# COMPILE AGDA2HS malthusianNext #-}
 {-# COMPILE AGDA2HS malthusianTrajectory #-}
 
 {-
@@ -1083,44 +1113,47 @@ malthusianTrajectory model state =
 V. CONSTRUCTIVE THEOREM BOUNDARY
 ==============================================================================
 
-The theorems below establish accounting and one-step invariants. The
-coinductive streams establish an infinite sequence of observable states.
-They do not assert that every trajectory converges, reaches subsistence,
-or reaches elite overproduction.
+The theorems below establish exact dyadic labour feasibility, workforce
+conservation, and one-step accounting. The coinductive stream exposes every
+finite state on demand. It does not assert convergence or eventual crisis.
 -}
 
 @0 labourUseIsBounded :
   ∀ account →
-  IsTrue (labourUsed account <= labourCapacity account)
+  IsTrue (dyadicLessEqual (labourUsed account) (labourCapacity account))
 labourUseIsBounded account = usedWithinCapacity account
 
-@0 productiveLabourIsLandBounded :
-  ∀ state →
+@0 workersBoundedAfterStep :
+  (state : Economy) →
+  (frame : MalthusianRealFrame) →
+  (precision : Nat) →
+  (flow : PeriodFlow state frame precision) →
   IsTrue
-    (productiveLabour (landSlots state) (labour state)
-      <= landSlots state)
-productiveLabourIsLandBounded state =
-  landBoundedLabour (landSlots state) (labour state)
+    (workers (labour (advanceEconomy state frame precision flow))
+      <= population (advanceEconomy state frame precision flow))
+workersBoundedAfterStep state frame precision flow =
+  nextWorkersWithinPopulation flow
 
-economyAt :
-  Economy →
-  (Economy → PeriodFlow) →
-  Nat →
-  Economy
-economyAt initial flow zero = initial
-economyAt initial flow (suc n) =
-  advanceEconomy
-    (economyAt initial flow n)
-    (flow (economyAt initial flow n))
+economyAt : MalthusianModel → Economy → Nat → Economy
+economyAt model initial zero = initial
+economyAt model initial (suc n) =
+  economyNext model (economyAt model initial n)
 
 @0 workersBoundedAtPositiveTime :
-  ∀ initial flow n →
+  ∀ model initial n →
   IsTrue
-    (workers (labour (economyAt initial flow (suc n))) <=
-     population (economyAt initial flow (suc n)))
-workersBoundedAtPositiveTime initial flow n =
-  workersBoundedAfterStep
-    (economyAt initial flow n)
-    (flow (economyAt initial flow n))
+    (workers (labour (economyAt model initial (suc n)))
+      <= population (economyAt model initial (suc n)))
+workersBoundedAtPositiveTime model initial n =
+  let state = economyAt model initial n
+      frame = realFrame model (realParameters model) state
+  in nextWorkersWithinPopulation (periodFlow model state frame)
 
+@0 malthusianStreamHead :
+  ∀ {@0 i} model state →
+  (case malthusianTrajectory {i} model state of λ where
+    (malthusianCons current _ _) → current) ≡ state
+malthusianStreamHead model state = refl
+
+{-# COMPILE AGDA2HS economyAt #-}
 
