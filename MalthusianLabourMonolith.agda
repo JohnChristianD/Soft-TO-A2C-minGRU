@@ -160,8 +160,8 @@ approximationHasRequestedPrecision real n = refl
 
 @0 binaryDigitIsBounded :
   ∀ bit → IsTrue (bitInteger bit <= 1)
-binaryDigitIsBounded False = itsTrue
-binaryDigitIsBounded True  = itsTrue
+binaryDigitIsBounded False = itsTruesTrue
+binaryDigitIsBounded True  = itsTruesTrue
 
 {-
 The interval width is exactly one numerator unit, hence 2⁻ⁿ at precision n.
