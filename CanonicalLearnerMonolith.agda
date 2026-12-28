@@ -4455,7 +4455,7 @@ module ReflectionAudit where
     collectTypeIdxs zero
       (record { fst = Refl.primShowQName (quote Nat) ; snd =
         arg (arg-info hidden (modality relevant quantity-ω))
-          (agda-sort (Refl.set (def (quote lzero) []))) } ∷ [])
+          (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) []))) } ∷ [])
       ≡ zero ∷ []
   hiddenSetParameterIsATypeIndex = refl
 
@@ -4612,7 +4612,7 @@ module ReflectionAudit where
     isCopyableDataType
       (def (quote Haskell.Prim.Thunk.Thunk)
         (arg (arg-info hidden (modality relevant quantity-ω))
-          (def (quote lzero) []) ∷
+          (def (quote Agda.Primitive.lzero) []) ∷
          arg (arg-info visible (modality relevant quantity-ω))
           (lam visible
             (Refl.abs (Refl.primShowQName (quote Nat))
@@ -4693,7 +4693,7 @@ module ReflectionAudit where
         (arg (arg-info visible (modality relevant quantity-ω))
           (def (quote Bool) []))
         (Refl.abs (Refl.primShowQName (quote Int))
-          (agda-sort (Refl.set (def (quote lzero) []))))) ≡ False
+          (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) []))))) ≡ False
   BoolFunctionToTypeIsBig = refl
 
   @0 lambdaFamilyUsingUnknownBinderIsBig :
@@ -4712,7 +4712,7 @@ module ReflectionAudit where
     isCopyableDataType
       (Refl.pi
         (arg (arg-info visible (modality relevant quantity-ω))
-          (agda-sort (Refl.set (def (quote lzero) []))))
+          (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) []))))
         (Refl.abs (Refl.primShowQName (quote Int))
           (Refl.pi
             (arg (arg-info visible (modality relevant quantity-ω))
@@ -4723,26 +4723,26 @@ module ReflectionAudit where
   @0 relevantUniverseDomainIsNotErased :
     isErasedDomain
       (arg (arg-info visible (modality relevant quantity-ω))
-        (agda-sort (Refl.set (def (quote lzero) [])))) ≡ False
+        (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) [])))) ≡ False
   relevantUniverseDomainIsNotErased = refl
 
   @0 erasedUniverseDomainIsErased :
     isErasedDomain
       (arg (arg-info visible (modality relevant quantity-0))
-        (agda-sort (Refl.set (def (quote lzero) [])))) ≡ True
+        (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) [])))) ≡ True
   erasedUniverseDomainIsErased = refl
 
   @0 irrelevantUniverseDomainIsErased :
     isErasedDomain
       (arg (arg-info visible (modality Refl.irrelevant quantity-ω))
-        (agda-sort (Refl.set (def (quote lzero) [])))) ≡ True
+        (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) [])))) ≡ True
   irrelevantUniverseDomainIsErased = refl
 
   @0 universePiRemainsAffine :
     isCopyableDataType
       (Refl.pi
         (arg (arg-info visible (modality relevant quantity-ω))
-          (agda-sort (Refl.set (def (quote lzero) []))))
+          (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) []))))
         (Refl.abs (Refl.primShowQName (quote Int)) (def (quote Int) []))) ≡ False
   universePiRemainsAffine = refl
 
@@ -4773,7 +4773,7 @@ module ReflectionAudit where
     isCopyableDataType
       (Refl.pi
         (arg (arg-info visible (modality relevant quantity-0))
-          (agda-sort (Refl.set (def (quote lzero) []))))
+          (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) []))))
         (Refl.abs (Refl.primShowQName (quote Int)) (def (quote Int) []))) ≡ False
   erasedUniversePiStillMentionsType = refl
 
@@ -4781,7 +4781,7 @@ module ReflectionAudit where
     copyableTelDomains
       ( record { fst = Refl.primShowQName (quote Nat) ; snd =
           arg (arg-info visible (modality relevant quantity-ω))
-            (agda-sort (Refl.set (def (quote lzero) []))) }
+            (agda-sort (Refl.set (def (quote Agda.Primitive.lzero) []))) }
       ∷ record { fst = Refl.primShowQName (quote Int) ; snd =
           arg (arg-info visible (modality relevant quantity-ω))
             (var zero []) }
@@ -4794,9 +4794,9 @@ module ReflectionAudit where
           arg (arg-info visible (modality relevant quantity-ω))
             (agda-sort
               (Refl.set
-                (def (quote lsuc)
+                (def (quote Agda.Primitive.lsuc)
                   (arg (arg-info visible (modality relevant quantity-ω))
-                    (def (quote lzero) []) ∷ [])))) }
+                    (def (quote Agda.Primitive.lzero) []) ∷ [])))) }
       ∷ record { fst = Refl.primShowQName (quote Int) ; snd =
           arg (arg-info visible (modality relevant quantity-ω))
             (var zero []) }
