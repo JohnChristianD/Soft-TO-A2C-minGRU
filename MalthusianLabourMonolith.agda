@@ -282,7 +282,7 @@ isPropIsProp first second =
 record PropTruncation : Set₁ where
   no-eta-equality
   field
-    @0 Trunc : Set → Set
+    Trunc : Set → Set
     @0 truncIsProp : {A : Set} → IsProp (Trunc A)
     @0 squash : {A : Set} → A → Trunc A
     @0 truncRec :
