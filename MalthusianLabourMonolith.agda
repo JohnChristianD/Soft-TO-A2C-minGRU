@@ -43,7 +43,8 @@ I. CANONICAL DYADS AND DEDEKIND REALS
 DyadicRational is TypeTopology's lowest-terms integer-over-power-of-two
 carrier, represented by Haskell.Extra.Refinement.∃. ℝ-d is the single
 Malthusian real representation: TypeTopology's lower/upper Dedekind cuts,
-represented by Haskell.Extra.Erase over Haskell.Extra.Sigma. Powersets are
+represented by Haskell.Extra.Erase over nested universe-polymorphic builtin
+Sigma pairs. Powersets are
 Ω-valued; truncated existentials and located disjunctions use the explicit
 PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 -}
