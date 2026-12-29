@@ -4,9 +4,10 @@ Constructive Malthusian model with labour-capacity accounting.
 The computational foundation follows CanonicalLearnerMonolith.
 Thunk provides productive observation of the infinite trajectory.
 Delay is used only for the unbounded first-labour-shortage search, whose
-result requires a HasResult witness. Erased propositional extensionality turns mutual inclusion into equality of
-cut-membership propositions. Cubical paths lift those pointwise equalities
-into equality of lower/upper predicate-pair real representations.
+result requires a HasResult witness. Erased propositional extensionality turns
+mutual inclusion into equality of cut-membership propositions. The erased set
+quotient identifies cuts by their pointwise lower- and upper-membership
+equalities.
 -}
 {-# OPTIONS
 --erasure
@@ -14,27 +15,22 @@ into equality of lower/upper predicate-pair real representations.
 --prop
 --sized-types
 --no-eta-equality
---type-in-type
 --no-fast-reduce
---no-termination-check
---lossy-unification
---double-check
---confluence-check
---erased-propext
---cubical=no-glue
---cubical=erased
 --with-K
+--erased-propext
+--erased-quotients
+--type-in-type
 #-}
 
 module MalthusianLabourMonolith where
 
+open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-
 open import Agda.Builtin.Erased.Propext public
-import Agda.Builtin.Cubical.Path as CubicalPath
+open import Agda.Builtin.Erased.Quotient public hiding (_/_)
 
 
 {-
@@ -262,10 +258,10 @@ Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
 constructor embeds a witness, while Agda restricts elimination from Prop
 to proposition-valued targets. This needs --prop.
 
-DedekindReal is the pair of lower/upper membership predicates. DyadicCut
-retains the erased evidence that this pair satisfies the cut laws. Propext
-turns mutual inclusion into equality of membership propositions; Cubical
-paths lift the two pointwise equalities into equality of the predicate pair.
+DyadicCut retains the erased evidence that its lower/upper membership
+predicates satisfy the cut laws. Propext turns mutual inclusion into equality
+of membership propositions. The erased set quotient identifies cuts whenever
+both lower- and upper-membership predicates are pointwise equal.
 -}
 
 data Trunc {ℓ} (A : Set ℓ) : Prop where
@@ -425,33 +421,22 @@ cutEquivalentTrans first second =
     (λ q → equalityTrans (lowerEquality first q) (lowerEquality second q))
     (λ q → equalityTrans (upperEquality first q) (upperEquality second q))
 
-record DedekindReal : Type where
-  constructor dedekindReal
-  field
-    @0 lowerRealPredicate : DyadicRational → Set₁
-    @0 upperRealPredicate : DyadicRational → Set₁
-open DedekindReal public
+DedekindReal : Type
+DedekindReal =
+  Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
 
 @0 realFromCut : DyadicCut → DedekindReal
-realFromCut cut =
-  dedekindReal (lowerCut cut) (upperCut cut)
+realFromCut cut = [ cut ]
 
 DedekindRealEquivalent : DedekindReal → DedekindReal → Type
-DedekindRealEquivalent = CubicalPath._≡_
-
-@0 equalityToCubicalPath :
-  ∀ {ℓ} {A : Set ℓ} {x y : A} →
-  x ≡ y → CubicalPath._≡_ x y
-equalityToCubicalPath {x = x} refl i = x
+DedekindRealEquivalent = _≡_
 
 @0 realFromCutRespectsEquivalence :
   ∀ left right →
   DyadicCutEquivalent left right →
   DedekindRealEquivalent (realFromCut left) (realFromCut right)
-realFromCutRespectsEquivalence left right equivalent i =
-  dedekindReal
-    (λ q → equalityToCubicalPath (lowerEquality equivalent q) i)
-    (λ q → equalityToCubicalPath (upperEquality equivalent q) i)
+realFromCutRespectsEquivalence left right equivalent =
+  resp equivalent
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
