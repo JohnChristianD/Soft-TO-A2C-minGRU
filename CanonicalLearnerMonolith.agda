@@ -19,7 +19,10 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
-open import Haskell.Extra public
+open import Haskell.Extra.Sigma public
+open import Haskell.Extra.Nat public
+open import Haskell.Extra.Dec public
+open import Haskell.Extra.Refinement public
 
 module Refl = Agda.Builtin.Reflection
 
