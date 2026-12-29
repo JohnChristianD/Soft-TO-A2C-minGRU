@@ -29,14 +29,13 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
+open import Haskell.Extra.Dec public
+open import Haskell.Extra.Nat public
+open import Haskell.Extra.Refinement public
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
 module PublicThunk = Haskell.Prim.Thunk
-
-open import Haskell.Extra.Dec using (Dec; ifDec; iDecIsTrue)
-open import Haskell.Extra.Nat using (predNat)
-open import Haskell.Extra.Refinement using (_⟨_⟩)
 
 
 {-
