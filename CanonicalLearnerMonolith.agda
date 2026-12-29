@@ -95,9 +95,17 @@ data NatRangeStream : (@0 count : Nat) → Set where
 {-# COMPILE AGDA2HS NatRangeStream #-}
 
 
--- Prelude supplies finite Nat replication; Thunk is retained for delayed scans.
+-- Nat constructors are erased in Haskell. Build the finite marker spine
+-- through Integer, then retain its length only as an Agda index.
+{-# TERMINATING #-}
+rangeListFromInteger : Integer → List Bool
+rangeListFromInteger magnitude =
+  if magnitude == 0
+  then []
+  else True ∷ rangeListFromInteger (magnitude - 1)
+
 rangeList : Nat → List Bool
-rangeList count = replicateNat count True
+rangeList count = rangeListFromInteger (toInteger count)
 
 rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
@@ -105,6 +113,7 @@ rangeStreamFromList (marker ∷ rest) =
   NatRangeYield
     (Haskell.Prim.Thunk.delay (λ { j } → rangeStreamFromList rest))
 
+{-# COMPILE AGDA2HS rangeListFromInteger #-}
 {-# COMPILE AGDA2HS rangeList #-}
 {-# COMPILE AGDA2HS rangeStreamFromList #-}
 
@@ -122,7 +131,8 @@ rangeStreamFromList (marker ∷ rest) =
 -- Integer.pos) have no Haskell counterparts and would leave dangling
 -- references in the generated code.
 integerPowerOfTwo : Nat → Integer
-integerPowerOfTwo exponent = product (replicateNat exponent 2)
+integerPowerOfTwo exponent =
+  foldl (λ accumulator _ → accumulator * 2) 1 (rangeList exponent)
 
 -- Signed power of two over Integer exponents. Call sites guard the
 -- exponent to be non-negative; the zero case also covers any stray
@@ -468,7 +478,8 @@ zeroBitsInt64 = 0
   require nonzero denominators. fixedSqrt maps nonpositive inputs to zero.
 -}
 integerPower : Nat → Integer → Integer
-integerPower exponent base = product (replicateNat exponent base)
+integerPower exponent base =
+  foldl (λ accumulator _ → accumulator * base) 1 (rangeList exponent)
 
 integerLog2FromRange :
   ∀ {@0 count : Nat} → NatRangeStream count → Nat → Integer → Nat
