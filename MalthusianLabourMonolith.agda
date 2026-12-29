@@ -112,7 +112,7 @@ integerOddDec value = iDecIsTrue
 
 @0 natNonzeroFromNotEqual :
   ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
-natNonzeroFromNotEqual {zero} nonzero = nonzero refl
+natNonzeroFromNotEqual {zero} nonzero = ⊥-elim (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
