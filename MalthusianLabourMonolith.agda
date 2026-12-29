@@ -554,7 +554,7 @@ same-cuts-gives-equality :
   ((q : DyadicRational) → in-upper-cut q x → in-upper-cut q y) →
   ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
   x ≡ y
-same-cuts-gives-equality
+same-cuts-gives-equality {pt = pt}
   (Mkℝ-d Lx Rx cx) (Mkℝ-d Ly Ry cy) lowerForward lowerBackward
   upperForward upperBackward
   with subset-extensionality lowerForward lowerBackward
