@@ -46,7 +46,13 @@ This is the important interface: consumers request finite precision from the run
 
 ### Erased extensionality and truncation
 
-The Malthusian module mirrors `CanonicalLearnerMonolith.agda`'s file-local option pragma and public import block from `main`, except that it does not enable `--type-in-type`: `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-fast-reduce`, `--with-K`, `--erased-propext`, and `--erased-quotients`. It imports `Agda.Builtin.Reflection` for interface parity but declares no reflection macro and performs no reflected affine-closure audit. It also imports `Haskell.Prelude`, `Haskell.Extra.Sigma`, `Haskell.Prim.Thunk`, `Haskell.Extra.Delay`, erased propositional extensionality, and the erased set quotient. `--erased-quotients` implies erased function extensionality in Agda 2.9, even though this file does not explicitly request `--erased-funext`.
+The Malthusian module now copies `main/CanonicalLearnerMonolith.agda`'s complete file-local options pragma and public import/alias block exactly. Its options are `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-fast-reduce`, `--no-termination-check`, `--erased-propext`, and `--erased-quotients`. The `main` pragma does not contain `--with-K` or `--type-in-type`, and the Malthusian pragma does not add either option. `--no-termination-check` disables Agda's termination checker for this module; the source's recursive and sized-stream definitions therefore do not receive a kernel termination/productivity check here. This matches the requested `main` configuration but is a real logical-checking trade-off. Reflection is imported for interface parity; this module declares no reflection macro and performs no reflected affine-closure audit. `--erased-quotients` supplies the erased function-extensionality support used by Agda 2.9's quotient interface.
+
+### Runtime Sigma versus erased proof use
+
+`Haskell.Extra.Sigma.Σ` is a runtime-capable dependent pair, not an erased-only API. Its first field has type `a`, its second field has type `b fst`, and `{-# COMPILE AGDA2HS Σ tuple #-}` extracts it as a Haskell tuple. `Haskell.Prelude` also re-exports the ordinary runtime product `_×_` from `Haskell.Prim.Tuple`; `Haskell.Prim` itself does not define a dependent `Σ`. The separate `Haskell.Extra.Erase.Σ0` is an erased-index pair whose first projection is erased and whose second projection remains computational.
+
+The six `Σ[...]` occurrences in `MalthusianLabourMonolith.agda` occur only inside `@0` proof fields (`DyadicCut` and `DyadicSearchRealizes`). Those fields, including their Sigma witnesses, are erased at their use sites. The import itself is still the runtime-capable `Haskell.Extra.Sigma` module; it should not be described as a globally erased Sigma implementation.
 
 Propositional truncation is defined directly in Agda's proof-irrelevant `Prop` sort:
 
@@ -160,6 +166,14 @@ The result is the standard Malthusian mechanism: higher productivity raises stea
 
 The parameter and frame records include fertility preference, child-rearing time cost, and children per adult. The period-flow callback can therefore account for parental time as a reduction in labour available for production. The evaluator and demographic policy remain supplied functions; the source does not claim to have implemented them.
 
+## Natural-number work and termination boundaries
+
+The Agda2HS bridge `natMarkersFromInteger` converts each requested `Nat` into a Boolean marker list. For input (n), it emits exactly (n) markers, so it takes (O(n)) time and (O(n)) list space. This is finite for every natural input, but there is no configured upper bound.
+
+That spine is consumed by binary-prefix observation (`binaryNumeratorFrom`), powers of two (`pow2Natural`), natural subtraction (`natMonus`), and finite-horizon iteration (`economyAt`). In particular, `natMonus` materializes marker lists for both operands, and `economyAt` materializes the entire horizon before stepping the economy. Very large precision, denominator, count, or horizon values can therefore cause high allocation and long computation. This is an unbounded-size cost, not a Nat countdown cycle.
+
+The private Integer helper counts down from `fromNat n`; its intended public input is consequently nonnegative, and the countdown reaches zero mathematically. However, this module mirrors `main`'s `--no-termination-check`, so Agda does not verify that descent. The local `TERMINATING` annotation is consistent with the learner's existing bridge but is not a checked termination proof. The delayed `firstLabourShortage` search is a separate potentially nonterminating computation when no shortage occurs; it is not a Nat marker-list loop.
+
 ## Coinductive time and partial event search
 
 `MalthusianStream` stores the current economy, current real frame, and a delayed tail. `malthusianTrajectory` computes the first frame immediately and evaluates each later frame only when the tail is forced. This represents an on-demand infinite trajectory; it does not prove convergence or stationarity.
@@ -174,7 +188,7 @@ The distinction is precise:
 
 Streamly's fused `Stream` is a state machine with `Yield`, `Skip`, and `Stop` steps, designed for fused pipelines. `StreamK` is continuation-passing and is closer in control shape to a deferred producer tail. Neither is the sized coinductive value expected by the Agda2HS base library. `Thunk` and `Delay` therefore serve distinct purposes here.
 
-The source retains `--sized-types` and `Haskell.Prim.Thunk`, matching `CanonicalLearnerMonolith`. Switching to `--guardedness` would change the recursion discipline and leave the pinned Agda2HS sized-`Thunk` interface.
+The source retains `--sized-types` and `Haskell.Prim.Thunk`, matching `main/CanonicalLearnerMonolith.agda`. Its mirrored `--no-termination-check` option disables Agda's termination checker, so the sized stream's intended on-demand behavior is not a checked productivity result in this module. Switching to `--guardedness` would change the recursion discipline and leave the pinned Agda2HS sized-`Thunk` interface.
 
 ## Reference developments
 
