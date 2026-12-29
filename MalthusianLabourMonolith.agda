@@ -110,15 +110,17 @@ intermediate marker list.
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
-@0 natZeroIsFalse :
-  ∀ {n} → IsFalse (eqNat n zero) → n ≡ zero → ⊥
-natZeroIsFalse {zero} ()
-natZeroIsFalse {suc n} _ ()
+@0 natZeroIsEquality :
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
+natZeroIsEquality {zero} refl = IsTrue.itsTrue
+natZeroIsEquality {suc n} ()
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
-natZeroDec n with eqNat n zero
-... | True = True ⟨ natZeroIsTrue IsTrue.itsTrue ⟩
-... | False = False ⟨ natZeroIsFalse IsFalse.itsFalse ⟩
+natZeroDec n =
+  mapDec
+    natZeroIsTrue
+    natZeroIsEquality
+    (iDecIsTrue {b = eqNat n zero})
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
