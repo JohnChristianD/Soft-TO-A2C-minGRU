@@ -24,7 +24,6 @@ module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Prim.Integral using (odd)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
@@ -297,7 +296,7 @@ record DyadicRational : Type where
       Either
         (IsTrue (denominatorPower == zero))
         (IsFalse (denominatorPower == zero) ×
-         IsTrue (odd dyadicNumeratorValue))
+         IsTrue (integerOdd dyadicNumeratorValue))
 open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
@@ -312,7 +311,10 @@ pow2Natural count =
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
-integerOddDec : (value : Integer) → Dec (IsTrue (odd value))
+integerOdd : Integer → Bool
+integerOdd value = snd (divMod value 2) == 1
+
+integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
 
 @0 natSuccessorNonzero : (n : Nat) → IsFalse (suc n == zero)
