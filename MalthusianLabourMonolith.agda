@@ -160,11 +160,9 @@ natRec A zeroCase step n with natView n
   natRec A zeroCase step (suc n) ≡
     step n (natRec A zeroCase step n)
 natRecSuc A zeroCase step n
-  with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩
-  with predNat (suc n) nonzero
-... | predecessor ⟨ refl ⟩ = refl
+  with natView (suc n)
+... | zeroView ()
+... | sucView predecessor refl = refl
 
 binaryPrefixStep :
   BinaryDigits ∞ × Integer → BinaryDigits ∞ × Integer
