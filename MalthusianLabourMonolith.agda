@@ -619,6 +619,37 @@ dyadicUpperCut x q = isTrueΩ (dyadicLessEqual x q)
 ℤ[1/2]-to-ℝ-d x closure =
   Mkℝ-d (dyadicLowerCut x) (dyadicUpperCut x) closure
 
+{-
+A runtime approximation is a precision-indexed pair of dyadic endpoints.
+Its cut-membership and width certificates are erased. This is the bridge
+between a proof-only Dedekind real and the exact runtime arithmetic used by
+the Malthusian transition.
+-}
+record DyadicCutApproximation {@0 pt : PropTruncation}
+    (@0 real : ℝ-d pt) : Type where
+  no-eta-equality
+  constructor MkDyadicCutApproximation
+  field
+    lowerEndpoint : Nat → DyadicRational
+    upperEndpoint : Nat → DyadicRational
+    @0 lowerEndpointSound :
+      (precision : Nat) →
+      in-lower-cut (lowerEndpoint precision) real
+    @0 upperEndpointSound :
+      (precision : Nat) →
+      in-upper-cut (upperEndpoint precision) real
+    @0 enclosureWidth :
+      (precision : Nat) →
+      IsTrue
+        (dyadicLessEqual
+          (dyadicSubtract
+            (upperEndpoint precision)
+            (lowerEndpoint precision))
+          (normaliseDyadic 1 precision))
+open DyadicCutApproximation public
+
+{-# COMPILE AGDA2HS DyadicCutApproximation #-}
+
 record CobbDouglasElasticity : Type where
   no-eta-equality
   constructor MkCobbDouglasElasticity
@@ -642,12 +673,22 @@ record MalthusianRealParameters {@0 pt : PropTruncation} : Set₁ where
   no-eta-equality
   constructor MkMalthusianRealParameters
   field
-    @0 totalFactorProductivity : ℝ-d pt
-    @0 landQuality             : ℝ-d pt
-    elasticity                : CobbDouglasElasticity
-    @0 subsistenceIncome       : ℝ-d pt
-    @0 fertilityPreference    : ℝ-d pt
-    @0 childRearingTimeCost   : ℝ-d pt
+    @0 totalFactorProductivityReal : ℝ-d pt
+    totalFactorProductivity :
+      DyadicCutApproximation totalFactorProductivityReal
+    @0 landQualityReal : ℝ-d pt
+    landQuality :
+      DyadicCutApproximation landQualityReal
+    elasticity : CobbDouglasElasticity
+    @0 subsistenceIncomeReal : ℝ-d pt
+    subsistenceIncome :
+      DyadicCutApproximation subsistenceIncomeReal
+    @0 fertilityPreferenceReal : ℝ-d pt
+    fertilityPreference :
+      DyadicCutApproximation fertilityPreferenceReal
+    @0 childRearingTimeCostReal : ℝ-d pt
+    childRearingTimeCost :
+      DyadicCutApproximation childRearingTimeCostReal
 open MalthusianRealParameters public
 
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
@@ -656,16 +697,15 @@ record MalthusianRealFrame {@0 pt : PropTruncation} : Set₁ where
   no-eta-equality
   constructor MkMalthusianRealFrame
   field
-    outputPerWorkerLowerEndpoint : DyadicRational
-    outputPerWorkerUpperEndpoint : DyadicRational
     @0 outputPerWorkerReal : ℝ-d pt
-    @0 outputLowerSound :
-      in-lower-cut outputPerWorkerLowerEndpoint outputPerWorkerReal
-    @0 outputUpperSound :
-      in-upper-cut outputPerWorkerUpperEndpoint outputPerWorkerReal
-    @0 realWage        : ℝ-d pt
-    @0 observedNeed    : ℝ-d pt
-    @0 childrenPerAdult : ℝ-d pt
+    outputPerWorkerApproximation :
+      DyadicCutApproximation outputPerWorkerReal
+    @0 realWageReal : ℝ-d pt
+    realWage : DyadicCutApproximation realWageReal
+    @0 observedNeedReal : ℝ-d pt
+    observedNeed : DyadicCutApproximation observedNeedReal
+    @0 childrenPerAdultReal : ℝ-d pt
+    childrenPerAdult : DyadicCutApproximation childrenPerAdultReal
 open MalthusianRealFrame public
 
 {-# COMPILE AGDA2HS MalthusianRealFrame #-}
@@ -741,10 +781,12 @@ labourShortage account =
 {-# COMPILE AGDA2HS labourShortage #-}
 
 outputPerWorkerLower : MalthusianRealFrame → Nat → DyadicRational
-outputPerWorkerLower frame _ = outputPerWorkerLowerEndpoint frame
+outputPerWorkerLower frame precision =
+  lowerEndpoint (outputPerWorkerApproximation frame) precision
 
 outputPerWorkerUpper : MalthusianRealFrame → Nat → DyadicRational
-outputPerWorkerUpper frame _ = outputPerWorkerUpperEndpoint frame
+outputPerWorkerUpper frame precision =
+  upperEndpoint (outputPerWorkerApproximation frame) precision
 
 {-# COMPILE AGDA2HS outputPerWorkerLower #-}
 {-# COMPILE AGDA2HS outputPerWorkerUpper #-}
@@ -1057,7 +1099,6 @@ record MalthusianModel : Set₁ where
     realFrame :
       (parameters : MalthusianRealParameters {pt = propositionalTruncations}) →
       (state : Economy) →
-      (precision : Nat) →
       MalthusianRealFrame {pt = propositionalTruncations}
     periodFlow          :
       (state : Economy) →
@@ -1068,7 +1109,7 @@ open MalthusianModel public
 economyNext : MalthusianModel → Economy → Economy
 economyNext model state =
   let precision = accountingPrecision model
-      frame = realFrame model (realParameters model) state precision
+      frame = realFrame model (realParameters model) state
       flow = periodFlow model state frame
   in advanceEconomy state frame precision flow
 
@@ -1129,7 +1170,7 @@ malthusianNext {i = i} model state =
   let nextState = economyNext model state
   in MalthusianCons
        nextState
-       (realFrame model (realParameters model) nextState (accountingPrecision model))
+       (realFrame model (realParameters model) nextState)
        (λ where .force {j} → malthusianNext {i = j} model nextState)
 
 malthusianTrajectory :
@@ -1138,7 +1179,7 @@ malthusianTrajectory :
 malthusianTrajectory {i = i} model state =
   MalthusianCons
     state
-    (realFrame model (realParameters model) state (accountingPrecision model))
+    (realFrame model (realParameters model) state)
     (λ where .force {j} → malthusianNext {i = j} model state)
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
@@ -1202,7 +1243,7 @@ economyAtNext model initial period =
 workersBoundedAtPositiveTime model initial n
   rewrite economyAtNext model initial n =
   let state = economyAt model initial n
-      frame = realFrame model (realParameters model) state (accountingPrecision model)
+      frame = realFrame model (realParameters model) state
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
 @0 malthusianHead :
