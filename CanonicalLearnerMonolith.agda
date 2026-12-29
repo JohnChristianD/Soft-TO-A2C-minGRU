@@ -9,6 +9,7 @@
 --erased-propext
 --erased-quotients
 --type-in-type
+--no-import-sorts
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
