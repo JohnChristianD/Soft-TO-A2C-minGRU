@@ -56,6 +56,7 @@ expansion, or that arbitrary fractional powers have already been evaluated.
 -}
 
 record DyadicInterval : Type where
+  no-eta-equality
   constructor MkDyadicInterval
   field
     lowerNumerator : Integer
@@ -79,6 +80,7 @@ data BinaryDigits (@0 i : Size) : Type where
 {-# COMPILE AGDA2HS BinaryDigits #-}
 
 record DyadicReal : Type where
+  no-eta-equality
   constructor MkDyadicReal
   field
     integerPart      : Integer
@@ -187,6 +189,7 @@ to respect this representation equivalence.
 -}
 
 record DyadicRational : Type where
+  no-eta-equality
   constructor MkDyadicRational
   field
     dyadicNumeratorValue : Integer
@@ -493,6 +496,7 @@ record DyadicSearchRealizes
 open DyadicSearchRealizes public
 
 record CertifiedDyadicReal : Set₁ where
+  no-eta-equality
   constructor MkCertifiedDyadicReal
   field
     dyadicSearch : DyadicReal
@@ -516,6 +520,7 @@ interval bound belongs to the corresponding cut.
 -}
 
 record CobbDouglasElasticity : Type where
+  no-eta-equality
   constructor MkCobbDouglasElasticity
   field
     elasticityNumerator : Nat
@@ -531,6 +536,7 @@ open CobbDouglasElasticity public
 {-# COMPILE AGDA2HS CobbDouglasElasticity #-}
 
 record MalthusianRealParameters : Set₁ where
+  no-eta-equality
   constructor MkMalthusianRealParameters
   field
     totalFactorProductivity : CertifiedDyadicReal
@@ -544,6 +550,7 @@ open MalthusianRealParameters public
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
 
 record MalthusianRealFrame : Set₁ where
+  no-eta-equality
   constructor MkMalthusianRealFrame
   field
     outputPerWorker : CertifiedDyadicReal
@@ -579,6 +586,7 @@ they erase from extracted Haskell.
 -}
 
 record LabourAccount : Type where
+  no-eta-equality
   constructor MkLabourAccount
   field
     workers             : Nat
@@ -641,6 +649,7 @@ outputPerWorkerUpper frame precision =
 {-# COMPILE AGDA2HS outputPerWorkerUpper #-}
 
 record Economy : Type where
+  no-eta-equality
   constructor MkEconomy
   field
     population               : Nat
@@ -704,6 +713,7 @@ non-overdraw proofs.
 -}
 
 record PeriodFlow
+  no-eta-equality
     (@0 state : Economy)
     (@0 frame : MalthusianRealFrame)
     (@0 precision : Nat) : Type where
@@ -796,6 +806,7 @@ advanceEconomy state frame precision flow =
     (subsistenceNonnegative state)
 
 record StructuralPressure : Type where
+  no-eta-equality
   constructor MkStructuralPressure
   field
     unusedLabourCapacity : DyadicRational
@@ -846,6 +857,7 @@ No fixed land-slot cap replaces the Cobb-Douglas production specification.
 -}
 
 record FoodLedger : Type where
+  no-eta-equality
   constructor MkFoodLedger
   field
     openingFood       : DyadicRational
@@ -876,6 +888,7 @@ open FoodLedger public
 foodLedgerConserves ledger = FoodLedger.foodConservation ledger
 
 record PopulationLedger : Type where
+  no-eta-equality
   constructor MkPopulationLedger
   field
     openingPopulation : Nat
@@ -895,6 +908,7 @@ open PopulationLedger public
 populationLedgerConserves ledger = populationConservation ledger
 
 record FiscalLedger : Type where
+  no-eta-equality
   constructor MkFiscalLedger
   field
     openingDebt : DyadicRational
@@ -934,6 +948,7 @@ requires a HasResult witness through Haskell.Extra.Delay.runDelay.
 -}
 
 record MalthusianModel : Set₁ where
+  no-eta-equality
   constructor MkMalthusianModel
   field
     accountingPrecision : Nat
@@ -1073,5 +1088,4 @@ malthusianHead (MalthusianCons current _ _) = current
   malthusianHead (malthusianTrajectory {i = ∞} model state) ≡ state
 malthusianStreamHead model state = refl
 
-{-# COMPILE AGDA2HS economyAt #-}
 
