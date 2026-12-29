@@ -40,14 +40,16 @@ I. CANONICAL DYADS AND DEDEKIND REALS
 
 DyadicRational is TypeTopology's lowest-terms integer-over-power-of-two
 carrier. ℝ-d is the lower/upper-cut real with TypeTopology's six cut laws.
-The Agda Prop sort supplies proof-irrelevant powersets, truncated
-existentials, and located disjunction.
+Powersets are Ω-valued; truncated existentials and located disjunctions use
+the explicit PropTruncation parameter, as in TypeTopology UF.Powerset and
+UF.PropTrunc.
 -}
 
 {-
-Agda2HS v1.5 supplies the runtime predecessor operation through Extra.Nat.
-The generic recursor below uses only the Prelude Bool decision and that
-primitive; proof-only Nat views and generated with-functions are avoided.
+Agda2HS v1.5 cannot pattern-match on runtime Nat constructors in extracted
+Haskell. The dyadic normalizer therefore decides zero through Extra.Dec and
+uses Extra.Nat.predNat for each nonzero exponent step. Powers of two use
+Prelude replicateNat/product; finite iteration uses Prelude foldl.
 -}
 
 @0 natZeroIsTrue :
@@ -207,13 +209,13 @@ dyadicPositivePart value =
 
 {-
 ==============================================================================
-I.a. PROP-VALUED CUT MEMBERSHIP AND ACCOUNTING SEARCH
+I.a. PROPOSITION-VALUED CUT MEMBERSHIP AND ACCOUNTING SEARCH
 ==============================================================================
 
-The cut construction uses the built-in proof-irrelevant Prop sort directly.
-Trunc remains for the separate partial-search result: it records eventual
-labour shortage without turning a potentially infinite search into a total
-runtime computation.
+The cut construction uses the explicit Ω-valued powerset and
+PropTruncation interfaces. Truncation is proof-only; the separate
+Haskell.Extra.Delay search still represents a potentially infinite runtime
+computation for first labour shortage.
 -}
 
 {-
