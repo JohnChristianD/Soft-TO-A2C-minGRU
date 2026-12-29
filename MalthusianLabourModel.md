@@ -201,24 +201,31 @@ The parameter and frame records include fertility preference, child-rearing time
 
 ## Natural-number recursion and partial search
 
-Agda2HS 1.5 compiles builtin `Nat.zero` and `Nat.suc` directly to Haskell
-`0` and `succ`. The old `natMarkersFromInteger` workaround is removed.
-Binary-prefix observation, powers of two, natural subtraction, and
-finite-horizon economy iteration now recurse directly on `Nat`:
+Agda2HS 1.5's changelog says builtin `Nat.zero` and `Nat.suc` compile to
+Haskell `0` and `succ`, but this does not enable runtime pattern matching on
+those constructors. CI confirmed that a compiled clause matching `zero`
+still fails with `constructor `zero` not supported in patterns`.
 
-- `binaryNumeratorFrom` consumes one digit for each successor of precision.
-- `pow2Natural` computes powers of two by structural recursion.
-- `natMonus` subtracts paired successors directly.
-- `economyAt` advances one period for each successor in the horizon, without
-  first building a marker spine.
+The implementation now follows the v1.5 `Haskell.Extra.Nat.predNat` and
+`Haskell.Extra.Dec.ifDec` interface. `natZeroDec` decides whether an input
+is zero; in the nonzero branch, `predNat` returns its predecessor together
+with an erased proof that the input is its successor. The generic `natRec`
+recursor performs one such step without runtime matching on Nat constructors.
+Its computation equation is proved separately with erased equality.
 
-These functions still perform $O(n)$ recursive work for an input of size
-$n$; exact dyadic numerators also grow with the requested precision. They no
-longer allocate or traverse a separate Boolean marker list. The functions are
-structurally recursive in the source, but this module mirrors
-`main/CanonicalLearnerMonolith.agda`'s `--no-termination-check`, so Agda's
-termination checker is disabled for the module. Runtime records explicitly
-extracted by Agda2HS also declare `no-eta-equality`, as required by version 1.5.
+- `binaryPrefixState` carries remaining binary digits and the accumulated
+  numerator in one state, consuming one digit per recursor step.
+- `pow2Natural` uses the same recursor with multiplication by two.
+- `natMonus` recurses over the left operand and uses `predNat` on the right.
+- `economyAt` advances one period per recursor step.
+
+Each operation still performs (O(n)) recursive work in its relevant natural
+index. No Boolean marker spine is materialized. The recursor is mathematically
+well-founded because each nonzero step receives a predecessor certified by
+`predNat`, but this module mirrors
+`main/CanonicalLearnerMonolith.agda`'s `--no-termination-check`, so Agda
+does not kernel-check that recursion. Runtime records explicitly extracted
+by Agda2HS also declare `no-eta-equality`, as required by version 1.5.
 
 This is separate from `firstLabourShortageFrom`, whose delayed search can
 genuinely continue forever when no shortage ever occurs. It is also separate
