@@ -71,8 +71,8 @@ intervalWidthNumerator interval =
 {-# COMPILE AGDA2HS upperNumerator #-}
 {-# COMPILE AGDA2HS intervalWidthNumerator #-}
 
-data BinaryDigits : Type where
-  bitCons : Bool → Thunk (λ _ → BinaryDigits) ∞ → BinaryDigits
+data BinaryDigits (@0 i : Size) : Type where
+  bitCons : Bool → Thunk (λ j → BinaryDigits j) i → BinaryDigits i
 
 {-# COMPILE AGDA2HS BinaryDigits #-}
 
@@ -80,7 +80,7 @@ record DyadicReal : Type where
   constructor dyadicReal
   field
     integerPart      : Integer
-    fractionalDigits : BinaryDigits
+    fractionalDigits : BinaryDigits ∞
 open DyadicReal public
 
 {-# COMPILE AGDA2HS DyadicReal #-}
@@ -92,7 +92,7 @@ bitInteger True  = 1
 {-# COMPILE AGDA2HS bitInteger #-}
 
 binaryNumeratorFrom :
-  BinaryDigits → Nat → Integer → Integer
+  ∀ {@0 i} → BinaryDigits i → Nat → Integer → Integer
 binaryNumeratorFrom digits zero accumulator = accumulator
 binaryNumeratorFrom (bitCons bit rest) (suc n) accumulator =
   binaryNumeratorFrom
@@ -113,13 +113,14 @@ dyadicApproximation real n =
 {-# COMPILE AGDA2HS dyadicNumerator #-}
 {-# COMPILE AGDA2HS dyadicApproximation #-}
 
-@0 binaryDigitAt : BinaryDigits → Nat → Bool
+@0 binaryDigitAt : ∀ {@0 i} → BinaryDigits i → Nat → Bool
 binaryDigitAt (bitCons bit _) zero = bit
 binaryDigitAt (bitCons _ rest) (suc n) =
   binaryDigitAt (rest .force) n
 
 @0 binaryNumeratorStep :
-  (digits : BinaryDigits) (n : Nat) (accumulator : Integer) →
+  ∀ {@0 i} →
+  (digits : BinaryDigits i) (n : Nat) (accumulator : Integer) →
   binaryNumeratorFrom digits (suc n) accumulator ≡
     2 * binaryNumeratorFrom digits n accumulator +
       bitInteger (binaryDigitAt digits n)
@@ -162,13 +163,14 @@ precision n gives width 2⁻ⁿ.
 Integer-valued exact reals have the constant zero fractional stream.
 -}
 
-zeroDigits : BinaryDigits
-zeroDigits = bitCons False (λ where .force → zeroDigits)
+zeroDigits : ∀ {@0 i} → BinaryDigits i
+zeroDigits {i = i} =
+  bitCons False (λ where .force {j} → zeroDigits {i = j})
 
 {-# COMPILE AGDA2HS zeroDigits #-}
 
 integerAsDyadicReal : Integer → DyadicReal
-integerAsDyadicReal n = dyadicReal n zeroDigits
+integerAsDyadicReal n = dyadicReal n (zeroDigits {i = ∞})
 
 {-# COMPILE AGDA2HS integerAsDyadicReal #-}
 
@@ -186,17 +188,9 @@ open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
 
-private
-  pow2Integer : Integer → Integer
-  pow2Integer n =
-    if n == 0
-    then 1
-    else 2 * pow2Integer (n - 1)
-
-  {-# COMPILE AGDA2HS pow2Integer #-}
-
 pow2Natural : Nat → Integer
-pow2Natural n = pow2Integer (fromNat n)
+pow2Natural zero = 1
+pow2Natural (suc n) = 2 * pow2Natural n
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
@@ -971,31 +965,31 @@ EventuallyLabourShortage :
 EventuallyLabourShortage model initial =
   Trunc (LabourShortageOccurrence (firstLabourShortage model initial))
 
-data MalthusianStream : Type where
+data MalthusianStream (@0 i : Size) : Type where
   malthusianCons :
     Economy →
     MalthusianRealFrame →
-    Thunk (λ _ → MalthusianStream) ∞ →
-    MalthusianStream
+    Thunk (λ j → MalthusianStream j) i →
+    MalthusianStream i
 
 {-# COMPILE AGDA2HS MalthusianStream #-}
 
 malthusianNext :
-  MalthusianModel → Economy → MalthusianStream
-malthusianNext model state =
+  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
+malthusianNext {i = i} model state =
   let nextState = economyNext model state
   in malthusianCons
        nextState
        (realFrame model (realParameters model) nextState)
-       (λ where .force → malthusianNext model nextState)
+       (λ where .force {j} → malthusianNext {i = j} model nextState)
 
 malthusianTrajectory :
-  MalthusianModel → Economy → MalthusianStream
-malthusianTrajectory model state =
+  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
+malthusianTrajectory {i = i} model state =
   malthusianCons
     state
     (realFrame model (realParameters model) state)
-    (λ where .force → malthusianNext model state)
+    (λ where .force {j} → malthusianNext {i = j} model state)
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
 {-# COMPILE AGDA2HS economyNext #-}
@@ -1033,12 +1027,12 @@ workersBoundedAtPositiveTime model initial n =
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
 @0 malthusianHead :
-  MalthusianStream → Economy
+  ∀ {@0 i} → MalthusianStream i → Economy
 malthusianHead (malthusianCons current _ _) = current
 
 @0 malthusianStreamHead :
   (model : MalthusianModel) (state : Economy) →
-  malthusianHead (malthusianTrajectory model state) ≡ state
+  malthusianHead (malthusianTrajectory {i = ∞} model state) ≡ state
 malthusianStreamHead model state = refl
 
 {-# COMPILE AGDA2HS economyAt #-}
