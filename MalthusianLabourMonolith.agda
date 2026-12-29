@@ -164,10 +164,20 @@ natRecSuc A zeroCase step n
 ... | zeroView ()
 ... | sucView predecessor refl = refl
 
+binaryHead : BinaryDigits ∞ → Bool
+binaryHead (BitCons bit _) = bit
+
+{-# COMPILE AGDA2HS binaryHead #-}
+
+binaryTail : BinaryDigits ∞ → BinaryDigits ∞
+binaryTail (BitCons _ rest) = rest .force
+
+{-# COMPILE AGDA2HS binaryTail #-}
+
 binaryPrefixStep :
   BinaryDigits ∞ × Integer → BinaryDigits ∞ × Integer
-binaryPrefixStep (BitCons bit rest , accumulator) =
-  (rest .force , 2 * accumulator + bitInteger bit)
+binaryPrefixStep (digits , accumulator) =
+  (binaryTail digits, 2 * accumulator + bitInteger (binaryHead digits))
 
 {-# COMPILE AGDA2HS binaryPrefixStep #-}
 
@@ -188,9 +198,6 @@ binaryNumeratorFrom digits count accumulator =
 
 {-# COMPILE AGDA2HS binaryNumeratorFrom #-}
 
-@0 binaryHead : BinaryDigits ∞ → Bool
-binaryHead (BitCons bit _) = bit
-
 @0 binaryDigitAt : BinaryDigits ∞ → Nat → Bool
 binaryDigitAt digits n =
   binaryHead (fst (binaryPrefixState digits 0 n))
@@ -210,7 +217,7 @@ binaryPrefixStateSuc digits accumulator n =
   (state : BinaryDigits ∞ × Integer) →
   snd (binaryPrefixStep state) ≡
     2 * snd state + bitInteger (binaryHead (fst state))
-binaryPrefixStepNumerator (BitCons bit rest , accumulator) = refl
+binaryPrefixStepNumerator (digits , accumulator) = refl
 
 dyadicNumerator : DyadicReal → Nat → Integer
 dyadicNumerator real n =
@@ -234,6 +241,29 @@ equalityTrans refl second = second
   x ≡ y → f x ≡ f y
 equalityCong f refl = refl
 
+@0 equalitySymmetry :
+  ∀ {ℓ} {A : Set ℓ} {x y : A} →
+  x ≡ y → y ≡ x
+equalitySymmetry refl = refl
+
+@0 binaryPrefixStateFstIndependent :
+  (digits : BinaryDigits ∞) (leftAccumulator rightAccumulator : Integer)
+  (n : Nat) →
+  fst (binaryPrefixState digits leftAccumulator n) ≡
+    fst (binaryPrefixState digits rightAccumulator n)
+binaryPrefixStateFstIndependent digits leftAccumulator rightAccumulator zero = refl
+binaryPrefixStateFstIndependent digits leftAccumulator rightAccumulator (suc n) =
+  equalityTrans
+    (equalityCong fst
+      (binaryPrefixStateSuc digits leftAccumulator n))
+    (equalityTrans
+      (equalityCong binaryTail
+        (binaryPrefixStateFstIndependent
+          digits leftAccumulator rightAccumulator n))
+      (equalityCong fst
+        (equalitySymmetry
+          (binaryPrefixStateSuc digits rightAccumulator n))))
+
 @0 binaryNumeratorStep :
   (digits : BinaryDigits ∞) (n : Nat) (accumulator : Integer) →
   binaryNumeratorFrom digits (suc n) accumulator ≡
@@ -242,8 +272,15 @@ equalityCong f refl = refl
 binaryNumeratorStep digits n accumulator =
   equalityTrans
     (equalityCong snd (binaryPrefixStateSuc digits accumulator n))
-    (binaryPrefixStepNumerator
-      (binaryPrefixState digits accumulator n))
+    (equalityTrans
+      (binaryPrefixStepNumerator
+        (binaryPrefixState digits accumulator n))
+      (equalityCong
+        (λ bitValue →
+          2 * snd (binaryPrefixState digits accumulator n) + bitValue)
+        (equalityCong
+          (λ remaining → bitInteger (binaryHead remaining))
+          (binaryPrefixStateFstIndependent digits accumulator 0 n))))
 
 @0 dyadicNumeratorRefines :
   ∀ (real : DyadicReal) (n : Nat) →
