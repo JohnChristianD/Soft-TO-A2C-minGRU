@@ -94,19 +94,6 @@ natRec A zeroCase step n =
 
 {-# COMPILE AGDA2HS natRec #-}
 
-@0 natRecSuc :
-  (A : @0 Nat → Type) →
-  (zeroCase : A zero) →
-  (step : (n : Nat) → A n → A (suc n)) →
-  (n : Nat) →
-  natRec A zeroCase step (suc n) ≡
-    step n (natRec A zeroCase step n)
-natRecSuc A zeroCase step n
-  with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩
-  with predNat (suc n) nonzero
-... | predecessor ⟨ refl ⟩ = refl
 
 {- 
 The carrier is TypeTopology's canonical lowest-terms dyad:
@@ -141,11 +128,7 @@ open DyadicRational public
 {-# COMPILE AGDA2HS DyadicRational #-}
 
 pow2Natural : Nat → Integer
-pow2Natural =
-  natRec
-    (λ _ → Integer)
-    1
-    (λ _ previous → 2 * previous)
+pow2Natural count = product (replicateNat count 2)
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
@@ -1058,24 +1041,36 @@ labourUseIsBounded account = usedWithinCapacity account
 
 economyAt : MalthusianModel → Economy → Nat → Economy
 economyAt model state periods =
-  natRec
-    (λ _ → Economy)
+  foldl
+    (λ previous _ → economyNext model previous)
     state
-    (λ _ previous → economyNext model previous)
-    periods
+    (replicateNat periods tt)
 
 {-# COMPILE AGDA2HS economyAt #-}
+
+@0 foldlRepeatStep :
+  {A : Type} →
+  (step : A → A) →
+  (state : A) →
+  (periods : Nat) →
+  foldl (λ previous (_ : ⊤) → step previous)
+    (step state)
+    (replicateNat periods tt)
+  ≡
+  step
+    (foldl (λ previous (_ : ⊤) → step previous)
+      state
+      (replicateNat periods tt))
+foldlRepeatStep step state zero = refl
+foldlRepeatStep step state (suc periods) =
+  foldlRepeatStep step (step state) periods
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
   economyAt model initial (suc period) ≡
     economyNext model (economyAt model initial period)
 economyAtNext model initial period =
-  natRecSuc
-    (λ _ → Economy)
-    initial
-    (λ _ previous → economyNext model previous)
-    period
+  foldlRepeatStep (economyNext model) initial period
 
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
