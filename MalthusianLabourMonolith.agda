@@ -110,9 +110,12 @@ pow2Natural count = product (replicateNat count 2)
 integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
 
+@0 exFalso : ∀ {ℓ} {A : Type ℓ} → ⊥ → A
+exFalso ()
+
 @0 natNonzeroFromNotEqual :
   ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
-natNonzeroFromNotEqual {zero} nonzero = ⊥-elim (nonzero refl)
+natNonzeroFromNotEqual {zero} nonzero = exFalso (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
