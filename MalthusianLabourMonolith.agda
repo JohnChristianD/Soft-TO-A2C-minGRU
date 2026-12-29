@@ -16,20 +16,20 @@ equalities.
 --sized-types
 --no-fast-reduce
 --no-positivity-check
+--erased-funext
 --erased-propext
---erased-quotients
 #-}
 
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Prim using (eqNat)
+open import Haskell.Prim using (eqNat; monusNat)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
+open import Agda.Builtin.Erased.Funext public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Refinement public
@@ -536,24 +536,28 @@ record MalthusianRealParameters : Set₁ where
   no-eta-equality
   constructor MkMalthusianRealParameters
   field
-    totalFactorProductivity : CertifiedDyadicReal
-    landQuality             : CertifiedDyadicReal
-    elasticity              : CobbDouglasElasticity
-    subsistenceIncome       : CertifiedDyadicReal
-    fertilityPreference    : CertifiedDyadicReal
-    childRearingTimeCost   : CertifiedDyadicReal
+    @0 totalFactorProductivity : ℝ-d
+    @0 landQuality             : ℝ-d
+    @0 elasticity              : CobbDouglasElasticity
+    @0 subsistenceIncome       : ℝ-d
+    @0 fertilityPreference    : ℝ-d
+    @0 childRearingTimeCost   : ℝ-d
 open MalthusianRealParameters public
-
-{-# COMPILE AGDA2HS MalthusianRealParameters #-}
 
 record MalthusianRealFrame : Set₁ where
   no-eta-equality
   constructor MkMalthusianRealFrame
   field
-    outputPerWorker : CertifiedDyadicReal
-    realWage        : CertifiedDyadicReal
-    observedNeed    : CertifiedDyadicReal
-    childrenPerAdult : CertifiedDyadicReal
+    outputPerWorkerLowerEndpoint : DyadicRational
+    outputPerWorkerUpperEndpoint : DyadicRational
+    @0 outputPerWorkerReal : ℝ-d
+    @0 outputLowerSound :
+      in-lower-cut outputPerWorkerLowerEndpoint outputPerWorkerReal
+    @0 outputUpperSound :
+      in-upper-cut outputPerWorkerUpperEndpoint outputPerWorkerReal
+    @0 realWage        : ℝ-d
+    @0 observedNeed    : ℝ-d
+    @0 childrenPerAdult : ℝ-d
 open MalthusianRealFrame public
 
 {-# COMPILE AGDA2HS MalthusianRealFrame #-}
@@ -629,18 +633,10 @@ labourShortage account =
 {-# COMPILE AGDA2HS labourShortage #-}
 
 outputPerWorkerLower : MalthusianRealFrame → Nat → DyadicRational
-outputPerWorkerLower frame precision =
-  dyadicIntervalLower
-    (dyadicApproximation
-      (dyadicSearch (outputPerWorker frame))
-      precision)
+outputPerWorkerLower frame _ = outputPerWorkerLowerEndpoint frame
 
 outputPerWorkerUpper : MalthusianRealFrame → Nat → DyadicRational
-outputPerWorkerUpper frame precision =
-  dyadicIntervalUpper
-    (dyadicApproximation
-      (dyadicSearch (outputPerWorker frame))
-      precision)
+outputPerWorkerUpper frame _ = outputPerWorkerUpperEndpoint frame
 
 {-# COMPILE AGDA2HS outputPerWorkerLower #-}
 {-# COMPILE AGDA2HS outputPerWorkerUpper #-}
@@ -689,24 +685,10 @@ foodShortfall state frame precision =
       (subsistenceRequirement state)
       (foodAvailable state frame precision))
 
-natMonusStep : Nat → (Nat → Nat) → Nat → Nat
-natMonusStep left previous right =
-  ifDec (natZeroDec right)
-    (λ where {{refl}} → suc left)
-    (λ {{nonzero}} →
-      case predNat right nonzero of λ where
-        (predecessor ⟨ refl ⟩) → previous predecessor)
-
-{-# COMPILE AGDA2HS natMonusStep #-}
-
 natMonus : Nat → Nat → Nat
-natMonus left right =
-  natRec
-    (λ _ → Nat → Nat)
-    (λ _ → zero)
-    natMonusStep
-    left
-    right
+natMonus = monusNat
+
+{-# COMPILE AGDA2HS natMonus #-}
 
 {-# COMPILE AGDA2HS natMonus #-}
 
@@ -963,9 +945,12 @@ record MalthusianModel : Set₁ where
   constructor MkMalthusianModel
   field
     accountingPrecision : Nat
-    realParameters      : MalthusianRealParameters
-    realFrame           :
-      MalthusianRealParameters → Economy → MalthusianRealFrame
+    @0 realParameters : MalthusianRealParameters
+    realFrame :
+      (@0 parameters : MalthusianRealParameters) →
+      (state : Economy) →
+      (precision : Nat) →
+      MalthusianRealFrame
     periodFlow          :
       (state : Economy) →
       (frame : MalthusianRealFrame) →
@@ -974,8 +959,8 @@ open MalthusianModel public
 
 economyNext : MalthusianModel → Economy → Economy
 economyNext model state =
-  let frame = realFrame model (realParameters model) state
-      precision = accountingPrecision model
+  let precision = accountingPrecision model
+      frame = realFrame model (realParameters model) state precision
       flow = periodFlow model state frame
   in advanceEconomy state frame precision flow
 
@@ -1033,7 +1018,7 @@ malthusianNext {i = i} model state =
   let nextState = economyNext model state
   in MalthusianCons
        nextState
-       (realFrame model (realParameters model) nextState)
+       (realFrame model (realParameters model) nextState (accountingPrecision model))
        (λ where .force {j} → malthusianNext {i = j} model nextState)
 
 malthusianTrajectory :
@@ -1041,7 +1026,7 @@ malthusianTrajectory :
 malthusianTrajectory {i = i} model state =
   MalthusianCons
     state
-    (realFrame model (realParameters model) state)
+    (realFrame model (realParameters model) state (accountingPrecision model))
     (λ where .force {j} → malthusianNext {i = j} model state)
 
 {-# COMPILE AGDA2HS MalthusianModel #-}
