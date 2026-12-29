@@ -289,6 +289,8 @@ is needed. Cross-multiplication remains only in the order comparison below.
 integerOdd : Integer → Bool
 integerOdd value = snd (divMod value 2) == 1
 
+{-# COMPILE AGDA2HS integerOdd #-}
+
 record DyadicRational : Type where
   no-eta-equality
   constructor MkDyadicRational
