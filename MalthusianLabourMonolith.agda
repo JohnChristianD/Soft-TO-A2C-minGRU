@@ -29,6 +29,7 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
+import Haskell.Data.List as HaskellList
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
 
@@ -97,18 +98,8 @@ Convert a Nat count into a finite marker spine once, then perform runtime
 recursion structurally over List. The integer countdown is only called with
 toInteger Nat values; this follows the learner's existing range-list bridge.
 -}
-private
-  {-# TERMINATING #-}
-  natMarkersFromInteger : Integer → List Bool
-  natMarkersFromInteger count =
-    if count == 0
-    then []
-    else True ∷ natMarkersFromInteger (count - 1)
-
-  {-# COMPILE AGDA2HS natMarkersFromInteger #-}
-
 natMarkers : Nat → List Bool
-natMarkers count = natMarkersFromInteger (toInteger count)
+natMarkers count = HaskellList.replicateNat count True
 
 {-# COMPILE AGDA2HS natMarkers #-}
 
