@@ -68,32 +68,6 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
-natRecWithDecision :
-  (A : @0 Nat → Type) →
-  A zero →
-  ((n : Nat) → A n → A (suc n)) →
-  (n : Nat) →
-  Dec (n ≡ zero) →
-  A n
-natRecWithDecision A zeroCase step n (True ⟨ refl ⟩) = zeroCase
-natRecWithDecision A zeroCase step n (False ⟨ nonzero ⟩)
-  with predNat n nonzero
-... | predecessor ⟨ refl ⟩ =
-  step predecessor
-    (natRecWithDecision A zeroCase step predecessor
-      (natZeroDec predecessor))
-
-{-# COMPILE AGDA2HS natRecWithDecision #-}
-
-natRec :
-  (A : @0 Nat → Type) →
-  A zero →
-  ((n : Nat) → A n → A (suc n)) →
-  (n : Nat) → A n
-natRec A zeroCase step n =
-  natRecWithDecision A zeroCase step n (natZeroDec n)
-
-{-# COMPILE AGDA2HS natRec #-}
 
 
 {- 
@@ -136,33 +110,27 @@ pow2Natural count = product (replicateNat count 2)
 integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
 
-@0 natSuccessorNonzero : (n : Nat) → IsFalse (eqNat (suc n) zero)
-natSuccessorNonzero n = IsFalse.itsFalse
-
-normaliseDyadicStep :
-  (exponent : Nat) →
-  (Integer → DyadicRational) →
-  Integer →
-  DyadicRational
-normaliseDyadicStep exponent previous value =
-  ifDec (integerOddDec value)
-    (λ {{oddValue}} →
-      MkDyadicRational value (suc exponent)
-        (Right (natSuccessorNonzero exponent , oddValue)))
-    (λ {{_}} → previous (div value 2))
+@0 natNonzeroFromNotEqual :
+  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
+natNonzeroFromNotEqual {zero} nonzero = nonzero refl
+natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
-{-# COMPILE AGDA2HS normaliseDyadicStep #-}
 
 normaliseDyadic : Integer → Nat → DyadicRational
-normaliseDyadic numerator exponent =
-  natRec
-    (λ _ → Integer → DyadicRational)
-    (λ value →
-      MkDyadicRational value zero (Left IsTrue.itsTrue))
-    (λ n previous value → normaliseDyadicStep n previous value)
-    exponent
-    numerator
+normaliseDyadic numerator exponent
+  with natZeroDec exponent
+... | True ⟨ refl ⟩ =
+  MkDyadicRational numerator zero (Left IsTrue.itsTrue)
+... | False ⟨ nonzero ⟩
+  with integerOddDec numerator
+... | True ⟨ oddValue ⟩ =
+  MkDyadicRational numerator exponent
+    (Right (natNonzeroFromNotEqual nonzero , oddValue))
+... | False ⟨ _ ⟩
+  with predNat exponent nonzero
+... | predecessor ⟨ refl ⟩ =
+  normaliseDyadic (div numerator 2) predecessor
 
 {-# COMPILE AGDA2HS normaliseDyadic #-}
 
