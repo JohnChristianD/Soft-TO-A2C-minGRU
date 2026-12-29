@@ -402,7 +402,6 @@ located pt L R =
 record isCut
     (@0 pt : PropTruncation)
     (L R : Powerset DyadicRational) : Set₁ where
-  no-eta-equality
   constructor MkIsCut
   field
     @0 inhabitedLeft : inhabited-left pt L
@@ -461,7 +460,6 @@ isCut-is-prop pt L R
 ... | refl | refl | refl | refl | refl | refl = refl
 
 record ℝ-d (@0 pt : PropTruncation) : Set₁ where
-  no-eta-equality
   constructor Mkℝ-d
   field
     @0 lowerCutData : Powerset DyadicRational
