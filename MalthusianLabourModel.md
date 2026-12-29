@@ -21,7 +21,7 @@ A real `ℝ-d` is a pair of powersets of dyadic rationals, with six cut laws:
 5. disjointness;
 6. locatedness.
 
-The port keeps the upstream module's explicit propositional-truncation parameter and proposition-valued powerset encoding. `_ℝ-d≤_` is lower-cut inclusion. Equality from mutual lower- and upper-cut inclusion uses erased function extensionality and erased propositional extensionality.
+The port keeps the upstream module's explicit propositional-truncation parameter and proposition-valued powerset encoding. Truncated existential witnesses use `Haskell.Extra.Refinement.∃`, whose proof field is erased. `_ℝ-d≤_` is lower-cut inclusion. Equality from mutual lower- and upper-cut inclusion uses erased function extensionality and erased propositional extensionality.
 
 `DyadicCutApproximation` is the runtime bridge. For an erased real cut it stores lower and upper dyadic endpoint functions, each indexed by requested precision. Its erased certificates establish lower- and upper-cut membership and an interval-width bound of at most `2⁻ⁿ`. No binary digit stream or bespoke search algorithm is introduced.
 
