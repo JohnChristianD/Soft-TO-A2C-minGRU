@@ -51,8 +51,8 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Powers of two use Prelude replicateNat/product; finite
-iteration uses Prelude foldl.
+exponent step. Runtime finite spines use one Integer countdown helper and
+Prelude foldl; proof-only finite replication stays in erased evidence.
 -}
 
 @0 natZeroIsTrue :
@@ -108,8 +108,23 @@ dyadicNumeratorValue = fst ∘ value
 denominatorPower : DyadicRational → Nat
 denominatorPower = snd ∘ value
 
+-- Agda2HS keeps runtime Nat abstract, so build a finite spine using Integer.
+{-# TERMINATING #-}
+finiteSpineFromInteger : Integer → List ⊤
+finiteSpineFromInteger count =
+  if count <= 0
+  then []
+  else tt ∷ finiteSpineFromInteger (count - 1)
+
+finiteSpine : Nat → List ⊤
+finiteSpine count = finiteSpineFromInteger (toInteger count)
+
+{-# COMPILE AGDA2HS finiteSpineFromInteger #-}
+{-# COMPILE AGDA2HS finiteSpine #-}
+
 pow2Natural : Nat → Integer
-pow2Natural count = product (replicateNat count 2)
+pow2Natural count =
+  foldl (λ accumulator _ → accumulator * 2) 1 (finiteSpine count)
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
@@ -1221,7 +1236,7 @@ economyAt model state periods =
   foldl
     (λ previous _ → economyNext model previous)
     state
-    (replicateNat periods tt)
+    (finiteSpine periods)
 
 {-# COMPILE AGDA2HS economyAt #-}
 
