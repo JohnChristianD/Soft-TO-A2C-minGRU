@@ -285,7 +285,21 @@ The source retains `--sized-types` and `Haskell.Prim.Thunk`, matching `main/Cano
 
 ### TypeTopology and Martin Escardo
 
-The TypeTopology DyadicRationals and DyadicReals files define dyadic rationals and Dedekind reals through lower and upper cuts. Both files are marked incomplete; the real development takes function extensionality, propositional extensionality, and propositional truncations as inputs. This module follows the cut representation but uses Agda 2.9's erased propositional extensionality and set quotient interface; it does not assume function extensionality.
+TypeTopology's `DyadicRationals` supplies the canonical `ℤ[1/2]`
+dependent carrier, its lowest-terms normalisation, and its dyadic order and
+algebraic interface. The Malthusian module ports the carrier invariant and
+normalisation into an Agda2HS-compatible record with erased proof evidence.
+It keeps cross-multiplication only for comparing rationals with different
+denominator exponents.
+
+TypeTopology's `DyadicReals` file is explicitly marked incomplete. It
+constructs Dedekind reals from lower and upper cuts and takes
+`PropExt`, propositional truncations, and `FunExt` as parameters. This
+module adapts its six cut laws using Agda 2.9's erased propositional
+extensionality and set quotient interface; it does not claim a complete,
+line-by-line port of that unfinished real development or assume
+function extensionality.
+
 
 - [TypeTopology DyadicRationals](https://github.com/martinescardo/TypeTopology/blob/fbf6f6b6896d3f5385835efd40a7764965b1dd40/source/TWA/Thesis/AndrewSneap/DyadicRationals.lagda)
 - [TypeTopology DyadicReals](https://github.com/martinescardo/TypeTopology/blob/fbf6f6b6896d3f5385835efd40a7764965b1dd40/source/TWA/Thesis/AndrewSneap/DyadicReals.lagda)
