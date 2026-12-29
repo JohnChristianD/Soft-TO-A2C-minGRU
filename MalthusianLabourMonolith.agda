@@ -288,7 +288,6 @@ record PropTruncation : Set₁ where
 open PropTruncation public
 
 record Ω : Set₁ where
-  no-eta-equality
   constructor MkΩ
   field
     holds : Set
