@@ -129,7 +129,11 @@ open DyadicRational public
 {-# COMPILE AGDA2HS DyadicRational #-}
 
 pow2Natural : Nat → Integer
-pow2Natural count = 2 ^ count
+pow2Natural =
+  natRec
+    (λ _ → Integer)
+    1
+    (λ _ previous → 2 * previous)
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
