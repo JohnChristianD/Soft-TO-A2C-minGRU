@@ -3709,10 +3709,10 @@ module ReflectionAudit where
   appendNames = _++_
 
   nameMember : Name -> List Name -> Bool
-  nameMember name = any (primQNameEquality name)
+  nameMember needle = any (primQNameEquality needle)
 
   removeName : Name -> List Name -> List Name
-  removeName name = filter (not ∘ primQNameEquality name)
+  removeName needle = filter (not ∘ primQNameEquality needle)
 
   appendNats : List Nat -> List Nat -> List Nat
   appendNats = _++_
