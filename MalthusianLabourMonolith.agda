@@ -342,7 +342,7 @@ infixr 4 _∧_
 
 Exists :
   (pt : PropTruncation) →
-  {A : Set} → @0 (P : @0 A → Set) → Set
+  {A : Set} → @0 (P : A → Set) → Set
 Exists pt {A} P = Trunc pt (∃ A P)
 
 truncatedOr : PropTruncation → Set → Set → Set
