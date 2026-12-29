@@ -122,28 +122,19 @@ natZeroDec n with testBool (eqNat n zero)
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
-natRecWithDecision :
-  (A : @0 Nat → Type) →
-  A zero →
-  ((n : Nat) → A n → A (suc n)) →
-  (n : Nat) →
-  Dec (n ≡ zero) →
-  A n
-natRecWithDecision A zeroCase step n (True ⟨ refl ⟩) = zeroCase
-natRecWithDecision A zeroCase step n (False ⟨ nonzero ⟩) =
-  case predNat n nonzero of λ where
-    (predecessor ⟨ refl ⟩) →
-      step predecessor (natRec A zeroCase step predecessor)
-
-{-# COMPILE AGDA2HS natRecWithDecision #-}
-
 natRec :
   (A : @0 Nat → Type) →
   A zero →
   ((n : Nat) → A n → A (suc n)) →
   (n : Nat) → A n
-natRec A zeroCase step n =
-  natRecWithDecision A zeroCase step n (natZeroDec n)
+natRec A zeroCase step n = go n (natZeroDec n)
+  where
+    go : (n : Nat) → Dec (n ≡ zero) → A n
+    go n (True ⟨ refl ⟩) = zeroCase
+    go n (False ⟨ nonzero ⟩) =
+      case predNat n nonzero of λ where
+        (predecessor ⟨ refl ⟩) →
+          step predecessor (go predecessor (natZeroDec predecessor))
 
 {-# COMPILE AGDA2HS natRec #-}
 
