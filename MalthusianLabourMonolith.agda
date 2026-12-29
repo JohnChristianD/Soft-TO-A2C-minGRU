@@ -94,41 +94,17 @@ bitInteger True  = 1
 {-# COMPILE AGDA2HS bitInteger #-}
 
 {-
-The pinned Agda2HS backend does not compile direct zero/suc Nat patterns.
-The runtime bridge therefore counts down over Integer, following the
-learner's existing rangeListFromInteger workaround. fromNat embeds Nat by
-the positive Integer constructor, so the bridge remains definitionally
-compatible with Nat successor in proof-only reductions.
+Agda2HS 1.5 compiles builtin Nat.zero and Nat.suc to Haskell 0 and succ.
+Observe the binary stream by structural recursion on the requested precision;
+no Integer countdown or intermediate marker list is needed.
 -}
-private
-  {-# TERMINATING #-}
-  natMarkersFromInteger : Integer → List Bool
-  natMarkersFromInteger count =
-    if count == 0
-    then []
-    else True ∷ natMarkersFromInteger (count - 1)
-
-  {-# COMPILE AGDA2HS natMarkersFromInteger #-}
-
-natMarkers : Nat → List Bool
-natMarkers count = natMarkersFromInteger (fromNat count)
-
-{-# COMPILE AGDA2HS natMarkers #-}
-
-binaryNumeratorFromPrefix :
-  List Bool → BinaryDigits ∞ → Integer → Integer
-binaryNumeratorFromPrefix [] digits accumulator = accumulator
-binaryNumeratorFromPrefix (_ ∷ markers) (BitCons bit rest) accumulator =
-  binaryNumeratorFromPrefix
-    markers
-    (rest .force)
-    (2 * accumulator + bitInteger bit)
-
-{-# COMPILE AGDA2HS binaryNumeratorFromPrefix #-}
-
 binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
-binaryNumeratorFrom digits count accumulator =
-  binaryNumeratorFromPrefix (natMarkers count) digits accumulator
+binaryNumeratorFrom digits zero accumulator = accumulator
+binaryNumeratorFrom (BitCons bit rest) (suc count) accumulator =
+  binaryNumeratorFrom
+    (rest .force)
+    count
+    (2 * accumulator + bitInteger bit)
 
 {-# COMPILE AGDA2HS binaryNumeratorFrom #-}
 
@@ -204,8 +180,10 @@ integerAsDyadicReal n = MkDyadicReal n (zeroDigits {i = ∞})
 {-# COMPILE AGDA2HS integerAsDyadicReal #-}
 
 {-
-A dyadic rational is represented without normalization or quotienting:
-numerator / 2^denominatorPower. Equality of representations is intensional.
+A dyadic rational is stored as a numerator / 2^denominatorPower pair.
+Pairs need not be normalized. DyadicRationalEquivalent records equality of
+their represented values by cross-multiplication; cut membership is required
+to respect this representation equivalence.
 -}
 
 record DyadicRational : Type where
@@ -217,14 +195,9 @@ open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
 
-pow2FromMarkers : List Bool → Integer
-pow2FromMarkers [] = 1
-pow2FromMarkers (_ ∷ markers) = 2 * pow2FromMarkers markers
-
-{-# COMPILE AGDA2HS pow2FromMarkers #-}
-
 pow2Natural : Nat → Integer
-pow2Natural count = pow2FromMarkers (natMarkers count)
+pow2Natural zero = 1
+pow2Natural (suc count) = 2 * pow2Natural count
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
@@ -390,10 +363,30 @@ record DyadicCutEquivalent
       ∀ q → upperCut left q ≡ upperCut right q
 open DyadicCutEquivalent public
 
+{-
+This is TypeTopology's lower-cut inclusion order on Dedekind cuts. Mutual
+lower and upper inclusions yield equality of the two cut predicates by
+propositional extensionality, as in same-cuts-gives-equality.
+-}
+@0 DyadicCutLe : DyadicCut → DyadicCut → Set
+DyadicCutLe left right =
+  ∀ q → lowerCut left q → lowerCut right q
+
+@0 dyadicCutLeRefl : ∀ cut → DyadicCutLe cut cut
+dyadicCutLeRefl cut q member = member
+
+@0 dyadicCutLeTrans :
+  ∀ {left middle right} →
+  DyadicCutLe left middle →
+  DyadicCutLe middle right →
+  DyadicCutLe left right
+dyadicCutLeTrans first second q member =
+  second q (first q member)
+
 @0 cutEquivalentFromInclusions :
   ∀ {left right} →
-  (∀ q → lowerCut left q → lowerCut right q) →
-  (∀ q → lowerCut right q → lowerCut left q) →
+  DyadicCutLe left right →
+  DyadicCutLe right left →
   (∀ q → upperCut left q → upperCut right q) →
   (∀ q → upperCut right q → upperCut left q) →
   DyadicCutEquivalent left right
@@ -690,23 +683,10 @@ foodShortfall state frame precision =
       (subsistenceRequirement state)
       (foodAvailable state frame precision))
 
-lengthMarkers : List Bool → Nat
-lengthMarkers [] = 0
-lengthMarkers (_ ∷ markers) = suc (lengthMarkers markers)
-
-{-# COMPILE AGDA2HS lengthMarkers #-}
-
-natMonusMarkers : List Bool → List Bool → List Bool
-natMonusMarkers [] _ = []
-natMonusMarkers remaining [] = remaining
-natMonusMarkers (_ ∷ left) (_ ∷ right) =
-  natMonusMarkers left right
-
-{-# COMPILE AGDA2HS natMonusMarkers #-}
-
 natMonus : Nat → Nat → Nat
-natMonus left right =
-  lengthMarkers (natMonusMarkers (natMarkers left) (natMarkers right))
+natMonus zero _ = zero
+natMonus left zero = left
+natMonus (suc left) (suc right) = natMonus left right
 
 {-# COMPILE AGDA2HS natMonus #-}
 
@@ -1058,32 +1038,20 @@ finite state on demand. It does not assert convergence or eventual crisis.
   IsTrue (dyadicLessEqual (labourUsed account) (labourCapacity account))
 labourUseIsBounded account = usedWithinCapacity account
 
-economyAtFromMarkers :
-  MalthusianModel → Economy → List Bool → Economy
-economyAtFromMarkers model state [] = state
-economyAtFromMarkers model state (_ ∷ periods) =
-  economyAtFromMarkers model (economyNext model state) periods
-
-{-# COMPILE AGDA2HS economyAtFromMarkers #-}
-
 economyAt : MalthusianModel → Economy → Nat → Economy
-economyAt model initial periods =
-  economyAtFromMarkers model initial (natMarkers periods)
+economyAt model state zero = state
+economyAt model state (suc periods) =
+  economyAt model (economyNext model state) periods
 
-@0 economyAtFromMarkersNext :
-  (model : MalthusianModel) (state : Economy) (periods : List Bool) →
-  economyAtFromMarkers model (economyNext model state) periods ≡
-    economyNext model (economyAtFromMarkers model state periods)
-economyAtFromMarkersNext model state [] = refl
-economyAtFromMarkersNext model state (_ ∷ periods) =
-  economyAtFromMarkersNext model (economyNext model state) periods
+{-# COMPILE AGDA2HS economyAt #-}
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
   economyAt model initial (suc period) ≡
     economyNext model (economyAt model initial period)
-economyAtNext model initial period =
-  economyAtFromMarkersNext model initial (natMarkers period)
+economyAtNext model initial zero = refl
+economyAtNext model initial (suc period) =
+  economyAtNext model (economyNext model initial) period
 
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
