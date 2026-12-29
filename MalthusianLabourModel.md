@@ -46,19 +46,17 @@ This is the important interface: consumers request finite precision from the run
 
 ### Erased extensionality and truncation
 
-The file enables \`--erased-funext\`, \`--erased-propext\`, and \`--erased-quotients\`, importing the three corresponding \`Agda.Builtin.Erased\` modules under qualified aliases. These provide erased function extensionality, propositional extensionality, and set quotients.
+The module uses the exact options and import block from `CanonicalLearnerMonolith.agda`. It enables `--erased-propext` and `--erased-quotients`, and imports `Agda.Builtin.Reflection`, `Agda.Builtin.Erased.Propext`, and `Agda.Builtin.Erased.Quotient`. It does not enable erased function extensionality or any Cubical mode.
 
-Propositional truncation is defined by the indiscrete set quotient
+Propositional truncation is defined directly in Agda's proof-irrelevant `Prop` sort:
 
 \[
-\|A\|=A/(\lambda x\,y.\top).
+\|A\| := \mathsf{Trunc}(A).
 \]
 
-The quotient constructor computes as the identity. Its relation proof and set-truncation equations are erased. \`Trunc-rec\` eliminates into proposition-valued targets, and \`Trunc-is-proposition\` proves that any two truncated representatives are equal by quotient elimination.
+The constructor `squash : A → Trunc A` embeds a witness. Prop-valued truncation restricts elimination to proposition-valued targets. This is separate from the erased set quotient used for `DedekindReal`; truncation does not use quotient elimination, impredicative resizing, or global rewriting rules.
 
-This quotient-based construction is the direct fit for Agda 2.9's erased quotient interface. It does not need Escardo's impredicative encoding or global rewriting rules.
-
-The file retains \`--type-in-type\` from \`CanonicalLearnerMonolith\`. The cut predicates live in \`Set₁\`, while the surrounding cut record is kept at the module's \`Type\) level. This is universe resizing by the type-in-type option. **That option is logically inconsistent:** Agda disables universe consistency checking under it. Erasure removes the proof fields from generated Haskell, but it does not make the Agda theory consistent. The truncation definition itself does not depend on \`--type-in-type\`; \`--rewriting\` is not enabled.
+The file retains `--type-in-type` from `CanonicalLearnerMonolith`. The cut predicates live in `Set₁`, while the cut quotient is formed at the module's `Type` level under that baseline universe-resizing behavior. **That option is logically inconsistent:** Agda disables universe consistency checking under it. Erasure removes proof fields from generated Haskell, but does not make the Agda theory consistent. The direct `Prop` truncation does not depend on `--type-in-type`; `--rewriting` is not enabled.
 
 ### What the real evaluator still needs
 
@@ -166,7 +164,7 @@ The parameter and frame records include fertility preference, child-rearing time
 
 \`MalthusianStream\` stores the current economy, current real frame, and a delayed tail. \`malthusianTrajectory\` computes the first frame immediately and evaluates each later frame only when the tail is forced. This represents an on-demand infinite trajectory; it does not prove convergence or stationarity.
 
-\`Haskell.Extra.Delay\` has a separate role. \`firstLabourShortage\` searches for the first period with positive unfilled labour demand. It returns \`now\` when a shortage is found and \`later\` when another transition must be observed. The search can continue forever if no shortage occurs. \`firstLabourShortageWithWitness\` extracts its index only when supplied an erased \`HasResult\` witness. \`EventuallyLabourShortage\` packages such evidence in propositional truncation, and \`EventuallyLabourShortageIsProposition\` proves proof irrelevance.
+\``Haskell.Extra.Delay` has a separate role. `firstLabourShortage` searches for the first period with positive unfilled labour demand. It returns `now` when a shortage is found and `later` when another transition must be observed. The search can continue forever if no shortage occurs. `firstLabourShortageWithWitness` extracts its index only when supplied an erased `HasResult` witness. `LabourShortageOccurrence` stores the elapsed index as a relevant field and the result witness as an erased field; `EventuallyLabourShortage` truncates that record in `Prop`.
 
 The distinction is precise:
 
@@ -182,7 +180,7 @@ The source retains \`--sized-types\` and \`Haskell.Prim.Thunk\`, matching \`Cano
 
 ### TypeTopology and Martin Escardo
 
-The TypeTopology DyadicRationals and DyadicReals files define dyadic rationals and Dedekind reals through lower and upper cuts. Both files are marked incomplete; the real development takes function extensionality, propositional extensionality, and propositional truncations as inputs. This module follows the cut representation, using Agda 2.9 erased extensionality and quotient facilities.
+The TypeTopology DyadicRationals and DyadicReals files define dyadic rationals and Dedekind reals through lower and upper cuts. Both files are marked incomplete; the real development takes function extensionality, propositional extensionality, and propositional truncations as inputs. This module follows the cut representation but uses Agda 2.9's erased propositional extensionality and set quotient interface; it does not assume function extensionality.
 
 - [TypeTopology DyadicRationals](https://github.com/martinescardo/TypeTopology/blob/fbf6f6b6896d3f5385835efd40a7764965b1dd40/source/TWA/Thesis/AndrewSneap/DyadicRationals.lagda)
 - [TypeTopology DyadicReals](https://github.com/martinescardo/TypeTopology/blob/fbf6f6b6896d3f5385835efd40a7764965b1dd40/source/TWA/Thesis/AndrewSneap/DyadicReals.lagda)
