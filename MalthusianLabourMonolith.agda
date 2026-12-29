@@ -350,10 +350,8 @@ Exists pt {A} P = Trunc pt (Σ A P)
 
 infixr -1 Exists
 
-_∨_ : PropTruncation → Set → Set → Set
-_∨_ pt P Q = Trunc pt (Either P Q)
-
-infixr 3 _∨_
+truncatedOr : PropTruncation → Set → Set → Set
+truncatedOr pt P Q = Trunc pt (Either P Q)
 
 isTrueIsProp : (b : Bool) → IsProp (IsTrue b)
 isTrueIsProp False ()
@@ -402,7 +400,7 @@ located :
   Powerset DyadicRational → Powerset DyadicRational → Set
 located pt L R =
   (p q : DyadicRational) →
-  (p ℝd< q) → (p ∈ L ∨ pt (p ∈ L) (q ∈ R))
+  (p ℝd< q) → truncatedOr pt (p ∈ L) (q ∈ R)
 
 record isCut
     (@0 pt : PropTruncation)
@@ -536,7 +534,7 @@ located-from-real :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) (p q : DyadicRational) →
   p ℝd< q →
-  (in-lower-cut p x ∨ pt (in-lower-cut p x) (in-upper-cut q x))
+  truncatedOr pt (in-lower-cut p x) (in-upper-cut q x)
 located-from-real x p q = cutsLocated (realIsCut x) p q
 
 _ℝ-d≤_ :
