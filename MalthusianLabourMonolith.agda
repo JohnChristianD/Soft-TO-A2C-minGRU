@@ -38,8 +38,8 @@ open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
 I. ON-DEMAND DYADIC REALS
 ==============================================================================
 
-A DyadicReal is an integer part followed by an infinite binary digit stream.
-The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
+A DyadicReal is an integer part followed by an infinite coinductive binary
+digit stream. Its tail is a lazy record field. At precision n, the observer
 returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
 The proof layer pairs the runtime observer with an erased Dedekind-cut
@@ -75,7 +75,7 @@ record BinaryDigits : Type where
   coinductive
   field
     currentDigit    : Bool
-    remainingDigits : Thunk (λ _ → BinaryDigits) ∞
+    remainingDigits : BinaryDigits
 open BinaryDigits public
 
 {-# COMPILE AGDA2HS BinaryDigits #-}
@@ -99,7 +99,7 @@ binaryNumeratorFrom : BinaryDigits → Nat → Integer → Integer
 binaryNumeratorFrom digits zero accumulator = accumulator
 binaryNumeratorFrom digits (suc n) accumulator =
   binaryNumeratorFrom
-    (remainingDigits digits .force)
+    (remainingDigits digits)
     n
     (2 * accumulator + bitInteger (currentDigit digits))
 
@@ -119,7 +119,7 @@ dyadicApproximation real n =
 @0 binaryDigitAt : BinaryDigits → Nat → Bool
 binaryDigitAt digits zero = currentDigit digits
 binaryDigitAt digits (suc n) =
-  binaryDigitAt (remainingDigits digits .force) n
+  binaryDigitAt (remainingDigits digits) n
 
 @0 binaryNumeratorStep :
   (digits : BinaryDigits) (n : Nat) (accumulator : Integer) →
@@ -129,7 +129,7 @@ binaryDigitAt digits (suc n) =
 binaryNumeratorStep digits zero accumulator = refl
 binaryNumeratorStep digits (suc n) accumulator =
   binaryNumeratorStep
-    (remainingDigits digits .force)
+    (remainingDigits digits)
     n
     (2 * accumulator + bitInteger (currentDigit digits))
 
@@ -167,7 +167,7 @@ Integer-valued exact reals have the constant zero fractional stream.
 
 zeroDigits : BinaryDigits
 zeroDigits .currentDigit = False
-zeroDigits .remainingDigits = λ where .force → zeroDigits
+zeroDigits .remainingDigits = zeroDigits
 
 {-# COMPILE AGDA2HS zeroDigits #-}
 
