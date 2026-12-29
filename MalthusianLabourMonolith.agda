@@ -30,7 +30,7 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Quotient public hiding (_/_)
+open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
 
 
 {-
@@ -71,8 +71,12 @@ intervalWidthNumerator interval =
 {-# COMPILE AGDA2HS upperNumerator #-}
 {-# COMPILE AGDA2HS intervalWidthNumerator #-}
 
-data BinaryDigits (@0 i : Size) : Type where
-  bitCons : Bool → Thunk (λ j → BinaryDigits j) i → BinaryDigits i
+record BinaryDigits : Type where
+  coinductive
+  field
+    currentDigit    : Bool
+    remainingDigits : Thunk (λ _ → BinaryDigits) ∞
+open BinaryDigits public
 
 {-# COMPILE AGDA2HS BinaryDigits #-}
 
@@ -80,7 +84,7 @@ record DyadicReal : Type where
   constructor dyadicReal
   field
     integerPart      : Integer
-    fractionalDigits : BinaryDigits ∞
+    fractionalDigits : BinaryDigits
 open DyadicReal public
 
 {-# COMPILE AGDA2HS DyadicReal #-}
@@ -91,14 +95,13 @@ bitInteger True  = 1
 
 {-# COMPILE AGDA2HS bitInteger #-}
 
-binaryNumeratorFrom :
-  ∀ {@0 i} → BinaryDigits i → Nat → Integer → Integer
+binaryNumeratorFrom : BinaryDigits → Nat → Integer → Integer
 binaryNumeratorFrom digits zero accumulator = accumulator
-binaryNumeratorFrom (bitCons bit rest) (suc n) accumulator =
+binaryNumeratorFrom digits (suc n) accumulator =
   binaryNumeratorFrom
-    (rest .force)
+    (remainingDigits digits .force)
     n
-    (2 * accumulator + bitInteger bit)
+    (2 * accumulator + bitInteger (currentDigit digits))
 
 {-# COMPILE AGDA2HS binaryNumeratorFrom #-}
 
@@ -113,23 +116,22 @@ dyadicApproximation real n =
 {-# COMPILE AGDA2HS dyadicNumerator #-}
 {-# COMPILE AGDA2HS dyadicApproximation #-}
 
-@0 binaryDigitAt : ∀ {@0 i} → BinaryDigits i → Nat → Bool
-binaryDigitAt (bitCons bit _) zero = bit
-binaryDigitAt (bitCons _ rest) (suc n) =
-  binaryDigitAt (rest .force) n
+@0 binaryDigitAt : BinaryDigits → Nat → Bool
+binaryDigitAt digits zero = currentDigit digits
+binaryDigitAt digits (suc n) =
+  binaryDigitAt (remainingDigits digits .force) n
 
 @0 binaryNumeratorStep :
-  ∀ {@0 i} →
-  (digits : BinaryDigits i) (n : Nat) (accumulator : Integer) →
+  (digits : BinaryDigits) (n : Nat) (accumulator : Integer) →
   binaryNumeratorFrom digits (suc n) accumulator ≡
     2 * binaryNumeratorFrom digits n accumulator +
       bitInteger (binaryDigitAt digits n)
-binaryNumeratorStep (bitCons bit rest) zero accumulator = refl
-binaryNumeratorStep (bitCons bit rest) (suc n) accumulator =
+binaryNumeratorStep digits zero accumulator = refl
+binaryNumeratorStep digits (suc n) accumulator =
   binaryNumeratorStep
-    (rest .force)
+    (remainingDigits digits .force)
     n
-    (2 * accumulator + bitInteger bit)
+    (2 * accumulator + bitInteger (currentDigit digits))
 
 @0 dyadicNumeratorRefines :
   ∀ (real : DyadicReal) (n : Nat) →
@@ -163,14 +165,14 @@ precision n gives width 2⁻ⁿ.
 Integer-valued exact reals have the constant zero fractional stream.
 -}
 
-zeroDigits : ∀ {@0 i} → BinaryDigits i
-zeroDigits {i = i} =
-  bitCons False (λ where .force {j} → zeroDigits {i = j})
+zeroDigits : BinaryDigits
+zeroDigits .currentDigit = False
+zeroDigits .remainingDigits = λ where .force → zeroDigits
 
 {-# COMPILE AGDA2HS zeroDigits #-}
 
 integerAsDyadicReal : Integer → DyadicReal
-integerAsDyadicReal n = dyadicReal n (zeroDigits {i = ∞})
+integerAsDyadicReal n = dyadicReal n zeroDigits
 
 {-# COMPILE AGDA2HS integerAsDyadicReal #-}
 
