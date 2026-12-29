@@ -3,8 +3,8 @@
 --no-projection-like
 --prop
 --sized-types
+--no-eta-equality
 --no-fast-reduce
---with-K
 --erased-propext
 --erased-quotients
 --type-in-type
