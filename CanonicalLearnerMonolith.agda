@@ -7,7 +7,7 @@
 --no-fast-reduce
 --with-K
 --erased-propext
---erased-quotients
+--erased-funext
 --type-in-type
 --no-import-sorts
 #-}
@@ -22,7 +22,7 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Quotient public hiding (_/_)
+open import Agda.Builtin.Erased.Funext public
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
