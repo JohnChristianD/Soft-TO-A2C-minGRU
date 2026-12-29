@@ -79,7 +79,7 @@ Sources: [TypeTopology DyadicRationals](https://github.com/martinescardo/TypeTop
 
 ### Erased extensionality and truncation
 
-The Malthusian module now copies `main/CanonicalLearnerMonolith.agda`'s complete file-local options pragma and public import/alias block exactly. Its options are `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-fast-reduce`, `--no-termination-check`, `--erased-propext`, and `--erased-quotients`. The `main` pragma does not contain `--with-K` or `--type-in-type`, and the Malthusian pragma does not add either option. `--no-termination-check` disables Agda's termination checker for this module; the source's recursive and sized-stream definitions therefore do not receive a kernel termination/productivity check here. This matches the requested `main` configuration but is a real logical-checking trade-off. Reflection is imported for interface parity; this module declares no reflection macro and performs no reflected affine-closure audit. `--erased-quotients` supplies the erased function-extensionality support used by Agda 2.9's quotient interface.
+The Malthusian module now copies `main/CanonicalLearnerMonolith.agda`'s complete file-local options pragma and public import/alias block exactly. Its options are `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-fast-reduce`, `--no-termination-check`, `--erased-propext`, and `--erased-quotients`. The `main` pragma does not contain `--with-K` or `--type-in-type`, and the Malthusian pragma does not add either option. `--no-termination-check` disables Agda's termination checker for this module; the source's recursive and sized-stream definitions therefore do not receive a kernel termination/productivity check here. This matches the requested `main` configuration but is a real logical-checking trade-off. Agda2HS 1.5 also requires eta-equality to be disabled on records compiled to Haskell; runtime records carrying `COMPILE AGDA2HS` now declare `no-eta-equality`. Reflection is imported for interface parity; this module declares no reflection macro and performs no reflected affine-closure audit. `--erased-quotients` supplies the erased function-extensionality support used by Agda 2.9's quotient interface.
 
 ### Runtime Sigma versus erased proof use
 
@@ -212,12 +212,13 @@ finite-horizon economy iteration now recurse directly on `Nat`:
 - `economyAt` advances one period for each successor in the horizon, without
   first building a marker spine.
 
-These functions still perform (O(n)) recursive work for an input of size
-(n); exact dyadic numerators also grow with the requested precision. They no
+These functions still perform $O(n)$ recursive work for an input of size
+$n$; exact dyadic numerators also grow with the requested precision. They no
 longer allocate or traverse a separate Boolean marker list. The functions are
 structurally recursive in the source, but this module mirrors
 `main/CanonicalLearnerMonolith.agda`'s `--no-termination-check`, so Agda's
-termination checker is disabled for the module.
+termination checker is disabled for the module. Runtime records explicitly
+extracted by Agda2HS also declare `no-eta-equality`, as required by version 1.5.
 
 This is separate from `firstLabourShortageFrom`, whose delayed search can
 genuinely continue forever when no shortage ever occurs. It is also separate
