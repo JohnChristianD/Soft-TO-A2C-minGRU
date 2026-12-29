@@ -60,14 +60,13 @@ The audit uses the pinned Agda2HS base library revision above.
 
 The only `Haskell.Prim` modules outside the current `Haskell.Prelude` import closure are `Alternative`, `MonadPlus`, and `Strict`. None declares an `OPTIONS` pragma. `Haskell.Prim.String` is already reached transitively through Prelude imports and also declares no options.
 
-Within the imported `Haskell.Prim` modules, the numeric modules `Floating`, `Fractional`, `Int`, `Integral`, `Num`, `Real`, `RealFloat`, and `RealFrac` use `--no-auto-inline`; this option is not infective. `Haskell.Prim.Thunk` uses `--sized-types`; that is not infective either. The Agda 2.9 infective-option list includes `--erasure`, `--prop`, `--erased-funext`, `--erased-propext`, and `--erased-quotients`. Their presence in a source file's own `OPTIONS` pragma is therefore a deliberate local choice. See the [Agda 2.9 option documentation](https://agda.readthedocs.io/en/v2.9.0/language/pragmas.html#options).
+Within the imported `Haskell.Prim` modules, the numeric modules `Floating`, `Fractional`, `Int`, `Integral`, `Num`, `Real`, `RealFloat`, and `RealFrac` use `--no-auto-inline`; this option is not infective. `Haskell.Prim.Thunk` uses `--sized-types`; that is not infective either. The Agda 2.9 infective-option list includes `--erasure`, `--erased-funext`, `--erased-propext`, and `--erased-quotients`. Their presence in a source file's own `OPTIONS` pragma is therefore a deliberate local choice. See the [Agda 2.9 option documentation](https://agda.readthedocs.io/en/v2.9.0/language/pragmas.html#options).
 
 Current file-local options:
 
 ```agda
 --erasure
 --no-projection-like
---prop
 --sized-types
 --no-fast-reduce
 --no-positivity-check
