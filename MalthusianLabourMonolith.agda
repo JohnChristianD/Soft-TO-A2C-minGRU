@@ -568,7 +568,7 @@ additionUpper x y q =
   Exists pt (λ pair →
     (in-upper-cut (fst pair) x) ∧
     (in-upper-cut (snd pair) y) ∧
-    (isEqualΩ q (dyadicAdd (fst pair) (snd pair)))
+    (isEqualΩ q (dyadicAdd (fst pair) (snd pair))))
 
 _ℝd+_ :
   {@0 pt : PropTruncation} →
