@@ -582,7 +582,7 @@ negationUpper x q = in-lower-cut (dyadicNegate q) x
 additionLower :
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Powerset DyadicRational
-additionLower x y p =
+additionLower {pt = pt} x y p =
   Exists pt (λ pair →
     (in-lower-cut (fst pair) x) ∧
     (in-lower-cut (snd pair) y) ∧
@@ -591,7 +591,7 @@ additionLower x y p =
 additionUpper :
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Powerset DyadicRational
-additionUpper x y q =
+additionUpper {pt = pt} x y q =
   Exists pt (λ pair →
     (in-upper-cut (fst pair) x) ∧
     (in-upper-cut (snd pair) y) ∧
