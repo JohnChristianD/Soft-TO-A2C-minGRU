@@ -97,18 +97,8 @@ Convert a Nat count into a finite marker spine once, then perform runtime
 recursion structurally over List. The integer countdown is only called with
 toInteger Nat values; this follows the learner's existing range-list bridge.
 -}
-private
-  {-# TERMINATING #-}
-  natMarkersFromInteger : Integer → List Bool
-  natMarkersFromInteger count =
-    if count == 0
-    then []
-    else True ∷ natMarkersFromInteger (count - 1)
-
-  {-# COMPILE AGDA2HS natMarkersFromInteger #-}
-
 natMarkers : Nat → List Bool
-natMarkers count = natMarkersFromInteger (toInteger count)
+natMarkers count = replicateNat count True
 
 {-# COMPILE AGDA2HS natMarkers #-}
 
