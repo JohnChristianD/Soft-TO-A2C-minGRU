@@ -22,80 +22,56 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Keep only version-locked Agda primitive and Agda2HS base-library
-      # interfaces across runs. Project modules and generated Haskell remain
-      # fresh in each run; flake.lock invalidates this cache on toolchain changes.
-      - name: Restore Agda compiler caches
-        id: agda-cache
-        uses: actions/cache/restore@v6
-        continue-on-error: true
+      - name: Install GHCup toolchain
+        uses: haskell/ghcup-setup@269e121e9e7528761aca5a606a53fe9d04cd6658
         with:
-          path: |
-            .cache/agda-data
-            .cache/agda2hs-base
-          key: agda2hs-${{ runner.os }}-${{ hashFiles('flake.lock', '.agda-lib', '.ci/agda/agda2hs.yaml') }}
+          ghc: '9.14.1'
+          cabal: 'latest'
 
-      - uses: NixOS/nix-installer-action@62c1943b776c509394b550f3f983adc14e9212d6
+      - name: Restore Cabal package store
+        uses: actions/cache@v4
         with:
-          installer-version: '2.35.1'
-          extra-conf: |
-            auto-optimise-store = false
+          path: ~/.cabal/store
+          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-1.5
 
-      # Restore the pinned Nix toolchain closure before entering agda-ci.
-      - name: Restore Nix store
-        id: nix-store-cache
-        uses: nix-community/cache-nix-action/restore@b16f249a0248efec86dd9d4224cb75f1ffa48bcc
-        with:
-          primary-key: nix-${{ runner.os }}-agda2hs-no-links-v2-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-agda2hs-no-links-v2-
-
-      # All tools come from the pinned devShell; CI validates only.
-      - name: Validate Agda2HS, generated Haskell, and proof module
-        id: validate
-        env:
-          XDG_CACHE_HOME: ${{ github.workspace }}/.cache
+      - name: Install compatible Agda and Agda2HS
+        shell: bash
         run: |
           set -euo pipefail
-          nix develop --quiet .#agda-ci -c bash -euo pipefail <<'BASH'
+          cabal update
+          cabal install --installdir="$HOME/.cabal/bin" Agda-2.9.0 agda2hs-1.5
+          echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cabal/bin:$PATH"
+
+          mkdir -p "$HOME/.agda"
+          base_lib_file="$(agda2hs locate)"
+          if ! grep -qxF "$base_lib_file" "$HOME/.agda/libraries" 2>/dev/null; then
+            printf '%s\n' "$base_lib_file" >> "$HOME/.agda/libraries"
+          fi
+          if ! grep -qxF agda2hs-base "$HOME/.agda/defaults" 2>/dev/null; then
+            printf '%s\n' agda2hs-base >> "$HOME/.agda/defaults"
+          fi
+          agda --setup
+
+      - name: Validate Agda2HS, generated Haskell, and proof module
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(agda --numeric-version)" = "$(agda2hs --disable-backend --numeric-version)"
+
           check_dir="$(mktemp -d)"
           trap 'rm -rf "$check_dir"' EXIT
+          mkdir -p "$check_dir/.ci/agda"
           cp CanonicalLearnerMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
+          cp .ci/agda/agda2hs.yaml "$check_dir/.ci/agda/"
           cd "$check_dir"
 
-          agda_version="$(agda --numeric-version)"
-          agda2hs_version="$(agda2hs --disable-backend --numeric-version)"
-          test "$agda_version" = "$agda2hs_version"
-          export Agda_datadir="$XDG_CACHE_HOME/agda-data/$agda_version"
-          mkdir -p "$Agda_datadir"
-
-          # Agda compiler options are declared in each source file's OPTIONS pragma.
-          agda2hs CanonicalLearnerMonolith.agda
+          agda2hs --config .ci/agda/agda2hs.yaml CanonicalLearnerMonolith.agda
           test -s CanonicalLearnerMonolith.hs
 
-          base_lib_file="$(find "$XDG_CACHE_HOME/agda2hs-base" -name '*.agda-lib' -print -quit)"
-          test -n "$base_lib_file"
+          base_lib_file="$(agda2hs locate)"
           base_root="$(dirname "$base_lib_file")"
           mkdir -p ghc-build
           ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs
 
           agda TheoremsMonolith.agda
-          BASH
-
-      # Save dependency interfaces even when the learner source check fails;
-      # a later source fix can reuse the same version-locked toolchain cache.
-      - name: Save Agda compiler caches
-        if: ${{ always() && !cancelled() && steps.validate.outcome != 'skipped' && steps.agda-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: |
-            .cache/agda-data
-            .cache/agda2hs-base
-          key: ${{ steps.agda-cache.outputs.cache-primary-key }}
-
-      - name: Save Nix store
-        if: always() && steps.nix-store-cache.outcome == 'success' && steps.nix-store-cache.outputs.hit-primary-key != 'true'
-        uses: nix-community/cache-nix-action/save@b16f249a0248efec86dd9d4224cb75f1ffa48bcc
-        with:
-          primary-key: nix-${{ runner.os }}-agda2hs-no-links-v2-${{ hashFiles('flake.nix', 'flake.lock') }}
-          gc-max-store-size-linux: 12G
