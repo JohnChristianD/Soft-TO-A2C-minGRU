@@ -4,7 +4,7 @@
 --prop
 --sized-types
 --no-eta-equality
---with-K
+--no-fast-reduce
 --erased-propext
 --erased-quotients
 #-}
