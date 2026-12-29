@@ -10,7 +10,7 @@
 The source follows Andrew Sneap's `TWA.Thesis.AndrewSneap.DyadicReals` interface and its dependency `DyadicRationals`.
 
 A dyadic rational is represented by an integer numerator and a natural denominator exponent,
-`m / 2^k`. The erased `lowestTerms` field enforces TypeTopology's canonical condition: either `k = 0`, or `k > 0` and `m` is odd. `normaliseDyadic` reduces even numerators while the exponent is positive. Arithmetic uses the `Integer` and `Nat` operations available through `Haskell.Prelude`; powers of two use `product (replicateNat n 2)`.
+`m / 2^k`. The erased `lowestTerms` field enforces TypeTopology's canonical condition: either `k = 0`, or `k > 0` and `m` is odd. `normaliseDyadic` reduces even numerators while the exponent is positive. Arithmetic uses `Integer` and `Nat` operations from `Haskell.Prelude`; runtime powers and finite horizons use a single `Integer`-counted spine folded with Prelude `foldl`, since the pinned Agda2HS `replicateNat` has no executable Haskell translation. Proof-only finite replication remains erased.
 
 A real `ℝ-d` is a pair of powersets of dyadic rationals, with six cut laws:
 
