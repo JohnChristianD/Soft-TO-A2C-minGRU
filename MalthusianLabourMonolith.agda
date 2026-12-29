@@ -286,6 +286,9 @@ equality of canonical carriers; no cross-multiplication equivalence relation
 is needed. Cross-multiplication remains only in the order comparison below.
 -}
 
+integerOdd : Integer → Bool
+integerOdd value = snd (divMod value 2) == 1
+
 record DyadicRational : Type where
   no-eta-equality
   constructor MkDyadicRational
@@ -310,9 +313,6 @@ pow2Natural count =
     count
 
 {-# COMPILE AGDA2HS pow2Natural #-}
-
-integerOdd : Integer → Bool
-integerOdd value = snd (divMod value 2) == 1
 
 integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
