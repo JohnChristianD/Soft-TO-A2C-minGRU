@@ -34,6 +34,10 @@ module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
 module PublicThunk = Haskell.Prim.Thunk
 
+open import Haskell.Extra.Dec using (Dec; ifDec)
+open import Haskell.Extra.Nat using (predNat)
+open import Haskell.Extra.Refinement using (_⟨_⟩)
+
 
 {-
 ==============================================================================
@@ -96,19 +100,104 @@ bitInteger True  = 1
 {-# COMPILE AGDA2HS bitInteger #-}
 
 {-
-Agda2HS 1.5 compiles builtin Nat.zero and Nat.suc to Haskell 0 and succ.
-Observe the binary stream by structural recursion on the requested precision;
-no Integer countdown or intermediate marker list is needed.
+The v1.5 backend emits Nat zero/suc as 0/succ but still rejects direct Nat
+patterns in compiled definitions. Its predNat/ifDec interface provides a
+pattern-free recursor. Each step consumes exactly one binary digit, with no
+intermediate marker list.
 -}
-binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
-binaryNumeratorFrom digits zero accumulator = accumulator
-binaryNumeratorFrom (BitCons bit rest) (suc count) accumulator =
-  binaryNumeratorFrom
-    (rest .force)
+@0 natZeroIsTrue :
+  ∀ {n} → IsTrue (n == zero) → n ≡ zero
+natZeroIsTrue {zero} _ = refl
+natZeroIsTrue {suc n} ()
+
+@0 natZeroIsFalse :
+  ∀ {n} → IsFalse (n == zero) → n ≡ zero → ⊥
+natZeroIsFalse {zero} ()
+natZeroIsFalse {suc n} _ ()
+
+natZeroDec : (n : Nat) → Dec (n ≡ zero)
+natZeroDec n with n == zero
+... | True = True ⟨ natZeroIsTrue IsTrue.itsTrue ⟩
+... | False = False ⟨ natZeroIsFalse IsFalse.itsFalse ⟩
+
+{-# COMPILE AGDA2HS natZeroDec #-}
+
+natRec :
+  (A : @0 Nat → Type) →
+  A zero →
+  ((n : Nat) → A n → A (suc n)) →
+  (n : Nat) → A n
+natRec A zeroCase step n =
+  ifDec (natZeroDec n)
+    (λ where {{refl}} → zeroCase)
+    (λ {{nonzero}} →
+      case predNat n nonzero of λ where
+        (predecessor ⟨ refl ⟩) →
+          step predecessor (natRec A zeroCase step predecessor))
+
+{-# COMPILE AGDA2HS natRec #-}
+
+@0 natRecSuc :
+  (A : @0 Nat → Type) →
+  (zeroCase : A zero) →
+  (step : (n : Nat) → A n → A (suc n)) →
+  (n : Nat) →
+  natRec A zeroCase step (suc n) ≡
+    step n (natRec A zeroCase step n)
+natRecSuc A zeroCase step n
+  with natZeroDec (suc n)
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩
+  with predNat (suc n) nonzero
+... | predecessor ⟨ refl ⟩ = refl
+
+binaryPrefixStep :
+  BinaryDigits ∞ × Integer → BinaryDigits ∞ × Integer
+binaryPrefixStep (BitCons bit rest , accumulator) =
+  (rest .force , 2 * accumulator + bitInteger bit)
+
+{-# COMPILE AGDA2HS binaryPrefixStep #-}
+
+binaryPrefixState :
+  BinaryDigits ∞ → Integer → Nat → BinaryDigits ∞ × Integer
+binaryPrefixState digits accumulator count =
+  natRec
+    (λ _ → BinaryDigits ∞ × Integer)
+    (digits , accumulator)
+    (λ _ state → binaryPrefixStep state)
     count
-    (2 * accumulator + bitInteger bit)
+
+{-# COMPILE AGDA2HS binaryPrefixState #-}
+
+binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
+binaryNumeratorFrom digits count accumulator =
+  snd (binaryPrefixState digits accumulator count)
 
 {-# COMPILE AGDA2HS binaryNumeratorFrom #-}
+
+@0 binaryHead : BinaryDigits ∞ → Bool
+binaryHead (BitCons bit _) = bit
+
+@0 binaryDigitAt : BinaryDigits ∞ → Nat → Bool
+binaryDigitAt digits n =
+  binaryHead (fst (binaryPrefixState digits 0 n))
+
+@0 binaryPrefixStateSuc :
+  (digits : BinaryDigits ∞) (accumulator : Integer) (n : Nat) →
+  binaryPrefixState digits accumulator (suc n) ≡
+    binaryPrefixStep (binaryPrefixState digits accumulator n)
+binaryPrefixStateSuc digits accumulator n =
+  natRecSuc
+    (λ _ → BinaryDigits ∞ × Integer)
+    (digits , accumulator)
+    (λ _ state → binaryPrefixStep state)
+    n
+
+@0 binaryPrefixStepNumerator :
+  (state : BinaryDigits ∞ × Integer) →
+  snd (binaryPrefixStep state) ≡
+    2 * snd state + bitInteger (binaryHead (fst state))
+binaryPrefixStepNumerator (BitCons bit rest , accumulator) = refl
 
 dyadicNumerator : DyadicReal → Nat → Integer
 dyadicNumerator real n =
@@ -131,12 +220,11 @@ binaryDigitAt (BitCons _ rest) (suc n) =
   binaryNumeratorFrom digits (suc n) accumulator ≡
     2 * binaryNumeratorFrom digits n accumulator +
       bitInteger (binaryDigitAt digits n)
-binaryNumeratorStep (BitCons bit rest) zero accumulator = refl
-binaryNumeratorStep (BitCons bit rest) (suc n) accumulator =
-  binaryNumeratorStep
-    (rest .force)
-    n
-    (2 * accumulator + bitInteger bit)
+binaryNumeratorStep digits n accumulator =
+  trans
+    (cong snd (binaryPrefixStateSuc digits accumulator n))
+    (binaryPrefixStepNumerator
+      (binaryPrefixState digits accumulator n))
 
 @0 dyadicNumeratorRefines :
   ∀ (real : DyadicReal) (n : Nat) →
@@ -199,8 +287,12 @@ open DyadicRational public
 {-# COMPILE AGDA2HS DyadicRational #-}
 
 pow2Natural : Nat → Integer
-pow2Natural zero = 1
-pow2Natural (suc count) = 2 * pow2Natural count
+pow2Natural count =
+  natRec
+    (λ _ → Integer)
+    1
+    (λ _ previous → 2 * previous)
+    count
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
@@ -692,10 +784,24 @@ foodShortfall state frame precision =
       (subsistenceRequirement state)
       (foodAvailable state frame precision))
 
+natMonusStep : Nat → (Nat → Nat) → Nat → Nat
+natMonusStep left previous right =
+  ifDec (natZeroDec right)
+    (λ where {{refl}} → suc left)
+    (λ {{nonzero}} →
+      case predNat right nonzero of λ where
+        (predecessor ⟨ refl ⟩) → previous predecessor)
+
+{-# COMPILE AGDA2HS natMonusStep #-}
+
 natMonus : Nat → Nat → Nat
-natMonus zero _ = zero
-natMonus left zero = left
-natMonus (suc left) (suc right) = natMonus left right
+natMonus left right =
+  natRec
+    (λ _ → Nat → Nat)
+    (λ _ → zero)
+    natMonusStep
+    left
+    right
 
 {-# COMPILE AGDA2HS natMonus #-}
 
@@ -1054,9 +1160,12 @@ finite state on demand. It does not assert convergence or eventual crisis.
 labourUseIsBounded account = usedWithinCapacity account
 
 economyAt : MalthusianModel → Economy → Nat → Economy
-economyAt model state zero = state
-economyAt model state (suc periods) =
-  economyAt model (economyNext model state) periods
+economyAt model state periods =
+  natRec
+    (λ _ → Economy)
+    state
+    (λ _ previous → economyNext model previous)
+    periods
 
 {-# COMPILE AGDA2HS economyAt #-}
 
@@ -1064,9 +1173,12 @@ economyAt model state (suc periods) =
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
   economyAt model initial (suc period) ≡
     economyNext model (economyAt model initial period)
-economyAtNext model initial zero = refl
-economyAtNext model initial (suc period) =
-  economyAtNext model (economyNext model initial) period
+economyAtNext model initial period =
+  natRecSuc
+    (λ _ → Economy)
+    initial
+    (λ _ previous → economyNext model previous)
+    period
 
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
