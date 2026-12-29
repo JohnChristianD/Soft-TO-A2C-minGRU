@@ -466,7 +466,8 @@ isCut-is-prop pt L R
   Erase
     (BΣ.Σ
       (Powerset DyadicRational × Powerset DyadicRational)
-      (λ cuts → isCut pt (fst cuts) (snd cuts)))
+      ((λ cuts → isCut pt (fst cuts) (snd cuts)) :
+        (Powerset DyadicRational × Powerset DyadicRational) → Set₁))
 
 lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
 lower-cut-of (Erased (BΣ._,_ (L , R) _)) = L
