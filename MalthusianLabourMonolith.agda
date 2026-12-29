@@ -29,7 +29,6 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-import Haskell.Data.List as HaskellList
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
 
@@ -94,12 +93,23 @@ bitInteger True  = 1
 
 {-
 The pinned Agda2HS backend does not compile direct zero/suc Nat patterns.
-Convert a Nat count into a finite marker spine once, then perform runtime
-recursion structurally over List. The integer countdown is only called with
-toInteger Nat values; this follows the learner's existing range-list bridge.
+The runtime bridge therefore counts down over Integer, following the
+learner's existing rangeListFromInteger workaround. fromNat embeds Nat by
+the positive Integer constructor, so the bridge remains definitionally
+compatible with Nat successor in proof-only reductions.
 -}
+private
+  {-# TERMINATING #-}
+  natMarkersFromInteger : Integer → List Bool
+  natMarkersFromInteger count =
+    if count == 0
+    then []
+    else True ∷ natMarkersFromInteger (count - 1)
+
+  {-# COMPILE AGDA2HS natMarkersFromInteger #-}
+
 natMarkers : Nat → List Bool
-natMarkers count = HaskellList.replicateNat count True
+natMarkers count = natMarkersFromInteger (fromNat count)
 
 {-# COMPILE AGDA2HS natMarkers #-}
 
