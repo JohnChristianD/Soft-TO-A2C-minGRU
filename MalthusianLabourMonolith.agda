@@ -354,7 +354,7 @@ truncatedOr : PropTruncation → Set → Set → Set
 truncatedOr pt P Q = Trunc pt (Either P Q)
 
 isTrueIsProp : (b : Bool) → IsProp (IsTrue b)
-isTrueIsProp False ()
+isTrueIsProp False () ()
 isTrueIsProp True IsTrue.itsTrue IsTrue.itsTrue = refl
 
 isTrueΩ : Bool → Ω
