@@ -13,7 +13,7 @@ A dyadic rational is stored as
 q=\frac{m}{2^k},
 \]
 
-where \(m:\mathbb Z\) and \(k:\mathbb N\). Its representation is not normalized. `DyadicRationalEquivalent` compares two representations by cross-multiplying their powers-of-two denominators.
+where \(m:\mathbb Z\) and \(k:\mathbb N\), with the TypeTopology lowest-terms invariant: either \(k=0\), or \(k>0\) and \(m\) is odd. `DyadicRational` is an Agda2HS-compatible record encoding of that dependent subtype, with the normal-form witness erased. `normaliseDyadic` removes factors of two from the numerator while decreasing the exponent; arithmetic results are canonical. Equality is ordinary equality of canonical carriers.
 
 The module defines exact addition, subtraction, negation, multiplication, halving, integer embedding, comparison, and positive-part operations. The arithmetic uses Agda2HS `Integer`; it does not convert through `Double` or machine-width integers.
 
@@ -44,42 +44,77 @@ The runtime observer and proof-level real are joined by `CertifiedDyadicReal`. I
 
 This is the important interface: consumers request finite precision from the runtime observer; extensional identity lives in the erased cut quotient. A bare binary stream is not accepted as a certified real.
 
-### Relation to TypeTopology's DyadicReals
+### TypeTopology dyads and Dedekind cuts
 
-The cut interface follows the six-law presentation in TypeTopology's
+The rational carrier now follows TypeTopology's
+`TWA.Thesis.AndrewSneap.DyadicRationals` subtype:
+
+```agda
+ℤ[1/2] = Σ ((z , n) : ℤ × ℕ) ,
+           (n ＝ 0) + ((n ≠ 0) × odd z)
+```
+
+The exponent is zero, or positive with an odd numerator. The Malthusian
+module represents this in an Agda2HS-compatible record whose two runtime
+fields are the integer numerator and exponent; its `@0 lowestTerms` field
+carries the same normal-form condition and erases from Haskell. This preserves
+the TypeTopology carrier invariant without making proof evidence runtime
+data.
+
+`normaliseDyadic` follows TypeTopology's normalization: while the exponent
+remains, an even numerator is divided exactly by two and the exponent is
+reduced. The first odd numerator is retained; exponent zero accepts every
+integer. Addition, subtraction, negation, multiplication, halving, integer
+embedding, natural embedding, zero, and interval endpoints all pass through
+this normalizer. The old cross-multiplication representation-equivalence
+relation and cut representation-invariance fields have been removed.
+Carrier equality is ordinary equality of canonical representations.
+
+Cross-multiplication remains only in `dyadicLessBool` for ordering dyads
+with different exponents, matching TypeTopology's order definitions. It is
+not used as carrier equality.
+
+The Dedekind-real portion adapts the six cut laws in TypeTopology's
 `TWA.Thesis.AndrewSneap.DyadicReals`: inhabited lower/upper cuts, rounded
-lower/upper cuts, disjointness (separation), and locatedness. The source is
-credited to Andrew Sneap (April 2023) and describes itself as an incomplete
-Dedekind-real development based on an earlier rational-real construction.
-The TypeTopology module defines lower-cut inclusion as its real preorder;
-`DyadicCutLe` now mirrors that definition. Mutual lower/upper inclusion is
-converted into pointwise predicate equality with erased propositional
-extensionality, then quotiented by `DedekindReal`.
+lower/upper cuts, separation, and locatedness. That upstream file is
+explicitly incomplete. `DyadicCutLe` follows its lower-cut inclusion
+preorder; mutual lower/upper inclusion gives pointwise predicate equality
+with erased propositional extensionality before the set quotient. Agda 2.9's
+erased propositional extensionality and erased quotient interface replace the
+upstream module's explicit `PropExt`, truncation, and `FunExt` parameters.
 
-This is an Agda2HS-oriented port of the cut foundation, not a copy of the
-unfinished TypeTopology file. TypeTopology's `DyadicRationals` uses a
-canonical lowest-terms representation of an integer over a power of two:
-the denominator is zero, or the numerator is odd. This module currently keeps
-the unnormalized pair `(numerator, denominatorPower)`, compares values by
-cross-multiplication, and requires both cut predicates to respect
-`DyadicRationalEquivalent`. It therefore avoids importing TypeTopology's
-larger integer-normalization development, but it does not yet have the same
-canonical rational carrier.
-
-The binary-digit observer and `CertifiedDyadicReal` are additional
-computational structure in this port. They pair finite-precision dyadic
-enclosures with an erased cut and realization certificate; they are not
-present in the incomplete TypeTopology `DyadicReals` file. The port uses
-Agda 2.9 erased propositional extensionality and erased set quotients in
-place of the TypeTopology module's explicit `PropExt`, propositional
-truncation, and `FunExt` parameters.
+The binary-digit observer and `CertifiedDyadicReal` remain additional
+computational structures: they provide finite-precision enclosures and an
+erased realization certificate. They are not claimed as definitions copied
+from the incomplete TypeTopology real module.
 
 Sources: [TypeTopology DyadicRationals](https://github.com/martinescardo/TypeTopology/blob/master/source/TWA/Thesis/AndrewSneap/DyadicRationals.lagda),
 [TypeTopology DyadicReals](https://github.com/martinescardo/TypeTopology/blob/master/source/TWA/Thesis/AndrewSneap/DyadicReals.lagda).
 
 ### Erased extensionality and truncation
 
-The Malthusian module now copies `main/CanonicalLearnerMonolith.agda`'s complete file-local options pragma and public import/alias block exactly. Its options are `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-fast-reduce`, `--no-termination-check`, `--erased-propext`, and `--erased-quotients`. The `main` pragma does not contain `--with-K` or `--type-in-type`, and the Malthusian pragma does not add either option. `--no-termination-check` disables Agda's termination checker for this module; the source's recursive and sized-stream definitions therefore do not receive a kernel termination/productivity check here. This matches the requested `main` configuration but is a real logical-checking trade-off. Agda2HS 1.5 also requires eta-equality to be disabled on records compiled to Haskell; runtime records carrying `COMPILE AGDA2HS` now declare `no-eta-equality`. Reflection is imported for interface parity; this module declares no reflection macro and performs no reflected affine-closure audit. `--erased-quotients` supplies the erased function-extensionality support used by Agda 2.9's quotient interface.
+Both `CanonicalLearnerMonolith.agda` and `MalthusianLabourMonolith.agda` use the current `main` runtime options:
+
+```agda
+--erasure
+--no-projection-like
+--prop
+--sized-types
+--no-fast-reduce
+--no-positivity-check
+--erased-propext
+--erased-quotients
+```
+
+Neither module adds `--type-in-type` or `--no-termination-check`.
+`--no-positivity-check` is not a termination-check suppression; Agda's
+termination checker remains enabled. The Malthusian file retains Reflection
+in its public import interface but declares no reflection macro and performs
+no reflected affine-closure audit. `TheoremsMonolith.agda` has its own
+independent pragma, including `--guardedness`, `--without-K`, and
+`--safe`. Agda2HS 1.5 requires eta-equality to be disabled on records
+compiled to Haskell; runtime records carrying `COMPILE AGDA2HS` declare
+`no-eta-equality`.
 
 ### Runtime Sigma versus erased proof use
 
@@ -95,7 +130,7 @@ Propositional truncation is defined directly in Agda's proof-irrelevant `Prop` s
 
 The constructor `squash : A → Trunc A` embeds a witness. Prop-valued truncation restricts elimination to proposition-valued targets. This is separate from the erased set quotient used for `DedekindReal`; truncation does not use quotient elimination, impredicative resizing, or global rewriting rules.
 
-The Malthusian module has no reflected affine-closure audit, so it does not inherit `--type-in-type` from the learner. Lower and upper cut predicates live in `Set`; `DyadicCut`, `DyadicCutEquivalent`, `DedekindReal`, the search-realization certificate, the certified-real wrapper, model parameters, real frames, the model, and the sized stream live in `Set₁`. The quotient relation and quotient therefore remain at the same explicit universe level. These cut, extensionality, and realization fields are erased. No universe collapse or resizing axiom is used here. `CanonicalLearnerMonolith` retains `--type-in-type` for its separate reflected affine audit; `TheoremsMonolith` also has no such option.
+The Malthusian and learner modules both omit `--type-in-type`; neither performs a universe collapse. Lower and upper cut predicates live in `Set`; `DyadicCut`, `DyadicCutEquivalent`, `DedekindReal`, the search-realization certificate, the certified-real wrapper, model parameters, real frames, the model, and the sized stream live in `Set₁`. The quotient relation and quotient therefore remain at the same explicit universe level. These cut, extensionality, and realization fields are erased. No resizing axiom is used here. `TheoremsMonolith` keeps its own independent safe configuration.
 
 ### What the real evaluator still needs
 
@@ -147,7 +182,7 @@ and is bounded by next population. `workersBoundedAfterStep` and `workersBounded
 Q_t+Y_t=C^F_t+Q_{t+1}.
 \]
 
-The flow supplies non-negativity proofs for consumption and closing food stock, along with a `DyadicRationalEquivalent` witness for this identity.
+The flow supplies non-negativity proofs for consumption and closing food stock, along with an equality witness over canonical dyadic rationals.
 
 **Public finance.** Public revenue and spending are non-negative, and the closing debt is certified equal to
 
@@ -220,12 +255,11 @@ Its computation equation is proved separately with erased equality.
 - `economyAt` advances one period per recursor step.
 
 Each operation still performs (O(n)) recursive work in its relevant natural
-index. No Boolean marker spine is materialized. The recursor is mathematically
-well-founded because each nonzero step receives a predecessor certified by
-`predNat`, but this module mirrors
-`main/CanonicalLearnerMonolith.agda`'s `--no-termination-check`, so Agda
-does not kernel-check that recursion. Runtime records explicitly extracted
-by Agda2HS also declare `no-eta-equality`, as required by version 1.5.
+index. No Boolean marker spine is materialized. Each nonzero step receives a
+predecessor certified by `predNat`; the module retains Agda's termination
+checker under the current `main` options. Runtime records explicitly
+extracted by Agda2HS also declare `no-eta-equality`, as required by version
+1.5.
 
 This is separate from `firstLabourShortageFrom`, whose delayed search can
 genuinely continue forever when no shortage ever occurs. It is also separate
@@ -245,7 +279,7 @@ The distinction is precise:
 
 Streamly's fused `Stream` is a state machine with `Yield`, `Skip`, and `Stop` steps, designed for fused pipelines. `StreamK` is continuation-passing and is closer in control shape to a deferred producer tail. Neither is the sized coinductive value expected by the Agda2HS base library. `Thunk` and `Delay` therefore serve distinct purposes here.
 
-The source retains `--sized-types` and `Haskell.Prim.Thunk`, matching `main/CanonicalLearnerMonolith.agda`. Its mirrored `--no-termination-check` option disables Agda's termination checker, so the sized stream's intended on-demand behavior is not a checked productivity result in this module. Switching to `--guardedness` would change the recursion discipline and leave the pinned Agda2HS sized-`Thunk` interface.
+The source retains `--sized-types` and `Haskell.Prim.Thunk`, matching `main/CanonicalLearnerMonolith.agda`. It does not disable Agda's termination checker or add `--guardedness`; `TheoremsMonolith` keeps its separate guardedness configuration.
 
 ## Reference developments
 
@@ -309,7 +343,7 @@ Ashraf and Galor's paper is the source for the household and steady-state equati
 
 ## Remaining work
 
-1. Prove algebraic laws for `DyadicRationalEquivalent`, including compatibility with addition, subtraction, and multiplication.
+1. Prove algebraic laws for canonical dyadic addition, subtraction, multiplication, and order, including closure and normal-form preservation.
 2. Implement certified integer interval evaluators for square roots and selected rational powers.
 3. Prove the Cobb–Douglas output and real-wage enclosures from those evaluator certificates.
 4. Connect the household fertility and child-time equations to a concrete `periodFlow` policy.
