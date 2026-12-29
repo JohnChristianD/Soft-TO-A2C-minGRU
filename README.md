@@ -36,12 +36,12 @@ observations, activations, probabilities, traces, cotangents, gradients, episode
 hyperparameters use that representation. Philox keys/seeds also use native `Int`, but remain raw key
 words rather than fixed-point values.
 
--  `Haskell.Prelude.Int`: native signed machine `Int`; Q28.36 learner values and raw signed Philox key words.
--  `Haskell.Prelude.Nat`: nonnegative episode/step/noise coordinates, sample and action indices, list lengths, and
+- `Haskell.Prelude.Int`: native signed machine `Int`; Q28.36 learner values and raw signed Philox key words.
+- `Haskell.Prelude.Nat`: nonnegative episode/step/noise coordinates, sample and action indices, list lengths, and
   recurrent frame/layer/weight indices.
--  `Haskell.Prelude.Integer`: arbitrary-precision intermediates for fixed-point multiplication, division, endpoint
+- `Haskell.Prelude.Integer`: arbitrary-precision intermediates for fixed-point multiplication, division, endpoint
   checks, decoupled L₂ fusion, and optimizer block sums.
--  `Haskell.Prelude.Bool`: flags and masks.
+- `Haskell.Prelude.Bool`: flags and masks.
 
 For Q28.36, the scale is S = 2³⁶, so the represented real value is `raw / S`. The signed 64-bit range is
 [−2²⁷, 2²⁷−2⁻³⁶], with resolution 2⁻³⁶. Fixed multiplication and division use `Integer` intermediates
@@ -176,14 +176,14 @@ and `dupInteger` remain accepted only at the audited `split2` boundary.
 
 For D=66, the nonlinear entity stem follows PufferLib 5.0 `minimal_net.h` and its included CUDA encoder:
 
-1.  Materialize 16 entities. Each entity is the two shared self-features followed by its own four
+1. Materialize 16 entities. Each entity is the two shared self-features followed by its own four
    point-features, giving 16 vectors of width 6.
-2.  Apply one shared, bias-free 6→16 linear map to every entity.
-3.  Apply elementwise ReLU.
-4.  Apply one shared, bias-free 16→H linear map to every entity.
-5.  Apply feature-wise max pooling over the 16 entities. The max operation retains the first entity
+2. Apply one shared, bias-free 6→16 linear map to every entity.
+3. Apply elementwise ReLU.
+4. Apply one shared, bias-free 16→H linear map to every entity.
+5. Apply feature-wise max pooling over the 16 entities. The max operation retains the first entity
    on ties, as in Puffer's strict-greater argmax update.
-6.  Feed the pooled H-vector into L stacked PufferLib MinGRU/highway layers.
+6. Feed the pooled H-vector into L stacked PufferLib MinGRU/highway layers.
 
 The encoder has 96 weights in its first matrix and 16H in its second. Both matrices are separately
 represented in initialization, masking, fan-in scaling, parameter noise, and the direct encoder
@@ -282,10 +282,10 @@ the Barto incremental actor–critic update with a sparsemax likelihood-ratio ac
 regularized critic.
 
 References:
--  A. G. Barto, R. S. Sutton, and C. W. Anderson, “Neuronlike Adaptive Elements That Can Solve
+- A. G. Barto, R. S. Sutton, and C. W. Anderson, “Neuronlike Adaptive Elements That Can Solve
   Difficult Learning Control Problems,” *IEEE Transactions on Systems, Man, and Cybernetics* 13(5),
   834–846 (1983), DOI: https://doi.org/10.1109/TSMC.1983.6313077.
--  R. S. Sutton and A. G. Barto, *Reinforcement Learning: An Introduction*, 2nd ed., Chapters 9 and
+- R. S. Sutton and A. G. Barto, *Reinforcement Learning: An Introduction*, 2nd ed., Chapters 9 and
   13.
 
 ## Retained Kelly helpers
@@ -337,7 +337,7 @@ Let (d_t=\delta_t(e^\theta_t+e^\phi_t)) be the ascent direction. The optimizer i
 decoupled weight decay:
 
     theta_(t+1) = (1 - learningRate * weightDecay) * theta_t
-                  +  learningRate * d_t
+                  + learningRate * d_t
 
 The unchanged defaults are learningRate=0.001 and weightDecay=0.0005. There is no momentum, beta
 parameter, adaptive preconditioner, sign projection, or optimizer RNG. The retention factor is
@@ -356,12 +356,12 @@ projections (candidate, update gate, highway gate). The backward pass walks fram
 and walks stacked layers from top to bottom, carrying the recurrent cotangent to the preceding
 frame. Each unit applies PufferLib's direct reverse-scan equations:
 
--  (d_h = d_{h,\mathrm{future}} + d_y s)
--  (d_u = d_h z\,\phi'(u))
--  (d_v = d_h(\tilde h-h_{\mathrm{prev}})z(1-z))
--  (d_q = d_y(h_{\mathrm{next}}-x)s(1-s))
--  (d_{h,\mathrm{prev}} = d_h(1-z))
--  (d_x = d_y(1-s))
+- (d_h = d_{h,\mathrm{future}} + d_y s)
+- (d_u = d_h z\,\phi'(u))
+- (d_v = d_h(\tilde h-h_{\mathrm{prev}})z(1-z))
+- (d_q = d_y(h_{\mathrm{next}}-x)s(1-s))
+- (d_{h,\mathrm{prev}} = d_h(1-z))
+- (d_x = d_y(1-s))
 
 Here (z=\sigma(v)), (s=\sigma(q)), and (\tilde h) is PufferCandidate. Its derivative uses the
 sigmoid branch for (u<0), and the unit-slope linear branch for (u\geq0). ReLU uses zero derivative
