@@ -477,15 +477,15 @@ additionLower : ℝ-d → ℝ-d → Powerset DyadicRational
 additionLower x y p =
   Exists (λ pair →
     (in-lower-cut (fst pair) x) ∧
-    ((in-lower-cut (snd pair) y) ∧
-     IsEqualProp p (dyadicAdd (fst pair) (snd pair)))
+    (in-lower-cut (snd pair) y) ∧
+    IsEqualProp p (dyadicAdd (fst pair) (snd pair)))
 
 additionUpper : ℝ-d → ℝ-d → Powerset DyadicRational
 additionUpper x y q =
   Exists (λ pair →
     (in-upper-cut (fst pair) x) ∧
-    ((in-upper-cut (snd pair) y) ∧
-     IsEqualProp q (dyadicAdd (fst pair) (snd pair)))
+    (in-upper-cut (snd pair) y) ∧
+    IsEqualProp q (dyadicAdd (fst pair) (snd pair)))
 
 _ℝd+_ :
   (x y : ℝ-d) →
