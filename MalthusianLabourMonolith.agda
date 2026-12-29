@@ -10,7 +10,6 @@ are explicit erased arguments, not postulates.
 {-# OPTIONS
 --erasure
 --no-projection-like
---prop
 --sized-types
 --no-fast-reduce
 --no-positivity-check
