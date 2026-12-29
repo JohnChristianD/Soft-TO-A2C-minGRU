@@ -608,7 +608,10 @@ open CobbDouglasElasticity public
 
 {-# COMPILE AGDA2HS CobbDouglasElasticity #-}
 
-record MalthusianRealParameters (@0 pt : PropTruncation) : Set₁ where
+private variable
+  pt : PropTruncation
+
+record MalthusianRealParameters {@0 pt : PropTruncation} : Set₁ where
   no-eta-equality
   constructor MkMalthusianRealParameters
   field
@@ -622,7 +625,7 @@ open MalthusianRealParameters public
 
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
 
-record MalthusianRealFrame (@0 pt : PropTruncation) : Set₁ where
+record MalthusianRealFrame {@0 pt : PropTruncation} : Set₁ where
   no-eta-equality
   constructor MkMalthusianRealFrame
   field
@@ -1023,15 +1026,15 @@ record MalthusianModel : Set₁ where
     @0 propositionalTruncations : PropTruncation
     accountingPrecision : Nat
     realParameters :
-      MalthusianRealParameters propositionalTruncations
+      MalthusianRealParameters {pt = propositionalTruncations}
     realFrame :
-      (parameters : MalthusianRealParameters propositionalTruncations) →
+      (parameters : MalthusianRealParameters {pt = propositionalTruncations}) →
       (state : Economy) →
       (precision : Nat) →
-      MalthusianRealFrame propositionalTruncations
+      MalthusianRealFrame {pt = propositionalTruncations}
     periodFlow          :
       (state : Economy) →
-      (frame : MalthusianRealFrame propositionalTruncations) →
+      (frame : MalthusianRealFrame {pt = propositionalTruncations}) →
       PeriodFlow state frame accountingPrecision
 open MalthusianModel public
 
@@ -1083,17 +1086,18 @@ EventuallyLabourShortage model initial =
     (propositionalTruncations model)
     (LabourShortageOccurrence (firstLabourShortage model initial))
 
-data MalthusianStream (@0 i : Size) : Set₁ where
+data MalthusianStream {@0 pt : PropTruncation} (@0 i : Size) : Set₁ where
   MalthusianCons :
     Economy →
-    MalthusianRealFrame →
-    Thunk (λ j → MalthusianStream j) i →
-    MalthusianStream i
+    MalthusianRealFrame {pt = pt} →
+    Thunk (λ j → MalthusianStream {pt = pt} j) i →
+    MalthusianStream {pt = pt} i
 
 {-# COMPILE AGDA2HS MalthusianStream #-}
 
 malthusianNext :
-  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
+  ∀ {@0 i} → (model : MalthusianModel) → Economy →
+    MalthusianStream {pt = propositionalTruncations model} i
 malthusianNext {i = i} model state =
   let nextState = economyNext model state
   in MalthusianCons
@@ -1102,7 +1106,8 @@ malthusianNext {i = i} model state =
        (λ where .force {j} → malthusianNext {i = j} model nextState)
 
 malthusianTrajectory :
-  ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
+  ∀ {@0 i} → (model : MalthusianModel) → Economy →
+    MalthusianStream {pt = propositionalTruncations model} i
 malthusianTrajectory {i = i} model state =
   MalthusianCons
     state
@@ -1174,7 +1179,8 @@ workersBoundedAtPositiveTime model initial n
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
 @0 malthusianHead :
-  ∀ {@0 i} → MalthusianStream i → Economy
+  ∀ {@0 pt : PropTruncation} {@0 i} →
+  MalthusianStream {pt = pt} i → Economy
 malthusianHead (MalthusianCons current _ _) = current
 
 @0 malthusianStreamHead :
