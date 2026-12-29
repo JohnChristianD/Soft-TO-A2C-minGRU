@@ -21,14 +21,15 @@ bootstrapped actor–critic adaptation.
 The Agda module imports the Prelude with `open import Haskell.Prelude public hiding (Double)`. Learner scalar state and numeric kernels use
 Q28.36 `Int` with `Integer` intermediates.
 
-`Haskell.Prim.Thunk` is the runtime delayed-tail representation used by the sized binary-digit and economy
-streams; it is not itself a bisimulation proof. Both computational Agda modules enable `--erased-quotients`
-and import `Agda.Builtin.Erased.Quotient`; the Malthusian module uses it to define `DedekindReal` as the extensional
-quotient of `DyadicCut`. The quotient operator `_/_` is hidden from unqualified scope (and
-referenced by its qualified name in that definition), so it does not collide with Agda2HS `Haskell.Prim.Fractional._/_`
-used for numeric division. Neither module directly imports `Agda.Builtin.Erased.Funext` or explicitly calls
-`funext`; Agda 2.9 makes erased function extensionality available implicitly because `--erased-quotients`
-implies it.
+`Haskell.Prim.Thunk` is the runtime delayed-tail representation used by the sized Malthusian
+economy stream; it is not itself a bisimulation proof. The Malthusian module represents reals as
+TypeTopology-style Dedekind cuts over canonical dyadic rationals. It does not define a binary-digit
+observer or a set quotient. It explicitly imports `Agda.Builtin.Erased.Funext` and
+`Agda.Builtin.Erased.Propext` for equality of proposition-valued powersets and extensional equality
+of cuts. This file uses neither `--erased-quotients` nor the quotient operator `_/_`; Prelude's
+`Haskell.Prim.Fractional._/_` remains the numeric division operator. If a quotient is needed in a
+future representation, Agda 2.9.0 provides `Agda.Builtin.Erased.Quotient`, but it does not replace
+the function-extensionality step for the current upstream cut-pair representation.
 
 The learner stores scalar state in Agda2HS `Haskell.Prelude.Int`, which extracts as native signed machine
 `Int`. Fractional learner values use this native `Int` as a Q28.36 carrier: Q28.36 is an
