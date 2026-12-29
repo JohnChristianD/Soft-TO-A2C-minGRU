@@ -122,19 +122,32 @@ natZeroDec n with testBool (eqNat n zero)
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
+data NatView (@0 n : Nat) : Type where
+  zeroView : NatView zero
+  sucView : (predecessor : Nat) → NatView (suc predecessor)
+
+{-# COMPILE AGDA2HS NatView #-}
+
+natView : (n : Nat) → NatView n
+natView n with natZeroDec n
+... | True ⟨ refl ⟩ = zeroView
+... | False ⟨ nonzero ⟩
+  with predNat n nonzero
+... | predecessor ⟨ refl ⟩ = sucView predecessor
+
+{-# COMPILE AGDA2HS natView #-}
+
 natRec :
   (A : @0 Nat → Type) →
   A zero →
   ((n : Nat) → A n → A (suc n)) →
   (n : Nat) → A n
-natRec A zeroCase step n = go n (natZeroDec n)
+natRec A zeroCase step n = go n
   where
-    go : (n : Nat) → Dec (n ≡ zero) → A n
-    go n (True ⟨ refl ⟩) = zeroCase
-    go n (False ⟨ nonzero ⟩) =
-      case predNat n nonzero of λ where
-        (predecessor ⟨ refl ⟩) →
-          step predecessor (go predecessor (natZeroDec predecessor))
+    go : (n : Nat) → A n
+    go n with natView n
+    ... | zeroView = zeroCase
+    ... | sucView predecessor = step predecessor (go predecessor)
 
 {-# COMPILE AGDA2HS natRec #-}
 
