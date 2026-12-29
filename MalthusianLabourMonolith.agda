@@ -105,17 +105,17 @@ pattern-free recursor. Each step consumes exactly one binary digit, with no
 intermediate marker list.
 -}
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (n == zero) → n ≡ zero
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsFalse :
-  ∀ {n} → IsFalse (n == zero) → n ≡ zero → ⊥
+  ∀ {n} → IsFalse (eqNat n zero) → n ≡ zero → ⊥
 natZeroIsFalse {zero} ()
 natZeroIsFalse {suc n} _ ()
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
-natZeroDec n with n == zero
+natZeroDec n with eqNat n zero
 ... | True = True ⟨ natZeroIsTrue IsTrue.itsTrue ⟩
 ... | False = False ⟨ natZeroIsFalse IsFalse.itsFalse ⟩
 
@@ -299,8 +299,8 @@ record DyadicRational : Type where
     denominatorPower    : Nat
     @0 lowestTerms :
       Either
-        (IsTrue (denominatorPower == zero))
-        (IsFalse (denominatorPower == zero) ×
+        (IsTrue (eqNat denominatorPower zero))
+        (IsFalse (eqNat denominatorPower zero) ×
          IsTrue (integerOdd dyadicNumeratorValue))
 open DyadicRational public
 
@@ -319,7 +319,7 @@ pow2Natural count =
 integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
 
-@0 natSuccessorNonzero : (n : Nat) → IsFalse (suc n == zero)
+@0 natSuccessorNonzero : (n : Nat) → IsFalse (eqNat (suc n) zero)
 natSuccessorNonzero n = IsFalse.itsFalse
 
 normaliseDyadicStep :
