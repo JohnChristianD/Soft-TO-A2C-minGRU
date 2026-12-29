@@ -5,9 +5,9 @@
 --sized-types
 --no-eta-equality
 --no-fast-reduce
---cubical=no-glue
 --with-K
 --erased-propext
+--erased-quotients
 --type-in-type
 #-}
 
@@ -21,7 +21,7 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Primitive.Cubical public
+open import Agda.Builtin.Erased.Quotient public hiding (_/_)
 
 module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
@@ -5055,22 +5055,23 @@ module ReflectionAudit where
             , mkBendFunctionCertificate fn uses ∷ certificates
             )
 
-  macro
-    deriveBend : Term -> TC ⊤
-    deriveBend hole =
-      collectAndCheckRoots 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (runtimeRoots learnerBendManifest) >>=TC \ (closure , roots) ->
-        collectAndCheck 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (cotangentRoots learnerBendManifest) >>=TC \ cotangentClosure ->
-        quoteTC roots >>=TC \ qRoots ->
-        quoteTC closure >>=TC \ qClosure ->
-        quoteTC cotangentClosure >>=TC \ qCotangentClosure ->
-          unify hole
+  buildBendCertificate : Name -> TC ⊤
+  buildBendCertificate certificateName =
+    collectAndCheckRoots 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (runtimeRoots learnerBendManifest) >>=TC \ (closure , roots) ->
+      collectAndCheck 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (cotangentRoots learnerBendManifest) >>=TC \ cotangentClosure ->
+      quoteTC roots >>=TC \ qRoots ->
+      quoteTC closure >>=TC \ qClosure ->
+      quoteTC cotangentClosure >>=TC \ qCotangentClosure ->
+        defineFun certificateName
+          (clause [] []
             (con (quote mkBendCertificate)
               (arg (arg-info visible (modality relevant quantity-0)) qRoots ∷
                arg (arg-info visible (modality relevant quantity-0)) qClosure ∷
                arg (arg-info visible (modality relevant quantity-0)) qCotangentClosure ∷ []))
+           ∷ [])
 
 
 open ReflectionAudit public
 
 @0 learnerBendCertificate : BendCertificate
-learnerBendCertificate = deriveBend
+unquoteDef learnerBendCertificate = buildBendCertificate learnerBendCertificate
