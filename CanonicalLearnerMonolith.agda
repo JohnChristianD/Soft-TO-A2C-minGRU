@@ -5055,22 +5055,23 @@ module ReflectionAudit where
             , mkBendFunctionCertificate fn uses ∷ certificates
             )
 
-  macro
-    deriveBend : Term -> TC ⊤
-    deriveBend hole =
-      collectAndCheckRoots 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (runtimeRoots learnerBendManifest) >>=TC \ (closure , roots) ->
-        collectAndCheck 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (cotangentRoots learnerBendManifest) >>=TC \ cotangentClosure ->
-        quoteTC roots >>=TC \ qRoots ->
-        quoteTC closure >>=TC \ qClosure ->
-        quoteTC cotangentClosure >>=TC \ qCotangentClosure ->
-          unify hole
+  buildBendCertificate : Name -> TC ⊤
+  buildBendCertificate certificateName =
+    collectAndCheckRoots 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (runtimeRoots learnerBendManifest) >>=TC \ (closure , roots) ->
+      collectAndCheck 4096 (copyAdapterNames (copyPolicy learnerBendManifest)) [] (cotangentRoots learnerBendManifest) >>=TC \ cotangentClosure ->
+      quoteTC roots >>=TC \ qRoots ->
+      quoteTC closure >>=TC \ qClosure ->
+      quoteTC cotangentClosure >>=TC \ qCotangentClosure ->
+        defineFun certificateName
+          (clause [] []
             (con (quote mkBendCertificate)
               (arg (arg-info visible (modality relevant quantity-0)) qRoots ∷
                arg (arg-info visible (modality relevant quantity-0)) qClosure ∷
                arg (arg-info visible (modality relevant quantity-0)) qCotangentClosure ∷ []))
+           ∷ [])
 
 
 open ReflectionAudit public
 
 @0 learnerBendCertificate : BendCertificate
-learnerBendCertificate = deriveBend
+unquoteDef learnerBendCertificate = buildBendCertificate learnerBendCertificate
