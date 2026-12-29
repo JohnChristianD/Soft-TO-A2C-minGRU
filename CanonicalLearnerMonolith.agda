@@ -6,7 +6,6 @@
 --no-eta-equality
 --no-fast-reduce
 --cubical=no-glue
---cubical=erased
 --with-K
 --erased-propext
 --type-in-type
