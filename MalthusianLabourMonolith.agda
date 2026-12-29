@@ -239,7 +239,7 @@ IsProp A = (x y : A) → x ≡ y
 equalityProofsAreProp refl refl = refl
 
 @0 mapEquality :
-  ∀ {A B : Set} (f : A → B) {x y : A} →
+  ∀ {A : Set _} {B : Set _} (f : A → B) {x y : A} →
   x ≡ y → f x ≡ f y
 mapEquality f refl = refl
 
