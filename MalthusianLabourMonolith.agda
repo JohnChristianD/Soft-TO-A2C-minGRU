@@ -43,10 +43,10 @@ The tail is delayed by Haskell.Prim.Thunk. At precision n, the observer
 returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
 
 The proof layer pairs the runtime observer with an erased Dedekind-cut
-certificate and an extensional predicate-pair real representation. Propext
-turns mutual inclusion of proposition-valued lower and upper memberships into
-equality of those propositions; Cubical paths lift the pointwise equalities
-into a path between real representations.
+certificate and a quotient real representation. Propext turns mutual
+inclusion of proposition-valued lower and upper memberships into equality of
+those propositions. The erased set quotient identifies cuts whose lower- and
+upper-membership predicates are pointwise equal.
 
 This represents constructive reals supplied by computable binary expansions.
 It does not claim that every abstract Bishop real has such a computable
