@@ -46,7 +46,7 @@ This is the important interface: consumers request finite precision from the run
 
 ### Erased extensionality and truncation
 
-The module uses `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-eta-equality`, `--with-K`, `--erased-propext`, and `--erased-quotients`. Agda's default Abstract Machine reduction remains enabled. Its runtime imports are `Haskell.Prelude`, `Haskell.Extra.Sigma`, `Haskell.Prim.Thunk`, and `Haskell.Extra.Delay`; its proof interface uses erased propositional extensionality and the erased set quotient. It does not import `Agda.Builtin.Reflection` or run a reflection macro. `--erased-quotients` implies erased function extensionality in Agda 2.9, even though this file does not explicitly request `--erased-funext`.
+The Malthusian module mirrors `CanonicalLearnerMonolith.agda`'s file-local option pragma and public import block from `main`, except that it does not enable `--type-in-type`: `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-fast-reduce`, `--with-K`, `--erased-propext`, and `--erased-quotients`. It imports `Agda.Builtin.Reflection` for interface parity but declares no reflection macro and performs no reflected affine-closure audit. It also imports `Haskell.Prelude`, `Haskell.Extra.Sigma`, `Haskell.Prim.Thunk`, `Haskell.Extra.Delay`, erased propositional extensionality, and the erased set quotient. `--erased-quotients` implies erased function extensionality in Agda 2.9, even though this file does not explicitly request `--erased-funext`.
 
 Propositional truncation is defined directly in Agda's proof-irrelevant `Prop` sort:
 
