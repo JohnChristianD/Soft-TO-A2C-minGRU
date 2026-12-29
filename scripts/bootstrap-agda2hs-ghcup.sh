@@ -9,7 +9,14 @@ ghcup install cabal latest
 ghcup set cabal latest
 
 cabal update
-cabal install --installdir="$HOME/.cabal/bin" Agda-2.9.0 agda2hs-1.5
+tool_source="$(mktemp -d)"
+trap 'rm -rf "$tool_source"' EXIT
+git clone --depth 1 --branch v1.5 https://github.com/agda/agda2hs.git "$tool_source/agda2hs"
+test "$(git -C "$tool_source/agda2hs" rev-parse HEAD)" = "c6e41fd08121bb38239fa9c61ccfbd7c7b8f17d3"
+(
+  cd "$tool_source/agda2hs"
+  cabal install --jobs=2 --installdir="$HOME/.cabal/bin" Agda-2.9.0 .
+)
 export PATH="$HOME/.cabal/bin:$PATH"
 
 mkdir -p "$HOME/.agda"
