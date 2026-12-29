@@ -1051,12 +1051,28 @@ economyAt : MalthusianModel → Economy → Nat → Economy
 economyAt model initial periods =
   economyAtFromMarkers model initial (natMarkers periods)
 
+@0 economyAtFromMarkersNext :
+  (model : MalthusianModel) (state : Economy) (periods : List Bool) →
+  economyAtFromMarkers model (economyNext model state) periods ≡
+    economyNext model (economyAtFromMarkers model state periods)
+economyAtFromMarkersNext model state [] = refl
+economyAtFromMarkersNext model state (_ ∷ periods) =
+  economyAtFromMarkersNext model (economyNext model state) periods
+
+@0 economyAtNext :
+  (model : MalthusianModel) (initial : Economy) (period : Nat) →
+  economyAt model initial (suc period) ≡
+    economyNext model (economyAt model initial period)
+economyAtNext model initial period =
+  economyAtFromMarkersNext model initial (natMarkers period)
+
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
   IsTrue
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
-workersBoundedAtPositiveTime model initial n =
+workersBoundedAtPositiveTime model initial n
+  rewrite economyAtNext model initial n =
   let state = economyAt model initial n
       frame = realFrame model (realParameters model) state
   in nextWorkersWithinPopulation (periodFlow model state frame)
