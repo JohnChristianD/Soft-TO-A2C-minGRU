@@ -15,18 +15,13 @@ module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
-open import Haskell.Extra.Dec public
-open import Haskell.Extra.Nat public
-open import Haskell.Extra.Refinement public
+open import Haskell.Extra public
 
 module Refl = Agda.Builtin.Reflection
-module PublicHaskellPrelude = Haskell.Prelude
-module PublicThunk = Haskell.Prim.Thunk
 
 
 {-
@@ -1145,8 +1140,7 @@ maxFixed : Int -> Int -> Int
 maxFixed left right = if left < right then right else left
 
 appendList : List a -> List a -> List a
-appendList [] ys = ys
-appendList (x ∷ xs) ys = x ∷ appendList xs ys
+appendList = _++_
 
 listSumFixed : List Int -> Int
 listSumFixed [] = fixedZero
@@ -3716,36 +3710,27 @@ module ReflectionAudit where
   m >>TC n = m >>=TC (\ _ -> n)
 
   appendNames : List Name -> List Name -> List Name
-  appendNames [] ys = ys
-  appendNames (x ∷ xs) ys = x ∷ appendNames xs ys
+  appendNames = _++_
 
   nameMember : Name -> List Name -> Bool
-  nameMember _ [] = False
-  nameMember x (y ∷ ys) = primQNameEquality x y || nameMember x ys
+  nameMember needle = any (primQNameEquality needle)
 
   removeName : Name -> List Name -> List Name
-  removeName _ [] = []
-  removeName x (y ∷ ys) =
-    if primQNameEquality x y then removeName x ys else y ∷ removeName x ys
+  removeName needle = filter (not ∘ primQNameEquality needle)
 
   appendNats : List Nat -> List Nat -> List Nat
-  appendNats [] ys = ys
-  appendNats (x ∷ xs) ys = x ∷ appendNats xs ys
+  appendNats = _++_
 
   copyBoundaryMember : Name -> List (Name × Name) -> Bool
-  copyBoundaryMember _ [] = False
-  copyBoundaryMember owner ((boundary , _) ∷ policies) =
-    primQNameEquality owner boundary || copyBoundaryMember owner policies
+  copyBoundaryMember owner =
+    any (primQNameEquality owner ∘ fst)
 
   rawCopyMember : Name -> List (Name × Name) -> Bool
-  rawCopyMember _ [] = False
-  rawCopyMember raw ((_ , candidate) ∷ policies) =
-    primQNameEquality raw candidate || rawCopyMember raw policies
+  rawCopyMember raw =
+    any (primQNameEquality raw ∘ snd)
 
   copyAdapterNames : List (Name × Name) -> List Name
-  copyAdapterNames [] = []
-  copyAdapterNames ((_ , adapter) ∷ policies) =
-    adapter ∷ copyAdapterNames policies
+  copyAdapterNames = map snd
 
 
   isQuantityRuntime : Quantity -> Bool
@@ -3776,26 +3761,14 @@ module ReflectionAudit where
   isVisibleArg (arg-info hidden _)    = False
   isVisibleArg (arg-info instance′ _) = False
 
-  smallNatEq : Nat -> Nat -> Bool
-  smallNatEq zero zero = True
-  smallNatEq zero (suc _) = False
-  smallNatEq (suc _) zero = False
-  smallNatEq (suc x) (suc y) = smallNatEq x y
-
   smallNatMember : Nat -> List Nat -> Bool
-  smallNatMember _ [] = False
-  smallNatMember x (y ∷ ys) = smallNatEq x y || smallNatMember x ys
+  smallNatMember = elem
 
   smallShiftIndices : List Nat -> List Nat
-  smallShiftIndices [] = []
-  smallShiftIndices (x ∷ xs) = suc x ∷ smallShiftIndices xs
-
-  smallReverseAcc : ∀ {A : Set} -> List A -> List A -> List A
-  smallReverseAcc acc [] = acc
-  smallReverseAcc acc (x ∷ xs) = smallReverseAcc (x ∷ acc) xs
+  smallShiftIndices = map suc
 
   smallReverse : ∀ {A : Set} -> List A -> List A
-  smallReverse xs = smallReverseAcc [] xs
+  smallReverse = reverse
 
   -- A type-free syntax tree is reusable only when each named type head
   -- belongs to the closed Data/runtime-interface manifest.
@@ -3910,40 +3883,29 @@ module ReflectionAudit where
   copyableTelDomains tel = smallReverse (copyableTelDomainsAcc [] tel)
 
   auditNatEq : Nat -> Nat -> Bool
-  auditNatEq zero    zero    = True
-  auditNatEq zero    (suc _) = False
-  auditNatEq (suc _) zero    = False
-  auditNatEq (suc a) (suc b) = auditNatEq a b
+  auditNatEq = _==_
 
   natLe : Nat -> Nat -> Bool
-  natLe zero    _       = True
-  natLe (suc _) zero    = False
-  natLe (suc a) (suc b) = natLe a b
+  natLe = _<=_
 
   natAdd : Nat -> Nat -> Nat
-  natAdd zero    b = b
-  natAdd (suc a) b = suc (natAdd a b)
+  natAdd = _+_
 
   natMax : Nat -> Nat -> Nat
-  natMax zero    b       = b
-  natMax (suc a) zero    = suc a
-  natMax (suc a) (suc b) = suc (natMax a b)
+  natMax = max
 
   natMem : Nat -> List Nat -> Bool
-  natMem _ []       = False
-  natMem x (y ∷ ys) = auditNatEq x y || natMem x ys
+  natMem = elem
 
   shiftIdxs : List Nat -> List Nat
-  shiftIdxs []       = []
-  shiftIdxs (x ∷ xs) = suc x ∷ shiftIdxs xs
+  shiftIdxs = map suc
 
   shiftNIdxs : Nat -> List Nat -> List Nat
-  shiftNIdxs zero    xs = xs
+  shiftNIdxs zero xs = xs
   shiftNIdxs (suc n) xs = shiftNIdxs n (shiftIdxs xs)
 
   listLen : ∀ {A : Set} -> List A -> Nat
-  listLen []       = zero
-  listLen (_ ∷ xs) = suc (listLen xs)
+  listLen = lengthNat
 
   incAt : Nat -> List Nat -> List Nat
   incAt zero    []       = suc zero ∷ []
@@ -3962,15 +3924,10 @@ module ReflectionAudit where
   vecMax (x ∷ xs) (y ∷ ys) = natMax x y ∷ vecMax xs ys
 
   allZeroCounts : List Nat -> Bool
-  allZeroCounts []       = True
-  allZeroCounts (c ∷ cs) = auditNatEq c zero && allZeroCounts cs
-
-  revAcc : ∀ {A : Set} -> List A -> List A -> List A
-  revAcc acc []       = acc
-  revAcc acc (x ∷ xs) = revAcc (x ∷ acc) xs
+  allZeroCounts = all (λ count -> count == zero)
 
   reverseList : ∀ {A : Set} -> List A -> List A
-  reverseList xs = revAcc [] xs
+  reverseList = reverse
 
   collectErasedIdxs : Nat -> Refl.Telescope -> List Nat
   collectErasedIdxs _ [] = []
