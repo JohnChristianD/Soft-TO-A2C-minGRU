@@ -26,6 +26,7 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
 import Agda.Builtin.Sigma as BΣ
+import Agda.Primitive as Prim
 open import Agda.Builtin.Erased.Funext public
 open import Agda.Builtin.Erased.Propext public
 open import Haskell.Extra.Dec public
@@ -465,9 +466,10 @@ isCut-is-prop pt L R
 ℝ-d pt =
   Erase
     (BΣ.Σ
+      {a = Prim.lsuc Prim.lzero}
+      {b = Prim.lsuc Prim.lzero}
       (Powerset DyadicRational × Powerset DyadicRational)
-      ((λ cuts → isCut pt (fst cuts) (snd cuts)) :
-        (Powerset DyadicRational × Powerset DyadicRational) → Set₁))
+      (λ cuts → isCut pt (fst cuts) (snd cuts)))
 
 lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
 lower-cut-of (Erased (BΣ._,_ (L , R) _)) = L
