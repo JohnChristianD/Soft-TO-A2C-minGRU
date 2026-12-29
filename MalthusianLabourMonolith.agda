@@ -95,6 +95,14 @@ natRecWithDecision A zeroCase step n (False ⟨ nonzero ⟩) =
 
 {-# COMPILE AGDA2HS natRecWithDecision #-}
 
+natRec :
+  (A : @0 Nat → Type) →
+  A zero →
+  ((n : Nat) → A n → A (suc n)) →
+  (n : Nat) → A n
+natRec A zeroCase step n =
+  natRecWithDecision A zeroCase step n (natZeroDec n)
+
 {-# COMPILE AGDA2HS natRec #-}
 
 @0 natRecSuc :
