@@ -59,52 +59,12 @@ It does not claim that every abstract Bishop real has such a computable
 expansion, or that arbitrary fractional powers have already been evaluated.
 -}
 
-record DyadicInterval : Type where
-  no-eta-equality
-  constructor MkDyadicInterval
-  field
-    lowerNumerator : Integer
-    precisionBits  : Nat
-open DyadicInterval public
-
-upperNumerator : DyadicInterval → Integer
-upperNumerator interval = lowerNumerator interval + 1
-
-intervalWidthNumerator : DyadicInterval → Integer
-intervalWidthNumerator interval =
-  upperNumerator interval - lowerNumerator interval
-
-{-# COMPILE AGDA2HS DyadicInterval #-}
-{-# COMPILE AGDA2HS upperNumerator #-}
-{-# COMPILE AGDA2HS intervalWidthNumerator #-}
-
-data BinaryDigits (@0 i : Size) : Type where
-  BitCons : Bool → Thunk (λ j → BinaryDigits j) i → BinaryDigits i
-
-{-# COMPILE AGDA2HS BinaryDigits #-}
-
-record DyadicReal : Type where
-  no-eta-equality
-  constructor MkDyadicReal
-  field
-    integerPart      : Integer
-    fractionalDigits : BinaryDigits ∞
-open DyadicReal public
-
-{-# COMPILE AGDA2HS DyadicReal #-}
-
-bitInteger : Bool → Integer
-bitInteger False = 0
-bitInteger True  = 1
-
-{-# COMPILE AGDA2HS bitInteger #-}
-
 {-
-The v1.5 backend emits Nat zero/suc as 0/succ but still rejects direct Nat
-patterns in compiled definitions. Its predNat/ifDec interface provides a
-pattern-free recursor. Each step consumes exactly one binary digit, with no
-intermediate marker list.
+Agda2HS v1.5 supplies the runtime predecessor operation through Extra.Nat.
+The generic recursor below uses only the Prelude Bool decision and that
+primitive; proof-only Nat views and generated with-functions are avoided.
 -}
+
 @0 natZeroIsTrue :
   ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
@@ -116,39 +76,25 @@ natZeroIsFalse {zero} ()
 natZeroIsFalse {suc n} _ ()
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
-natZeroDec n with testBool (eqNat n zero)
-... | Right evidence = True ⟨ natZeroIsTrue evidence ⟩
-... | Left evidence  = False ⟨ natZeroIsFalse evidence ⟩
+natZeroDec n =
+  case testBool (eqNat n zero) of λ where
+    (Right evidence) → True ⟨ natZeroIsTrue evidence ⟩
+    (Left evidence)  → False ⟨ natZeroIsFalse evidence ⟩
 
 {-# COMPILE AGDA2HS natZeroDec #-}
-
-data NatView (@0 n : Nat) : Type where
-  zeroView : (@0 zeroProof : n ≡ zero) → NatView n
-  sucView :
-    (predecessor : Nat) →
-    (@0 successorProof : n ≡ suc predecessor) →
-    NatView n
-
-{-# COMPILE AGDA2HS NatView #-}
-
-natView : (n : Nat) → NatView n
-natView n with natZeroDec n
-... | True ⟨ refl ⟩ = zeroView refl
-... | False ⟨ nonzero ⟩
-  with predNat n nonzero
-... | predecessor ⟨ refl ⟩ = sucView predecessor refl
-
-{-# COMPILE AGDA2HS natView #-}
 
 natRec :
   (A : @0 Nat → Type) →
   A zero →
   ((n : Nat) → A n → A (suc n)) →
   (n : Nat) → A n
-natRec A zeroCase step n with natView n
-... | zeroView refl = zeroCase
-... | sucView predecessor refl =
-  step predecessor (natRec A zeroCase step predecessor)
+natRec A zeroCase step n =
+  case natZeroDec n of λ where
+    (True ⟨ refl ⟩) → zeroCase
+    (False ⟨ nonzero ⟩) →
+      case predNat n nonzero of λ where
+        (predecessor ⟨ refl ⟩) →
+          step predecessor (natRec A zeroCase step predecessor)
 
 {-# COMPILE AGDA2HS natRec #-}
 
@@ -160,171 +106,11 @@ natRec A zeroCase step n with natView n
   natRec A zeroCase step (suc n) ≡
     step n (natRec A zeroCase step n)
 natRecSuc A zeroCase step n
-  with natView (suc n)
-... | zeroView ()
-... | sucView predecessor refl = refl
-
-binaryHead : BinaryDigits ∞ → Bool
-binaryHead (BitCons bit _) = bit
-
-{-# COMPILE AGDA2HS binaryHead #-}
-
-binaryTail : BinaryDigits ∞ → BinaryDigits ∞
-binaryTail (BitCons _ rest) = rest .force
-
-{-# COMPILE AGDA2HS binaryTail #-}
-
-binaryPrefixStep :
-  BinaryDigits ∞ × Integer → BinaryDigits ∞ × Integer
-binaryPrefixStep state =
-  (binaryTail (fst state),
-   2 * snd state + bitInteger (binaryHead (fst state)))
-
-{-# COMPILE AGDA2HS binaryPrefixStep #-}
-
-binaryPrefixState :
-  BinaryDigits ∞ → Integer → Nat → BinaryDigits ∞ × Integer
-binaryPrefixState digits accumulator count =
-  natRec
-    (λ _ → BinaryDigits ∞ × Integer)
-    (digits , accumulator)
-    (λ _ state → binaryPrefixStep state)
-    count
-
-{-# COMPILE AGDA2HS binaryPrefixState #-}
-
-binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
-binaryNumeratorFrom digits count accumulator =
-  snd (binaryPrefixState digits accumulator count)
-
-{-# COMPILE AGDA2HS binaryNumeratorFrom #-}
-
-@0 binaryDigitAt : BinaryDigits ∞ → Nat → Bool
-binaryDigitAt digits n =
-  binaryHead (fst (binaryPrefixState digits 0 n))
-
-@0 binaryPrefixStateSuc :
-  (digits : BinaryDigits ∞) (accumulator : Integer) (n : Nat) →
-  binaryPrefixState digits accumulator (suc n) ≡
-    binaryPrefixStep (binaryPrefixState digits accumulator n)
-binaryPrefixStateSuc digits accumulator n =
-  natRecSuc
-    (λ _ → BinaryDigits ∞ × Integer)
-    (digits , accumulator)
-    (λ _ state → binaryPrefixStep state)
-    n
-
-@0 binaryPrefixStepNumerator :
-  (state : BinaryDigits ∞ × Integer) →
-  snd (binaryPrefixStep state) ≡
-    2 * snd state + bitInteger (binaryHead (fst state))
-binaryPrefixStepNumerator state = refl
-
-dyadicNumerator : DyadicReal → Nat → Integer
-dyadicNumerator real n =
-  binaryNumeratorFrom (fractionalDigits real) n (integerPart real)
-
-dyadicApproximation : DyadicReal → Nat → DyadicInterval
-dyadicApproximation real n =
-  MkDyadicInterval (dyadicNumerator real n) n
-
-{-# COMPILE AGDA2HS dyadicNumerator #-}
-{-# COMPILE AGDA2HS dyadicApproximation #-}
-
-@0 equalityTrans :
-  ∀ {ℓ} {A : Set ℓ} {x y z : A} →
-  x ≡ y → y ≡ z → x ≡ z
-equalityTrans refl second = second
-
-@0 equalityCong :
-  ∀ {ℓ₁ ℓ₂} {A : Set ℓ₁} {B : Set ℓ₂}
-    {x y : A} (f : A → B) →
-  x ≡ y → f x ≡ f y
-equalityCong f refl = refl
-
-@0 equalitySymmetry :
-  ∀ {ℓ} {A : Set ℓ} {x y : A} →
-  x ≡ y → y ≡ x
-equalitySymmetry refl = refl
-
-@0 binaryPrefixStateFstIndependent :
-  (digits : BinaryDigits ∞) (leftAccumulator rightAccumulator : Integer)
-  (n : Nat) →
-  fst (binaryPrefixState digits leftAccumulator n) ≡
-    fst (binaryPrefixState digits rightAccumulator n)
-binaryPrefixStateFstIndependent digits leftAccumulator rightAccumulator zero = refl
-binaryPrefixStateFstIndependent digits leftAccumulator rightAccumulator (suc n) =
-  equalityTrans
-    (equalityCong fst
-      (binaryPrefixStateSuc digits leftAccumulator n))
-    (equalityTrans
-      (equalityCong binaryTail
-        (binaryPrefixStateFstIndependent
-          digits leftAccumulator rightAccumulator n))
-      (equalityCong fst
-        (equalitySymmetry
-          (binaryPrefixStateSuc digits rightAccumulator n))))
-
-@0 binaryNumeratorStep :
-  (digits : BinaryDigits ∞) (n : Nat) (accumulator : Integer) →
-  binaryNumeratorFrom digits (suc n) accumulator ≡
-    2 * binaryNumeratorFrom digits n accumulator +
-      bitInteger (binaryDigitAt digits n)
-binaryNumeratorStep digits n accumulator =
-  equalityTrans
-    (equalityCong snd (binaryPrefixStateSuc digits accumulator n))
-    (equalityTrans
-      (binaryPrefixStepNumerator
-        (binaryPrefixState digits accumulator n))
-      (equalityCong
-        (λ bitValue →
-          2 * snd (binaryPrefixState digits accumulator n) + bitValue)
-        (equalityCong
-          (λ remaining → bitInteger (binaryHead remaining))
-          (binaryPrefixStateFstIndependent digits accumulator 0 n))))
-
-@0 dyadicNumeratorRefines :
-  ∀ (real : DyadicReal) (n : Nat) →
-  dyadicNumerator real (suc n) ≡
-    2 * dyadicNumerator real n +
-      bitInteger (binaryDigitAt (fractionalDigits real) n)
-dyadicNumeratorRefines real n =
-  binaryNumeratorStep (fractionalDigits real) n (integerPart real)
-
-@0 intervalUpperIsSuccessor :
-  ∀ interval →
-  upperNumerator interval ≡ lowerNumerator interval + 1
-intervalUpperIsSuccessor interval = refl
-
-@0 approximationHasRequestedPrecision :
-  ∀ real n →
-  precisionBits (dyadicApproximation real n) ≡ n
-approximationHasRequestedPrecision real n = refl
-
-@0 binaryDigitIsBounded :
-  ∀ bit → IsTrue (bitInteger bit <= 1)
-binaryDigitIsBounded False = Haskell.Prelude.IsTrue.itsTrue
-binaryDigitIsBounded True  = Haskell.Prelude.IsTrue.itsTrue
-
-{-
-The interval width is exactly one numerator unit, hence 2⁻ⁿ at precision n.
-The refinement equation and the 0-or-1 digit bound show that each next
-interval is nested inside the previous interval. The modulus is explicit:
-precision n gives width 2⁻ⁿ.
-
-Integer-valued exact reals have the constant zero fractional stream.
--}
-
-zeroDigits : ∀ {@0 i} → BinaryDigits i
-zeroDigits {i = i} =
-  BitCons False (λ where .force {j} → zeroDigits {i = j})
-
-{-# COMPILE AGDA2HS zeroDigits #-}
-
-integerAsDyadicReal : Integer → DyadicReal
-integerAsDyadicReal n = MkDyadicReal n (zeroDigits {i = ∞})
-
-{-# COMPILE AGDA2HS integerAsDyadicReal #-}
+  with natZeroDec (suc n)
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩
+  with predNat (suc n) nonzero
+... | predecessor ⟨ refl ⟩ = refl
 
 {- 
 The carrier is TypeTopology's canonical lowest-terms dyad:
@@ -359,12 +145,7 @@ open DyadicRational public
 {-# COMPILE AGDA2HS DyadicRational #-}
 
 pow2Natural : Nat → Integer
-pow2Natural count =
-  natRec
-    (λ _ → Integer)
-    1
-    (λ _ previous → 2 * previous)
-    count
+pow2Natural count = 2 ^ count
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
