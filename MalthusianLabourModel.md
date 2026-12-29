@@ -33,7 +33,7 @@ N_{n+1}=2N_n+b_n,\qquad b_n\in\{0,1\}.
 
 ### Dedekind real identity
 
-The proof layer represents a real by inhabited, rounded, separated, located lower and upper cuts over dyadic rationals. The cut predicates are proof-only. A separate `DyadicCutEquivalent` relation states pointwise equivalence of both predicates.
+The proof layer represents a real by lower and upper cuts over dyadic rationals. Each membership predicate is proof-only and proposition-valued by an explicit subsingleton certificate. The cut laws are inhabited lower and upper cuts, rounded lower and upper cuts, separation, and locatedness. `DyadicCutLe` is lower-cut inclusion, the same order used by TypeTopology's Dedekind-real development. `DyadicCutEquivalent` additionally identifies both lower and upper predicates pointwise.
 
 - `cutEquivalentFromInclusions` uses erased propositional extensionality to turn mutual inclusion into equality of both cut predicates.
 - `cutEquivalentRefl`, `cutEquivalentSym`, and `cutEquivalentTrans` establish that cut equivalence is an equivalence relation.
@@ -43,6 +43,39 @@ The proof layer represents a real by inhabited, rounded, separated, located lowe
 The runtime observer and proof-level real are joined by `CertifiedDyadicReal`. Its runtime field is the `DyadicReal` search. Its cut and `DyadicSearchRealizes` certificate are erased. The certificate says that strict interval bounds imply cut membership and that every strict cut membership is eventually confirmed by a sufficiently precise interval.
 
 This is the important interface: consumers request finite precision from the runtime observer; extensional identity lives in the erased cut quotient. A bare binary stream is not accepted as a certified real.
+
+### Relation to TypeTopology's DyadicReals
+
+The cut interface follows the six-law presentation in TypeTopology's
+`TWA.Thesis.AndrewSneap.DyadicReals`: inhabited lower/upper cuts, rounded
+lower/upper cuts, disjointness (separation), and locatedness. The source is
+credited to Andrew Sneap (April 2023) and describes itself as an incomplete
+Dedekind-real development based on an earlier rational-real construction.
+The TypeTopology module defines lower-cut inclusion as its real preorder;
+`DyadicCutLe` now mirrors that definition. Mutual lower/upper inclusion is
+converted into pointwise predicate equality with erased propositional
+extensionality, then quotiented by `DedekindReal`.
+
+This is an Agda2HS-oriented port of the cut foundation, not a copy of the
+unfinished TypeTopology file. TypeTopology's `DyadicRationals` uses a
+canonical lowest-terms representation of an integer over a power of two:
+the denominator is zero, or the numerator is odd. This module currently keeps
+the unnormalized pair `(numerator, denominatorPower)`, compares values by
+cross-multiplication, and requires both cut predicates to respect
+`DyadicRationalEquivalent`. It therefore avoids importing TypeTopology's
+larger integer-normalization development, but it does not yet have the same
+canonical rational carrier.
+
+The binary-digit observer and `CertifiedDyadicReal` are additional
+computational structure in this port. They pair finite-precision dyadic
+enclosures with an erased cut and realization certificate; they are not
+present in the incomplete TypeTopology `DyadicReals` file. The port uses
+Agda 2.9 erased propositional extensionality and erased set quotients in
+place of the TypeTopology module's explicit `PropExt`, propositional
+truncation, and `FunExt` parameters.
+
+Sources: [TypeTopology DyadicRationals](https://github.com/martinescardo/TypeTopology/blob/master/source/TWA/Thesis/AndrewSneap/DyadicRationals.lagda),
+[TypeTopology DyadicReals](https://github.com/martinescardo/TypeTopology/blob/master/source/TWA/Thesis/AndrewSneap/DyadicReals.lagda).
 
 ### Erased extensionality and truncation
 
@@ -166,13 +199,29 @@ The result is the standard Malthusian mechanism: higher productivity raises stea
 
 The parameter and frame records include fertility preference, child-rearing time cost, and children per adult. The period-flow callback can therefore account for parental time as a reduction in labour available for production. The evaluator and demographic policy remain supplied functions; the source does not claim to have implemented them.
 
-## Natural-number work and termination boundaries
+## Natural-number recursion and partial search
 
-The Agda2HS bridge `natMarkersFromInteger` converts each requested `Nat` into a Boolean marker spine. For input `n`, it emits exactly `n` markers and takes `O(n)` recursive steps. This is finite for every natural input, but there is no configured upper bound. Agda2HS extracts lists as lazy Haskell lists, so the source does not imply that every consumer eagerly retains all `n` cells; retained-space, thunk, and stack costs depend on how each consumer demands the spine.
+Agda2HS 1.5 compiles builtin `Nat.zero` and `Nat.suc` directly to Haskell
+`0` and `succ`. The old `natMarkersFromInteger` workaround is removed.
+Binary-prefix observation, powers of two, natural subtraction, and
+finite-horizon economy iteration now recurse directly on `Nat`:
 
-That spine is consumed by binary-prefix observation (`binaryNumeratorFrom`), powers of two (`pow2Natural`), natural subtraction (`natMonus`), and finite-horizon iteration (`economyAt`). `natMonus` traverses marker spines for both operands; `economyAt` consumes one marker per economy transition. Very large precision, denominator, count, or horizon values therefore require many recursive steps and can incur substantial arithmetic, thunk, stack, or allocation costs. This is an unbounded-size cost, not a Nat countdown cycle.
+- `binaryNumeratorFrom` consumes one digit for each successor of precision.
+- `pow2Natural` computes powers of two by structural recursion.
+- `natMonus` subtracts paired successors directly.
+- `economyAt` advances one period for each successor in the horizon, without
+  first building a marker spine.
 
-The private Integer helper counts down from `fromNat n`; its intended public input is consequently nonnegative, and the countdown reaches zero mathematically. However, this module mirrors `main`'s `--no-termination-check`, so Agda does not verify that descent. The local `TERMINATING` annotation is consistent with the learner's existing bridge but is not a checked termination proof. The delayed `firstLabourShortage` search is a separate potentially nonterminating computation when no shortage occurs; it is not a Nat marker-list loop.
+These functions still perform (O(n)) recursive work for an input of size
+(n); exact dyadic numerators also grow with the requested precision. They no
+longer allocate or traverse a separate Boolean marker list. The functions are
+structurally recursive in the source, but this module mirrors
+`main/CanonicalLearnerMonolith.agda`'s `--no-termination-check`, so Agda's
+termination checker is disabled for the module.
+
+This is separate from `firstLabourShortageFrom`, whose delayed search can
+genuinely continue forever when no shortage ever occurs. It is also separate
+from the sized `Thunk` trajectory.
 
 ## Coinductive time and partial event search
 
