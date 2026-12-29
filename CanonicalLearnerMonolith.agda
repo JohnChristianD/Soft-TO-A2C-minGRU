@@ -7,6 +7,7 @@
 --with-K
 --erased-propext
 --erased-quotients
+--type-in-type
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html

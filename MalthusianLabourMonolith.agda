@@ -288,7 +288,7 @@ of membership propositions. The erased set quotient identifies cuts whenever
 both lower- and upper-membership predicates are pointwise equal.
 -}
 
-data Trunc {ℓ} (A : Set ℓ) : Prop where
+data Trunc {ℓ} (A : Set ℓ) : Prop ℓ where
   squash : A → Trunc A
 
 dyadicLessBool : DyadicRational → DyadicRational → Bool
