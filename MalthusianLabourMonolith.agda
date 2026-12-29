@@ -1,13 +1,11 @@
 {-
 Constructive Malthusian model with labour-capacity accounting.
 
-The computational foundation follows CanonicalLearnerMonolith.
-Thunk provides productive observation of the infinite trajectory.
-Delay is used only for the unbounded first-labour-shortage search, whose
-result requires a HasResult witness. Erased propositional extensionality turns
-mutual inclusion into equality of cut-membership propositions. The erased set
-quotient identifies cuts by their pointwise lower- and upper-membership
-equalities.
+The real interface is Dedekind's lower/upper-cut construction ported from
+TWA.Thesis.AndrewSneap.DyadicReals. Haskell.Prim.Thunk supplies the productive
+infinite trajectory; Haskell.Extra.Delay supplies the potentially unbounded
+first-shortage search. The three cut-closure proofs left unfinished upstream
+are explicit erased arguments, not postulates.
 -}
 {-# OPTIONS
 --erasure
@@ -41,22 +39,13 @@ module PublicThunk = Haskell.Prim.Thunk
 
 {-
 ==============================================================================
-I. ON-DEMAND DYADIC REALS
+I. CANONICAL DYADS AND DEDEKIND REALS
 ==============================================================================
 
-A DyadicReal is an integer part followed by an infinite sized binary digit
-stream. Its delayed tail is a Haskell.Prim.Thunk. At precision n, the observer
-returns the exact dyadic interval [Nₙ / 2ⁿ, (Nₙ + 1) / 2ⁿ].
-
-The proof layer pairs the runtime observer with an erased Dedekind-cut
-certificate and a quotient real representation. Propext turns mutual
-inclusion of proposition-valued lower and upper memberships into equality of
-those propositions. The erased set quotient identifies cuts whose lower- and
-upper-membership predicates are pointwise equal.
-
-This represents constructive reals supplied by computable binary expansions.
-It does not claim that every abstract Bishop real has such a computable
-expansion, or that arbitrary fractional powers have already been evaluated.
+DyadicRational is TypeTopology's lowest-terms integer-over-power-of-two
+carrier. ℝ-d is the lower/upper-cut real with TypeTopology's six cut laws.
+The Agda Prop sort supplies proof-irrelevant powersets, truncated
+existentials, and located disjunction.
 -}
 
 {-
@@ -538,11 +527,13 @@ record MalthusianRealParameters : Set₁ where
   field
     @0 totalFactorProductivity : ℝ-d
     @0 landQuality             : ℝ-d
-    @0 elasticity              : CobbDouglasElasticity
+    elasticity                : CobbDouglasElasticity
     @0 subsistenceIncome       : ℝ-d
     @0 fertilityPreference    : ℝ-d
     @0 childRearingTimeCost   : ℝ-d
 open MalthusianRealParameters public
+
+{-# COMPILE AGDA2HS MalthusianRealParameters #-}
 
 record MalthusianRealFrame : Set₁ where
   no-eta-equality
@@ -687,8 +678,6 @@ foodShortfall state frame precision =
 
 natMonus : Nat → Nat → Nat
 natMonus = monusNat
-
-{-# COMPILE AGDA2HS natMonus #-}
 
 {-# COMPILE AGDA2HS natMonus #-}
 
@@ -945,9 +934,9 @@ record MalthusianModel : Set₁ where
   constructor MkMalthusianModel
   field
     accountingPrecision : Nat
-    @0 realParameters : MalthusianRealParameters
+    realParameters : MalthusianRealParameters
     realFrame :
-      (@0 parameters : MalthusianRealParameters) →
+      (parameters : MalthusianRealParameters) →
       (state : Economy) →
       (precision : Nat) →
       MalthusianRealFrame
@@ -1078,7 +1067,7 @@ economyAtNext model initial period =
 workersBoundedAtPositiveTime model initial n
   rewrite economyAtNext model initial n =
   let state = economyAt model initial n
-      frame = realFrame model (realParameters model) state
+      frame = realFrame model (realParameters model) state (accountingPrecision model)
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
 @0 malthusianHead :
