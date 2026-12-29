@@ -23,6 +23,8 @@ A real `ℝ-d` is a pair of powersets of dyadic rationals, with six cut laws:
 
 The port keeps the upstream module's explicit propositional-truncation parameter and proposition-valued powerset encoding. `_ℝ-d≤_` is lower-cut inclusion. Equality from mutual lower- and upper-cut inclusion uses erased function extensionality and erased propositional extensionality.
 
+`DyadicCutApproximation` is the runtime bridge. For an erased real cut it stores lower and upper dyadic endpoint functions, each indexed by requested precision. Its erased certificates establish lower- and upper-cut membership and an interval-width bound of at most `2⁻ⁿ`. No binary digit stream or bespoke search algorithm is introduced.
+
 **There is no quotient in the upstream `DyadicReals` definition.** It defines `ℝ-d` as a dependent pair of cuts and cut-law evidence. Agda 2.9.0's quotient module is named `Agda.Builtin.Erased.Quotient`, not `Agda.Builtin.Quotient`. It is not needed for this port: adding a quotient would change the upstream representation and add respectfulness and quotient-elimination obligations without replacing the function-extensionality argument for powerset equality.
 
 ## Precisely exposed incompleteness
@@ -37,11 +39,11 @@ These are explicit proof inputs, not postulates and not fabricated proofs. The s
 
 ## Use in the Malthusian model
 
-`MalthusianRealParameters` stores productivity, land quality, subsistence income, fertility preference, child-rearing time cost, and a rational Cobb–Douglas elasticity. Real-valued inputs are erased: they define the mathematical specification without adding a runtime real implementation.
+`MalthusianRealParameters` stores productivity, land quality, subsistence income, fertility preference, child-rearing time cost, and a rational Cobb–Douglas elasticity. Each real parameter is an erased Dedekind cut paired with a runtime `DyadicCutApproximation`; the Haskell evaluator therefore receives actual dyadic endpoint functions instead of erased real data alone.
 
-`MalthusianRealFrame` carries runtime dyadic lower and upper endpoints for output per worker, together with erased evidence that those endpoints belong to the corresponding real cuts. Wage, subsistence need, and children per adult remain erased real quantities. This separates exact accounting data from the evaluator's mathematical certificate.
+`MalthusianRealFrame` has the same shape for output per worker, real wage, observed subsistence need, and children per adult. The output lower endpoint used in food accounting depends on the requested precision. Its soundness and width certificates erase from Haskell, while the endpoint functions remain executable.
 
-The model supplies `realFrame` and `periodFlow` as explicit functions. The module checks labour capacity, labour use, workforce bounds, food/population/fiscal ledgers, finite-time iteration, a delayed first-shortage search, and a productive infinite trajectory. It does not currently implement a certified evaluator for arbitrary Cobb–Douglas irrational powers, prove the Malthusian steady-state formula, or prove convergence to that steady state. Those claims require an evaluator and economic assumptions that are not present in the current interface.
+The model supplies `realFrame` (mapping runtime parameter approximations and an economy state to an approximation frame) and `periodFlow` as explicit functions. The frame provides enclosures at any requested precision; `accountingPrecision` selects the bound used for the discrete food ledger. The module checks labour capacity, labour use, workforce bounds, food/population/fiscal ledgers, finite-time iteration, a delayed first-shortage search, and a productive infinite trajectory. It does not currently implement a certified evaluator for arbitrary Cobb–Douglas irrational powers, prove the Malthusian steady-state formula, or prove convergence to that steady state. Those claims require an evaluator and economic assumptions that are not present in the current interface.
 
 ## Ternary representations
 
