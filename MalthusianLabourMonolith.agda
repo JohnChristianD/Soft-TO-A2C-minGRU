@@ -215,6 +215,12 @@ dyadicApproximation real n =
   x ≡ y → y ≡ z → x ≡ z
 equalityTrans refl second = second
 
+@0 equalityCong :
+  ∀ {ℓ₁ ℓ₂} {A : Set ℓ₁} {B : Set ℓ₂}
+    {x y : A} (f : A → B) →
+  x ≡ y → f x ≡ f y
+equalityCong f refl = refl
+
 @0 binaryNumeratorStep :
   (digits : BinaryDigits ∞) (n : Nat) (accumulator : Integer) →
   binaryNumeratorFrom digits (suc n) accumulator ≡
@@ -222,7 +228,7 @@ equalityTrans refl second = second
       bitInteger (binaryDigitAt digits n)
 binaryNumeratorStep digits n accumulator =
   equalityTrans
-    (cong snd (binaryPrefixStateSuc digits accumulator n))
+    (equalityCong snd (binaryPrefixStateSuc digits accumulator n))
     (binaryPrefixStepNumerator
       (binaryPrefixState digits accumulator n))
 
