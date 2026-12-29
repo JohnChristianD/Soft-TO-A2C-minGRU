@@ -97,8 +97,18 @@ Convert a Nat count into a finite marker spine once, then perform runtime
 recursion structurally over List. The integer countdown is only called with
 toInteger Nat values; this follows the learner's existing range-list bridge.
 -}
+private
+  {-# TERMINATING #-}
+  natMarkersFromInteger : Integer → List Bool
+  natMarkersFromInteger count =
+    if count == 0
+    then []
+    else True ∷ natMarkersFromInteger (count - 1)
+
+  {-# COMPILE AGDA2HS natMarkersFromInteger #-}
+
 natMarkers : Nat → List Bool
-natMarkers count = replicateNat count True
+natMarkers count = natMarkersFromInteger (toInteger count)
 
 {-# COMPILE AGDA2HS natMarkers #-}
 
@@ -677,6 +687,12 @@ foodShortfall state frame precision =
       (subsistenceRequirement state)
       (foodAvailable state frame precision))
 
+lengthMarkers : List Bool → Nat
+lengthMarkers [] = 0
+lengthMarkers (_ ∷ markers) = suc (lengthMarkers markers)
+
+{-# COMPILE AGDA2HS lengthMarkers #-}
+
 natMonusMarkers : List Bool → List Bool → List Bool
 natMonusMarkers [] _ = []
 natMonusMarkers remaining [] = remaining
@@ -687,7 +703,7 @@ natMonusMarkers (_ ∷ left) (_ ∷ right) =
 
 natMonus : Nat → Nat → Nat
 natMonus left right =
-  lengthNat (natMonusMarkers (natMarkers left) (natMarkers right))
+  lengthMarkers (natMonusMarkers (natMarkers left) (natMarkers right))
 
 {-# COMPILE AGDA2HS natMonus #-}
 
