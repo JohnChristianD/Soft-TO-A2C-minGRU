@@ -105,13 +105,20 @@ patterns in compiled definitions. Its predNat/ifDec interface provides a
 pattern-free recursor. Each step consumes exactly one binary digit, with no
 intermediate marker list.
 -}
-@0 natZeroReflects :
-  (n : Nat) → Reflects (n ≡ zero) (eqNat n zero)
-natZeroReflects zero = refl
-natZeroReflects (suc n) = λ ()
+@0 natZeroIsTrue :
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
+natZeroIsTrue {zero} _ = refl
+natZeroIsTrue {suc n} ()
+
+@0 natZeroIsFalse :
+  ∀ {n} → IsFalse (eqNat n zero) → n ≡ zero → ⊥
+natZeroIsFalse {zero} ()
+natZeroIsFalse {suc n} _ ()
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
-natZeroDec n = eqNat n zero ⟨ natZeroReflects n ⟩
+natZeroDec n with testBool (eqNat n zero)
+... | Right evidence = True ⟨ natZeroIsTrue evidence ⟩
+... | Left evidence  = False ⟨ natZeroIsFalse evidence ⟩
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
