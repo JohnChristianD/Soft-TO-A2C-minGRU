@@ -168,6 +168,33 @@ dyadicHalf value =
 dyadicFromInteger : Integer → DyadicRational
 dyadicFromInteger value = normaliseDyadic value zero
 
+dyadicFromNat : Nat → DyadicRational
+dyadicFromNat value = normaliseDyadic (fromNat value) zero
+
+dyadicZero : DyadicRational
+dyadicZero = normaliseDyadic 0 zero
+
+dyadicLessBool : DyadicRational → DyadicRational → Bool
+dyadicLessBool left right =
+  dyadicNumeratorValue left *
+    pow2Natural (denominatorPower right)
+  <
+  dyadicNumeratorValue right *
+    pow2Natural (denominatorPower left)
+
+dyadicLessEqual : DyadicRational → DyadicRational → Bool
+dyadicLessEqual left right = not (dyadicLessBool right left)
+
+dyadicPositivePart : DyadicRational → DyadicRational
+dyadicPositivePart value =
+  if dyadicLessBool value dyadicZero then dyadicZero else value
+
+{-# COMPILE AGDA2HS dyadicFromNat #-}
+{-# COMPILE AGDA2HS dyadicZero #-}
+{-# COMPILE AGDA2HS dyadicLessBool #-}
+{-# COMPILE AGDA2HS dyadicLessEqual #-}
+{-# COMPILE AGDA2HS dyadicPositivePart #-}
+
 {-# COMPILE AGDA2HS dyadicAdd #-}
 {-# COMPILE AGDA2HS dyadicNegate #-}
 {-# COMPILE AGDA2HS dyadicSubtract #-}
