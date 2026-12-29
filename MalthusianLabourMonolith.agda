@@ -305,7 +305,7 @@ open Ω public
   P ≡ Q
 omegaExt (MkΩ A propA) (MkΩ B propB) forward backward
   with propext propA propB forward backward
-... | refl = mapEquality (MkΩ A) (isPropIsProp propA propB)
+... | refl = mapEquality (λ evidence → MkΩ A evidence) (isPropIsProp propA propB)
 
 Powerset : Set → Set₁
 Powerset A = A → Ω
