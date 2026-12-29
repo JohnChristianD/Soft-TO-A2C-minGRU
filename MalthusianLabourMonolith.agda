@@ -122,7 +122,7 @@ natZeroDec n with testBool (eqNat n zero)
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
-data NatView (@0 n : Nat) : Type where
+data NatView : Nat → Type where
   zeroView : NatView zero
   sucView : (predecessor : Nat) → NatView (suc predecessor)
 
