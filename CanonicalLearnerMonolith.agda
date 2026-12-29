@@ -4,7 +4,7 @@
 --prop
 --sized-types
 --no-fast-reduce
---no-termination-check
+--no-positivity-check
 --erased-propext
 --erased-quotients
 --type-in-type
