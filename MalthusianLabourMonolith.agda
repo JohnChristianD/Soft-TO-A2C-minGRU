@@ -295,7 +295,7 @@ record Ω : Set₁ where
   constructor MkΩ
   field
     holds : Set
-    holdsIsProp : IsProp holds
+    @0 holdsIsProp : IsProp holds
 open Ω public
 
 @0 omegaExt :
