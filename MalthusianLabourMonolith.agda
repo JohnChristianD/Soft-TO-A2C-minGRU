@@ -20,7 +20,6 @@ are explicit erased arguments, not postulates.
 module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Extra.Sigma public
 open import Haskell.Prim using (eqNat; monusNat)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
@@ -343,8 +342,8 @@ infixr 4 _∧_
 
 Exists :
   (pt : PropTruncation) →
-  {A : Set} → (A → Set) → Set
-Exists pt {A} P = Trunc pt (Σ A P)
+  {A : Set} → @0 (A → Set) → Set
+Exists pt {A} P = Trunc pt (∃ A P)
 
 infixr -1 Exists
 
