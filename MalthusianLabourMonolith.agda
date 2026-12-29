@@ -176,8 +176,9 @@ binaryTail (BitCons _ rest) = rest .force
 
 binaryPrefixStep :
   BinaryDigits ∞ × Integer → BinaryDigits ∞ × Integer
-binaryPrefixStep (digits , accumulator) =
-  (binaryTail digits, 2 * accumulator + bitInteger (binaryHead digits))
+binaryPrefixStep state =
+  (binaryTail (fst state),
+   2 * snd state + bitInteger (binaryHead (fst state)))
 
 {-# COMPILE AGDA2HS binaryPrefixStep #-}
 
@@ -217,7 +218,7 @@ binaryPrefixStateSuc digits accumulator n =
   (state : BinaryDigits ∞ × Integer) →
   snd (binaryPrefixStep state) ≡
     2 * snd state + bitInteger (binaryHead (fst state))
-binaryPrefixStepNumerator (digits , accumulator) = refl
+binaryPrefixStepNumerator state = refl
 
 dyadicNumerator : DyadicReal → Nat → Integer
 dyadicNumerator real n =
