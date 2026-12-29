@@ -20,10 +20,8 @@ are explicit erased arguments, not postulates.
 
 module MalthusianLabourMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Prim using (eqNat; monusNat)
-open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Funext public
@@ -32,9 +30,6 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Refinement public
 
-module Refl = Agda.Builtin.Reflection
-module PublicHaskellPrelude = Haskell.Prelude
-module PublicThunk = Haskell.Prim.Thunk
 
 
 {-
@@ -214,17 +209,13 @@ dyadicFromInteger value = normaliseDyadic value zero
 
 {-
 ==============================================================================
-I.a. DETAILED CUTS AND PROPOSITIONAL TRUNCATION
+I.a. PROP-VALUED CUT MEMBERSHIP AND ACCOUNTING SEARCH
 ==============================================================================
 
-Truncation is a proof-irrelevant proposition in Agda's Prop sort. Its
-constructor embeds a witness, while Agda restricts elimination from Prop
-to proposition-valued targets. This needs --prop.
-
-DyadicCut retains the erased evidence that its lower/upper membership
-predicates satisfy the cut laws. Propext turns mutual inclusion into equality
-of membership propositions. The erased set quotient identifies cuts whenever
-both lower- and upper-membership predicates are pointwise equal.
+The cut construction uses the built-in proof-irrelevant Prop sort directly.
+Trunc remains for the separate partial-search result: it records eventual
+labour shortage without turning a potentially infinite search into a total
+runtime computation.
 -}
 
 data Trunc {ℓ} (A : Set ℓ) : Prop ℓ where
@@ -436,6 +427,17 @@ located-from-real x p q = cutsLocated (realIsCut x) p q
 
 _ℝ-d≤_ : ℝ-d → ℝ-d → Set₁
 x ℝ-d≤ y = ∀ q → in-lower-cut q x → in-lower-cut q y
+
+_ℤ[1/2]<ℝ-d_ : DyadicRational → ℝ-d → Prop
+_ℤ[1/2]<ℝ-d_ = in-lower-cut
+
+_ℝ-d<ℤ[1/2]_ : ℝ-d → DyadicRational → Prop
+_ℝ-d<ℤ[1/2]_ x q = in-upper-cut q x
+
+@0 isCut-is-prop :
+  (L R : Powerset DyadicRational) →
+  (p q : isCut L R) → p ≡ q
+isCut-is-prop L R p q = refl
 
 @0 dyadicCutInclusionRefl : (x : ℝ-d) → x ℝ-d≤ x
 dyadicCutInclusionRefl x q member = member
