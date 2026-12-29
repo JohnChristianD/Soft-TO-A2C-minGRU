@@ -67,40 +67,33 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
-mutual
-  natRecWithDecision :
-    (A : @0 Nat → Type) →
-    A zero →
-    ((n : Nat) → A n → A (suc n)) →
-    (n : Nat) →
-    Dec (n ≡ zero) →
-    A n
-  natRecWithDecision A zeroCase step n (True ⟨ refl ⟩) = zeroCase
-  natRecWithDecision A zeroCase step n (False ⟨ nonzero ⟩) =
-    natRecPred A zeroCase step n (predNat n nonzero)
+natRecPred :
+  (A : @0 Nat → Type) →
+  ((n : Nat) → A n → A (suc n)) →
+  (n : Nat) →
+  ∃ Nat (λ predecessor → n ≡ suc predecessor) →
+  ((predecessor : Nat) → A predecessor) →
+  A n
+natRecPred A step n (predecessor ⟨ refl ⟩) recurse =
+  step predecessor (recurse predecessor)
 
-  natRecPred :
-    (A : @0 Nat → Type) →
-    A zero →
-    ((n : Nat) → A n → A (suc n)) →
-    (n : Nat) →
-    ∃ Nat (λ predecessor → n ≡ suc predecessor) →
-    A n
-  natRecPred A zeroCase step n (predecessor ⟨ refl ⟩) =
-    step predecessor
-      (natRecWithDecision A zeroCase step predecessor
-        (natZeroDec predecessor))
-
-{-# COMPILE AGDA2HS natRecWithDecision #-}
 {-# COMPILE AGDA2HS natRecPred #-}
 
-natRec :
+natRecWithDecision :
   (A : @0 Nat → Type) →
   A zero →
   ((n : Nat) → A n → A (suc n)) →
-  (n : Nat) → A n
-natRec A zeroCase step n =
-  natRecWithDecision A zeroCase step n (natZeroDec n)
+  (n : Nat) →
+  Dec (n ≡ zero) →
+  A n
+natRecWithDecision A zeroCase step n (True ⟨ refl ⟩) = zeroCase
+natRecWithDecision A zeroCase step n (False ⟨ nonzero ⟩) =
+  natRecPred A step n (predNat n nonzero)
+    (λ predecessor →
+      natRecWithDecision A zeroCase step predecessor
+        (natZeroDec predecessor))
+
+{-# COMPILE AGDA2HS natRecWithDecision #-}
 
 {-# COMPILE AGDA2HS natRec #-}
 
