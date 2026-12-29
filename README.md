@@ -232,29 +232,64 @@ an environment-specific feature encoder that produces D numeric features.
 ## Barto incremental actor–critic with Tsallis-2 soft value
 
 The first A decoder outputs (z_\theta(s)\in\mathbb R^A) are actor preferences. They define the
-sparsemax policy $ \pi_\theta(\cdot\mid s) = \operatorname{sparsemax}(z_\theta(s)/\tau), \qquad \tau=10. $ The environment receives a discrete action sampled from this policy. The
-actor update uses the likelihood-ratio score $\nabla_\theta\log\pi_\theta(A_t\mid S_t)$; it does not differentiate through the
-sampled action.
+sparsemax policy
+$$
+\pi_\theta(\cdot\mid s)
+ = \operatorname{sparsemax}(z_\theta(s)/\tau),
+\qquad \tau=10.
+$$
+The environment receives a discrete action sampled from this policy. The actor update uses the
+likelihood-ratio score $\nabla_\theta\log\pi_\theta(A_t\mid S_t)$; it does not differentiate through the sampled action.
 
-For active support $\mathcal S=\{j:\pi_j>0\}$, the piecewise score derivative is $ \frac{\partial\log\pi(a\mid s)}{\partial z_j} = \begin{cases} \displaystyle\frac{\mathbf 1[j=a]-1/|\mathcal S|} {\tau\pi(a\mid s)}, & j\in\mathcal S,\$4pt] 0, & j\notin\mathcal
-S. \end{cases} $ The implementation uses this log-policy derivative, including the selected action
-probability and active-support size. At support-boundary kinks, it uses the active set given by
-strictly positive fixed-point probabilities.
+For active support $\mathcal S=\{j:\pi_j>0\}$, the piecewise score derivative is
+$$
+\frac{\partial\log\pi(a\mid s)}{\partial z_j}
+=
+\begin{cases}
+\displaystyle\frac{\mathbf 1[j=a]-1/|\mathcal S|}
+ {\tau\pi(a\mid s)}, & j\in\mathcal S,\\[4pt]
+0, & j\notin\mathcal S.
+\end{cases}
+$$
+The implementation uses this log-policy derivative, including the selected action probability and
+active-support size. At support-boundary kinks, it uses the active set given by strictly positive
+fixed-point probabilities.
 
 The next A decoder outputs are critic action values $Q_\phi(s,a)$. With $\alpha=0.05$, define the
-Tsallis-2 regularized state value $ V_\alpha(s)=\max_{p\in\Delta_A} \left\{\sum_a p_a Q_\phi(s,a) +\alpha\left(1-\sum_a p_a^2\right)\right\}. $ The maximizer is $p^*=\operatorname{sparsemax}(Q_\phi(s,\cdot)/(2\alpha))$, and the envelope theorem
-gives $\nabla_QV_\alpha=p^*$. The critic cotangent is therefore zero on the actor head and $p^*$ on the
-critic action-value head. The two sparsemax operations have distinct roles: the actor's temperature
-is 10; the critic's scale is fixed by $2\alpha=0.1$.
+Tsallis-2 regularized state value
+$$
+V_\alpha(s)=\max_{p\in\Delta_A}
+  \left\{\sum_a p_a Q_\phi(s,a)
+  +\alpha\left(1-\sum_a p_a^2\right)\right\}.
+$$
+The maximizer is $p^*=\operatorname{sparsemax}(Q_\phi(s,\cdot)/(2\alpha))$, and the envelope theorem gives $\nabla_QV_\alpha=p^*$. The critic cotangent is
+therefore zero on the actor head and $p^*$ on the critic action-value head. The two sparsemax
+operations have distinct roles: the actor's temperature is 10; the critic's scale is fixed by
+$2\alpha=0.1$.
 
-The on-policy TD error is $ \delta_t=r_{t+1}+\gamma V_\alpha(S_{t+1})-V_\alpha(S_t), $ with terminal bootstrap $V_\alpha(S_{t+1})=0$. Rewards enter unchanged;
-there is no Kelly reward transform, q-Munchausen shaping term, or $R>-1$ reward-domain
-precondition in the actor–critic transition.
+The on-policy TD error is
+$$
+\delta_t=r_{t+1}+\gamma V_\alpha(S_{t+1})-V_\alpha(S_t),
+$$
+with terminal bootstrap $V_\alpha(S_{t+1})=0$. Rewards enter unchanged; there is no Kelly reward transform,
+q-Munchausen shaping term, or $R>-1$ reward-domain precondition in the actor–critic transition.
 
-The independent accumulating eligibility traces are $ e^\theta_t=\gamma\lambda_\theta e^\theta_{t-1} +\nabla_\theta\log\pi_\theta(A_t\mid S_t), \qquad e^\phi_t=\gamma\lambda_\phi e^\phi_{t-1} +\nabla_\phi V_\alpha(S_t). $ The parameter ascent increment is
-$ \Delta\theta_t=\eta\,\delta_t e^\theta_t,\qquad \Delta\phi_t=\eta\,\delta_t e^\phi_t. $ There are no Dutch-trace correction factors and no current-minus-old prediction
-corrections. This is the Barto incremental actor–critic update with a sparsemax likelihood-ratio
-actor and a Tsallis-2 regularized critic.
+The independent accumulating eligibility traces are
+$$
+e^\theta_t=\gamma\lambda_\theta e^\theta_{t-1}
+  +\nabla_\theta\log\pi_\theta(A_t\mid S_t),
+\qquad
+e^\phi_t=\gamma\lambda_\phi e^\phi_{t-1}
+  +\nabla_\phi V_\alpha(S_t).
+$$
+The parameter ascent increment is
+$$
+\Delta\theta_t=\eta\,\delta_t e^\theta_t,\qquad
+\Delta\phi_t=\eta\,\delta_t e^\phi_t.
+$$
+There are no Dutch-trace correction factors and no current-minus-old prediction corrections. This is
+the Barto incremental actor–critic update with a sparsemax likelihood-ratio actor and a Tsallis-2
+regularized critic.
 
 References:
 - A. G. Barto, R. S. Sutton, and C. W. Anderson, “Neuronlike Adaptive Elements That Can Solve
@@ -276,7 +311,11 @@ Each network weight has one trainable base parameter $\theta_i$. For one episode
 the Marsaglia polar sampler produce a single independent standard-normal vector $\epsilon_k$, and the
 effective parameter is
 
-$ \tilde\theta_i^{(2k)}=\theta_i+0.0020\,\epsilon_{k,i}, \qquad \tilde\theta_i^{(2k+1)}=\theta_i-0.0020\,\epsilon_{k,i}. $
+$$
+\tilde\theta_i^{(2k)}=\theta_i+0.0020\,\epsilon_{k,i},
+\qquad
+\tilde\theta_i^{(2k+1)}=\theta_i-0.0020\,\epsilon_{k,i}.
+$$
 
 The pair index is $k=\lfloor \text{episode}/2\rfloor$; even episodes take the positive perturbation and odd episodes take its
 exact additive inverse. The perturbation does not depend on the step index. Its vector is
