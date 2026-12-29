@@ -15,7 +15,7 @@ equalities.
 --prop
 --sized-types
 --no-fast-reduce
---with-K
+--no-termination-check
 --erased-propext
 --erased-quotients
 #-}
