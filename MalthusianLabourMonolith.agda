@@ -54,7 +54,7 @@ expansion, or that arbitrary fractional powers have already been evaluated.
 -}
 
 record DyadicInterval : Type where
-  constructor mkDyadicInterval
+  constructor MkDyadicInterval
   field
     lowerNumerator : Integer
     precisionBits  : Nat
@@ -72,12 +72,12 @@ intervalWidthNumerator interval =
 {-# COMPILE AGDA2HS intervalWidthNumerator #-}
 
 data BinaryDigits (@0 i : Size) : Type where
-  bitCons : Bool → Thunk (λ j → BinaryDigits j) i → BinaryDigits i
+  BitCons : Bool → Thunk (λ j → BinaryDigits j) i → BinaryDigits i
 
 {-# COMPILE AGDA2HS BinaryDigits #-}
 
 record DyadicReal : Type where
-  constructor dyadicReal
+  constructor MkDyadicReal
   field
     integerPart      : Integer
     fractionalDigits : BinaryDigits ∞
@@ -93,7 +93,7 @@ bitInteger True  = 1
 
 binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
 binaryNumeratorFrom digits zero accumulator = accumulator
-binaryNumeratorFrom (bitCons bit rest) (suc n) accumulator =
+binaryNumeratorFrom (BitCons bit rest) (suc n) accumulator =
   binaryNumeratorFrom
     (rest .force)
     n
@@ -107,14 +107,14 @@ dyadicNumerator real n =
 
 dyadicApproximation : DyadicReal → Nat → DyadicInterval
 dyadicApproximation real n =
-  mkDyadicInterval (dyadicNumerator real n) n
+  MkDyadicInterval (dyadicNumerator real n) n
 
 {-# COMPILE AGDA2HS dyadicNumerator #-}
 {-# COMPILE AGDA2HS dyadicApproximation #-}
 
 @0 binaryDigitAt : BinaryDigits ∞ → Nat → Bool
-binaryDigitAt (bitCons bit _) zero = bit
-binaryDigitAt (bitCons _ rest) (suc n) =
+binaryDigitAt (BitCons bit _) zero = bit
+binaryDigitAt (BitCons _ rest) (suc n) =
   binaryDigitAt (rest .force) n
 
 @0 binaryNumeratorStep :
@@ -122,8 +122,8 @@ binaryDigitAt (bitCons _ rest) (suc n) =
   binaryNumeratorFrom digits (suc n) accumulator ≡
     2 * binaryNumeratorFrom digits n accumulator +
       bitInteger (binaryDigitAt digits n)
-binaryNumeratorStep (bitCons bit rest) zero accumulator = refl
-binaryNumeratorStep (bitCons bit rest) (suc n) accumulator =
+binaryNumeratorStep (BitCons bit rest) zero accumulator = refl
+binaryNumeratorStep (BitCons bit rest) (suc n) accumulator =
   binaryNumeratorStep
     (rest .force)
     n
@@ -163,12 +163,12 @@ Integer-valued exact reals have the constant zero fractional stream.
 
 zeroDigits : ∀ {@0 i} → BinaryDigits i
 zeroDigits {i = i} =
-  bitCons False (λ where .force {j} → zeroDigits {i = j})
+  BitCons False (λ where .force {j} → zeroDigits {i = j})
 
 {-# COMPILE AGDA2HS zeroDigits #-}
 
 integerAsDyadicReal : Integer → DyadicReal
-integerAsDyadicReal n = dyadicReal n (zeroDigits {i = ∞})
+integerAsDyadicReal n = MkDyadicReal n (zeroDigits {i = ∞})
 
 {-# COMPILE AGDA2HS integerAsDyadicReal #-}
 
@@ -178,7 +178,7 @@ numerator / 2^denominatorPower. Equality of representations is intensional.
 -}
 
 record DyadicRational : Type where
-  constructor dyadicRational
+  constructor MkDyadicRational
   field
     dyadicNumeratorValue : Integer
     denominatorPower      : Nat
@@ -194,7 +194,7 @@ pow2Natural (suc n) = 2 * pow2Natural n
 
 dyadicAdd : DyadicRational → DyadicRational → DyadicRational
 dyadicAdd left right =
-  dyadicRational
+  MkDyadicRational
     (dyadicNumeratorValue left *
        pow2Natural (denominatorPower right) +
      dyadicNumeratorValue right *
@@ -203,7 +203,7 @@ dyadicAdd left right =
 
 dyadicNegate : DyadicRational → DyadicRational
 dyadicNegate value =
-  dyadicRational (negate (dyadicNumeratorValue value))
+  MkDyadicRational (negate (dyadicNumeratorValue value))
                  (denominatorPower value)
 
 dyadicSubtract : DyadicRational → DyadicRational → DyadicRational
@@ -212,18 +212,18 @@ dyadicSubtract left right =
 
 dyadicMultiply : DyadicRational → DyadicRational → DyadicRational
 dyadicMultiply left right =
-  dyadicRational
+  MkDyadicRational
     (dyadicNumeratorValue left * dyadicNumeratorValue right)
     (denominatorPower left + denominatorPower right)
 
 dyadicHalf : DyadicRational → DyadicRational
 dyadicHalf value =
-  dyadicRational
+  MkDyadicRational
     (dyadicNumeratorValue value)
     (suc (denominatorPower value))
 
 dyadicFromInteger : Integer → DyadicRational
-dyadicFromInteger value = dyadicRational value zero
+dyadicFromInteger value = MkDyadicRational value zero
 
 @0 DyadicRationalEquivalent :
   DyadicRational → DyadicRational → Type
@@ -269,10 +269,10 @@ dyadicLessBool left right =
 
 
 dyadicZero : DyadicRational
-dyadicZero = dyadicRational 0 zero
+dyadicZero = MkDyadicRational 0 zero
 
 dyadicFromNat : Nat → DyadicRational
-dyadicFromNat n = dyadicRational (fromNat n) zero
+dyadicFromNat n = MkDyadicRational (fromNat n) zero
 
 dyadicLessEqual : DyadicRational → DyadicRational → Bool
 dyadicLessEqual left right = not (dyadicLessBool right left)
@@ -288,13 +288,13 @@ dyadicPositivePart value =
 
 dyadicIntervalLower : DyadicInterval → DyadicRational
 dyadicIntervalLower interval =
-  dyadicRational
+  MkDyadicRational
     (lowerNumerator interval)
     (precisionBits interval)
 
 dyadicIntervalUpper : DyadicInterval → DyadicRational
 dyadicIntervalUpper interval =
-  dyadicRational
+  MkDyadicRational
     (upperNumerator interval)
     (precisionBits interval)
 
@@ -303,7 +303,7 @@ dyadicIntervalUpper interval =
 {-# COMPILE AGDA2HS dyadicIntervalUpper #-}
 
 record DyadicCut : Type where
-  constructor dyadicCut
+  constructor MkDyadicCut
   field
     @0 lowerCut : DyadicRational → Set₁
     @0 upperCut : DyadicRational → Set₁
@@ -346,7 +346,7 @@ open DyadicCut public
 
 record DyadicCutEquivalent
     (left right : DyadicCut) : Type where
-  constructor mkDyadicCutEquivalent
+  constructor MkDyadicCutEquivalent
   field
     @0 lowerEquality :
       ∀ q → lowerCut left q ≡ lowerCut right q
@@ -363,7 +363,7 @@ open DyadicCutEquivalent public
   DyadicCutEquivalent left right
 cutEquivalentFromInclusions {left} {right}
   lowerForward lowerBackward upperForward upperBackward =
-  mkDyadicCutEquivalent
+  MkDyadicCutEquivalent
     (λ q →
       propext
         (lowerIsProposition left q)
@@ -390,7 +390,7 @@ equalityTrans refl second = second
 @0 cutEquivalentRefl :
   ∀ cut → DyadicCutEquivalent cut cut
 cutEquivalentRefl cut =
-  mkDyadicCutEquivalent
+  MkDyadicCutEquivalent
     (λ q → refl)
     (λ q → refl)
 
@@ -399,7 +399,7 @@ cutEquivalentRefl cut =
   DyadicCutEquivalent left right →
   DyadicCutEquivalent right left
 cutEquivalentSym equivalent =
-  mkDyadicCutEquivalent
+  MkDyadicCutEquivalent
     (λ q → equalitySym (lowerEquality equivalent q))
     (λ q → equalitySym (upperEquality equivalent q))
 
@@ -409,7 +409,7 @@ cutEquivalentSym equivalent =
   DyadicCutEquivalent middle right →
   DyadicCutEquivalent left right
 cutEquivalentTrans first second =
-  mkDyadicCutEquivalent
+  MkDyadicCutEquivalent
     (λ q → equalityTrans (lowerEquality first q) (lowerEquality second q))
     (λ q → equalityTrans (upperEquality first q) (upperEquality second q))
 
@@ -432,7 +432,7 @@ realFromCutRespectsEquivalence left right equivalent =
 
 record DyadicSearchRealizes
     (search : DyadicReal) (cut : DyadicCut) : Type where
-  constructor dyadicSearchRealizes
+  constructor MkDyadicSearchRealizes
   field
     @0 lowerSearchSound :
       ∀ q n →
@@ -464,11 +464,11 @@ record DyadicSearchRealizes
 open DyadicSearchRealizes public
 
 record CertifiedDyadicReal : Type where
-  constructor certifiedDyadicReal
+  constructor MkCertifiedDyadicReal
   field
     dyadicSearch : DyadicReal
     @0 dedekindCut : DyadicCut
-    @0 dyadicSearchRealizesCut :
+    @0 MkDyadicSearchRealizesCut :
       DyadicSearchRealizes dyadicSearch dedekindCut
 open CertifiedDyadicReal public
 
@@ -487,7 +487,7 @@ interval bound belongs to the corresponding cut.
 -}
 
 record CobbDouglasElasticity : Type where
-  constructor mkCobbDouglasElasticity
+  constructor MkCobbDouglasElasticity
   field
     elasticityNumerator : Nat
     elasticityScale     : Nat
@@ -502,7 +502,7 @@ open CobbDouglasElasticity public
 {-# COMPILE AGDA2HS CobbDouglasElasticity #-}
 
 record MalthusianRealParameters : Type where
-  constructor malthusianRealParameters
+  constructor MkMalthusianRealParameters
   field
     totalFactorProductivity : CertifiedDyadicReal
     landQuality             : CertifiedDyadicReal
@@ -515,7 +515,7 @@ open MalthusianRealParameters public
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
 
 record MalthusianRealFrame : Type where
-  constructor malthusianRealFrame
+  constructor MkMalthusianRealFrame
   field
     outputPerWorker : CertifiedDyadicReal
     realWage        : CertifiedDyadicReal
@@ -550,7 +550,7 @@ they erase from extracted Haskell.
 -}
 
 record LabourAccount : Type where
-  constructor mkLabourAccount
+  constructor MkLabourAccount
   field
     workers             : Nat
     hoursPerWorker      : DyadicRational
@@ -612,7 +612,7 @@ outputPerWorkerUpper frame precision =
 {-# COMPILE AGDA2HS outputPerWorkerUpper #-}
 
 record Economy : Type where
-  constructor mkEconomy
+  constructor MkEconomy
   field
     population               : Nat
     labour                   : LabourAccount
@@ -678,7 +678,7 @@ record PeriodFlow
     (@0 state : Economy)
     (@0 frame : MalthusianRealFrame)
     (@0 precision : Nat) : Type where
-  constructor mkPeriodFlow
+  constructor MkPeriodFlow
   field
     births            : Nat
     deaths            : Nat
@@ -754,7 +754,7 @@ advanceEconomy :
   PeriodFlow state frame precision →
   Economy
 advanceEconomy state frame precision flow =
-  mkEconomy
+  MkEconomy
     (populationAfter state flow)
     (nextLabour flow)
     (foodStockAfter state flow)
@@ -767,7 +767,7 @@ advanceEconomy state frame precision flow =
     (subsistenceNonnegative state)
 
 record StructuralPressure : Type where
-  constructor mkStructuralPressure
+  constructor MkStructuralPressure
   field
     unusedLabourCapacity : DyadicRational
     unfilledLabourDemand : DyadicRational
@@ -778,7 +778,7 @@ open StructuralPressure public
 structuralPressure :
   Economy → MalthusianRealFrame → Nat → StructuralPressure
 structuralPressure state frame precision =
-  mkStructuralPressure
+  MkStructuralPressure
     (labourSurplus (labour state))
     (labourShortage (labour state))
     (foodShortfall state frame precision)
@@ -817,7 +817,7 @@ No fixed land-slot cap replaces the Cobb-Douglas production specification.
 -}
 
 record FoodLedger : Type where
-  constructor mkFoodLedger
+  constructor MkFoodLedger
   field
     openingFood       : DyadicRational
     newFood           : DyadicRational
@@ -847,7 +847,7 @@ open FoodLedger public
 foodLedgerConserves ledger = FoodLedger.foodConservation ledger
 
 record PopulationLedger : Type where
-  constructor mkPopulationLedger
+  constructor MkPopulationLedger
   field
     openingPopulation : Nat
     birthsRecorded    : Nat
@@ -866,7 +866,7 @@ open PopulationLedger public
 populationLedgerConserves ledger = populationConservation ledger
 
 record FiscalLedger : Type where
-  constructor mkFiscalLedger
+  constructor MkFiscalLedger
   field
     openingDebt : DyadicRational
     expenditure : DyadicRational
@@ -905,7 +905,7 @@ requires a HasResult witness through Haskell.Extra.Delay.runDelay.
 -}
 
 record MalthusianModel : Type where
-  constructor malthusianModel
+  constructor MkMalthusianModel
   field
     accountingPrecision : Nat
     realParameters      : MalthusianRealParameters
@@ -953,7 +953,7 @@ firstLabourShortageWithWitness search witness =
 
 record LabourShortageOccurrence
     (search : Delay Nat ∞) : Type where
-  constructor labourShortageOccurrence
+  constructor MkLabourShortageOccurrence
   field
     shortageElapsed : Nat
     @0 shortageHasResult : HasResult shortageElapsed search
@@ -964,7 +964,7 @@ EventuallyLabourShortage model initial =
   Trunc (LabourShortageOccurrence (firstLabourShortage model initial))
 
 data MalthusianStream (@0 i : Size) : Type where
-  malthusianCons :
+  MalthusianCons :
     Economy →
     MalthusianRealFrame →
     Thunk (λ j → MalthusianStream j) i →
@@ -976,7 +976,7 @@ malthusianNext :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianNext {i = i} model state =
   let nextState = economyNext model state
-  in malthusianCons
+  in MalthusianCons
        nextState
        (realFrame model (realParameters model) nextState)
        (λ where .force {j} → malthusianNext {i = j} model nextState)
@@ -984,7 +984,7 @@ malthusianNext {i = i} model state =
 malthusianTrajectory :
   ∀ {@0 i} → MalthusianModel → Economy → MalthusianStream i
 malthusianTrajectory {i = i} model state =
-  malthusianCons
+  MalthusianCons
     state
     (realFrame model (realParameters model) state)
     (λ where .force {j} → malthusianNext {i = j} model state)
@@ -1026,7 +1026,7 @@ workersBoundedAtPositiveTime model initial n =
 
 @0 malthusianHead :
   ∀ {@0 i} → MalthusianStream i → Economy
-malthusianHead (malthusianCons current _ _) = current
+malthusianHead (MalthusianCons current _ _) = current
 
 @0 malthusianStreamHead :
   (model : MalthusianModel) (state : Economy) →
