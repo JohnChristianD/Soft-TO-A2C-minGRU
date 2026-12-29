@@ -3,24 +3,8 @@ name: Agda2HS
 on:
   push:
     branches: [main]
-    paths:
-      - 'CanonicalLearnerMonolith.agda'
-      - 'TheoremsMonolith.agda'
-      - '.agda-lib'
-      - 'flake.nix'
-      - 'flake.lock'
-      - '.ci/agda/**'
-      - '.github/workflows/agda2hs.yml'
   pull_request:
     branches: [main]
-    paths:
-      - 'CanonicalLearnerMonolith.agda'
-      - 'TheoremsMonolith.agda'
-      - '.agda-lib'
-      - 'flake.nix'
-      - 'flake.lock'
-      - '.ci/agda/**'
-      - '.github/workflows/agda2hs.yml'
   workflow_dispatch:
 
 permissions:
