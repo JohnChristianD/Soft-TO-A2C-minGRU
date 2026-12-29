@@ -21,7 +21,7 @@ A real `ℝ-d` is a pair of powersets of dyadic rationals, with six cut laws:
 5. disjointness;
 6. locatedness.
 
-The port keeps the upstream module's explicit propositional-truncation parameter and proposition-valued powerset encoding. Truncated existential witnesses use `Haskell.Extra.Refinement.∃`, whose proof field is erased. `_ℝ-d≤_` is lower-cut inclusion. Equality from mutual lower- and upper-cut inclusion uses erased function extensionality and erased propositional extensionality.
+The port keeps the upstream module's explicit propositional-truncation parameter and proposition-valued powerset encoding. Dyadics use `Haskell.Extra.Refinement.∃` for relevant numerator/exponent data with erased lowest-terms evidence. The real carrier is `Haskell.Extra.Erase` over `Haskell.Extra.Sigma`, matching the upstream dependent pair of lower/upper cuts and cut-law evidence while erasing the proof-only real value from Haskell. `_ℝ-d≤_` is lower-cut inclusion. Equality from mutual lower- and upper-cut inclusion uses erased function extensionality and erased propositional extensionality.
 
 `DyadicCutApproximation` is the runtime bridge. For an erased real cut it stores lower and upper dyadic endpoint functions, each indexed by requested precision. Its erased certificates establish lower- and upper-cut membership and an interval-width bound of at most `2⁻ⁿ`. No binary digit stream or bespoke search algorithm is introduced.
 
@@ -45,15 +45,6 @@ These are explicit proof inputs, not postulates and not fabricated proofs. The s
 
 The model supplies `realFrame` (mapping runtime parameter approximations and an economy state to an approximation frame) and `periodFlow` as explicit functions. The frame provides enclosures at any requested precision; `accountingPrecision` selects the bound used for the discrete food ledger. The module checks labour capacity, labour use, workforce bounds, food/population/fiscal ledgers, finite-time iteration, a delayed first-shortage search, and a productive infinite trajectory. It does not currently implement a certified evaluator for arbitrary Cobb–Douglas irrational powers, prove the Malthusian steady-state formula, or prove convergence to that steady state. Those claims require an evaluator and economic assumptions that are not present in the current interface.
 
-## Ternary representations
-
-TypeTopology's ternary signed-digit development and ternary Boehm development solve different computational problems.
-
-- **Signed digits** use `−1, 0, +1` sequences and provide direct real-arithmetic constructions, including negation, midpoint, and multiplication. They suit repeated arithmetic in production and demographic formulas.
-- **Boehm encodings** describe nested compact intervals through left, middle, and right refinements. They suit exact interval subdivision and constructive search over compact parameter spaces.
-
-For Malthusian calculations, signed digits are the more natural arithmetic engine. Boehm encodings are a useful separate search representation if later proofs need extrema or roots over compact parameter intervals. Neither should replace the current dyadic Dedekind-cut specification: they can be computational representations with maps and certificates into that specification.
-
 ## Agda2HS import and option audit
 
 The audit uses the pinned Agda2HS base library revision above.
@@ -62,19 +53,20 @@ The only `Haskell.Prim` modules outside the current `Haskell.Prelude` import clo
 
 Within the imported `Haskell.Prim` modules, the numeric modules `Floating`, `Fractional`, `Int`, `Integral`, `Num`, `Real`, `RealFloat`, and `RealFrac` use `--no-auto-inline`; this option is not infective. `Haskell.Prim.Thunk` uses `--sized-types`; that is not infective either. The Agda 2.9 infective-option list includes `--erasure`, `--erased-funext`, `--erased-propext`, and `--erased-quotients`. Their presence in a source file's own `OPTIONS` pragma is therefore a deliberate local choice. See the [Agda 2.9 option documentation](https://agda.readthedocs.io/en/v2.9.0/language/pragmas.html#options).
 
-Current file-local options:
+Current file-local options, mirrored from `CanonicalLearnerMonolith.agda`:
 
 ```agda
 --erasure
 --no-projection-like
+--prop
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---erased-funext
 --erased-propext
+--erased-funext
 ```
 
-The module does not import Reflection, does not use a set quotient, and does not disable termination checking. `--no-positivity-check` only disables positivity checking; it is not `--no-termination-check`.
+The module does not import Reflection, does not use a set quotient, and does not disable termination checking. Both Agda2HS modules publicly import `Agda.Builtin.Erased.Funext`; only Malthusian cut equality calls it. `--no-positivity-check` only disables positivity checking; it is not `--no-termination-check`.
 
 ## References
 

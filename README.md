@@ -22,14 +22,13 @@ The Agda module imports the Prelude with `open import Haskell.Prelude public hid
 Q28.36 `Int` with `Integer` intermediates.
 
 `Haskell.Prim.Thunk` is the runtime delayed-tail representation used by the sized Malthusian
-economy stream; it is not itself a bisimulation proof. The Malthusian module represents reals as
-TypeTopology-style Dedekind cuts over canonical dyadic rationals. It does not define a binary-digit
-observer or a set quotient. It explicitly imports `Agda.Builtin.Erased.Funext` and
-`Agda.Builtin.Erased.Propext` for equality of proposition-valued powersets and extensional equality
-of cuts. This file uses neither `--erased-quotients` nor the quotient operator `_/_`; Prelude's
-`Haskell.Prim.Fractional._/_` remains the numeric division operator. If a quotient is needed in a
-future representation, Agda 2.9.0 provides `Agda.Builtin.Erased.Quotient`, but it does not replace
-the function-extensionality step for the current upstream cut-pair representation.
+economy stream; it is not itself a bisimulation proof. Malthusian uses one real representation:
+TypeTopology-style Dedekind cuts over canonical dyadic rationals, with precision-indexed dyadic
+endpoint enclosures for executable accounting. Both Agda2HS modules publicly import
+`Agda.Builtin.Erased.Funext` and `Agda.Builtin.Erased.Propext`; Malthusian cut equality uses both,
+while Canonical Learner re-exports Funext without using it. Neither module imports
+`Agda.Builtin.Erased.Quotient` or enables `--erased-quotients`. The Prelude's
+`Haskell.Prim.Fractional._/_` remains the numeric division operator.
 
 The learner stores scalar state in Agda2HS `Haskell.Prelude.Int`, which extracts as native signed machine
 `Int`. Fractional learner values use this native `Int` as a Q28.36 carrier: Q28.36 is an

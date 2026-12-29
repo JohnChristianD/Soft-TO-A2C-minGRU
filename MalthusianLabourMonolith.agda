@@ -10,11 +10,12 @@ are explicit erased arguments, not postulates.
 {-# OPTIONS
 --erasure
 --no-projection-like
+--prop
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---erased-funext
 --erased-propext
+--erased-funext
 #-}
 
 module MalthusianLabourMonolith where
@@ -23,6 +24,8 @@ open import Haskell.Prelude public hiding (Double)
 open import Haskell.Prim using (eqNat; monusNat)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
+open import Haskell.Extra.Erase public
+import Haskell.Extra.Sigma as HΣ
 open import Agda.Builtin.Erased.Funext public
 open import Agda.Builtin.Erased.Propext public
 open import Haskell.Extra.Dec public
@@ -37,17 +40,18 @@ I. CANONICAL DYADS AND DEDEKIND REALS
 ==============================================================================
 
 DyadicRational is TypeTopology's lowest-terms integer-over-power-of-two
-carrier. ℝ-d is the lower/upper-cut real with TypeTopology's six cut laws.
-Powersets are Ω-valued; truncated existentials and located disjunctions use
-the explicit PropTruncation parameter, as in TypeTopology UF.Powerset and
-UF.PropTrunc.
+carrier, represented by Haskell.Extra.Refinement.∃. ℝ-d is the single
+Malthusian real representation: TypeTopology's lower/upper Dedekind cuts,
+represented by Haskell.Extra.Erase over Haskell.Extra.Sigma. Powersets are
+Ω-valued; truncated existentials and located disjunctions use the explicit
+PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 -}
 
 {-
-Agda2HS v1.5 cannot pattern-match on runtime Nat constructors in extracted
-Haskell. The dyadic normalizer therefore decides zero through Extra.Dec and
-uses Extra.Nat.predNat for each nonzero exponent step. Powers of two use
-Prelude replicateNat/product; finite iteration uses Prelude foldl.
+Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
+decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
+exponent step. Powers of two use Prelude replicateNat/product; finite
+iteration uses Prelude foldl.
 -}
 
 @0 natZeroIsTrue :
@@ -87,20 +91,21 @@ integerOdd value = snd (divMod value 2) == 1
 
 {-# COMPILE AGDA2HS integerOdd #-}
 
-record DyadicRational : Type where
-  no-eta-equality
-  constructor MkDyadicRational
-  field
-    dyadicNumeratorValue : Integer
-    denominatorPower    : Nat
-    @0 lowestTerms :
-      Either
-        (IsTrue (eqNat denominatorPower zero))
-        (IsFalse (eqNat denominatorPower zero) ×
-         IsTrue (integerOdd dyadicNumeratorValue))
-open DyadicRational public
+lowestTerms : Integer → Nat → Set
+lowestTerms numerator exponent =
+  Either
+    (IsTrue (eqNat exponent zero))
+    (IsFalse (eqNat exponent zero) × IsTrue (integerOdd numerator))
 
-{-# COMPILE AGDA2HS DyadicRational #-}
+DyadicRational : Type
+DyadicRational =
+  ∃ (Integer × Nat) (λ pair → lowestTerms (fst pair) (snd pair))
+
+dyadicNumeratorValue : DyadicRational → Integer
+dyadicNumeratorValue = fst ∘ value
+
+denominatorPower : DyadicRational → Nat
+denominatorPower = snd ∘ value
 
 pow2Natural : Nat → Integer
 pow2Natural count = product (replicateNat count 2)
@@ -124,12 +129,11 @@ normaliseDyadic : Integer → Nat → DyadicRational
 normaliseDyadic numerator exponent
   with natZeroDec exponent
 ... | True ⟨ refl ⟩ =
-  MkDyadicRational numerator zero (Left IsTrue.itsTrue)
+  (numerator , zero) ⟨ Left IsTrue.itsTrue ⟩
 ... | False ⟨ nonzero ⟩
   with integerOddDec numerator
 ... | True ⟨ oddValue ⟩ =
-  MkDyadicRational numerator exponent
-    (Right (natNonzeroFromNotEqual nonzero , oddValue))
+  (numerator , exponent) ⟨ Right (natNonzeroFromNotEqual nonzero , oddValue) ⟩
 ... | False ⟨ _ ⟩
   with predNat exponent nonzero
 ... | predecessor ⟨ refl ⟩ =
@@ -457,19 +461,23 @@ isCut-is-prop pt L R
      | isPropLocated pt L R lc lc'
 ... | refl | refl | refl | refl | refl | refl = refl
 
-record ℝ-d (@0 pt : PropTruncation) : Set₁ where
-  constructor Mkℝ-d
-  field
-    @0 lowerCutData : Powerset DyadicRational
-    @0 upperCutData : Powerset DyadicRational
-    @0 realIsCut : isCut pt lowerCutData upperCutData
-open ℝ-d public
+ℝ-d : (@0 pt : PropTruncation) → Set₁
+ℝ-d pt =
+  Erase
+    (HΣ.Σ
+      (Powerset DyadicRational × Powerset DyadicRational)
+      (λ cuts → isCut pt (fst cuts) (snd cuts)))
 
 lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
-lower-cut-of = lowerCutData
+lower-cut-of (Erased (HΣ._,_ (L , R) _)) = L
 
 upper-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
-upper-cut-of = upperCutData
+upper-cut-of (Erased (HΣ._,_ (L , R) _)) = R
+
+realIsCut :
+  {@0 pt : PropTruncation} (x : ℝ-d pt) →
+  isCut pt (lower-cut-of x) (upper-cut-of x)
+realIsCut (Erased (HΣ._,_ (L , R) cut)) = cut
 
 in-lower-cut :
   {@0 pt : PropTruncation} →
@@ -553,7 +561,7 @@ same-cuts-gives-equality :
   ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
   x ≡ y
 same-cuts-gives-equality {pt = pt}
-  (Mkℝ-d Lx Rx cx) (Mkℝ-d Ly Ry cy) lowerForward lowerBackward
+  (Erased (HΣ._,_ (Lx , Rx) cx)) (Erased (HΣ._,_ (Ly , Ry) cy)) lowerForward lowerBackward
   upperForward upperBackward
   with subset-extensionality lowerForward lowerBackward
      | subset-extensionality upperForward upperBackward
@@ -575,7 +583,7 @@ negationUpper x q = in-lower-cut (dyadicNegate q) x
   (@0 closure : isCut pt (negationLower x) (negationUpper x)) →
   ℝ-d pt
 ℝd- x closure =
-  Mkℝ-d (negationLower x) (negationUpper x) closure
+  Erased (HΣ._,_ (negationLower x , negationUpper x) closure)
 
 additionLower :
   {@0 pt : PropTruncation} →
@@ -601,7 +609,7 @@ _ℝd+_ :
   (@0 closure : isCut pt (additionLower x y) (additionUpper x y)) →
   ℝ-d pt
 _ℝd+_ x y closure =
-  Mkℝ-d (additionLower x y) (additionUpper x y) closure
+  Erased (HΣ._,_ (additionLower x y , additionUpper x y) closure)
 
 dyadicLowerCut : DyadicRational → Powerset DyadicRational
 dyadicLowerCut x p = isTrueΩ (dyadicLessEqual p x)
@@ -615,7 +623,7 @@ dyadicUpperCut x q = isTrueΩ (dyadicLessEqual x q)
   (@0 closure : isCut pt (dyadicLowerCut x) (dyadicUpperCut x)) →
   ℝ-d pt
 ℤ[1/2]-to-ℝ-d x closure =
-  Mkℝ-d (dyadicLowerCut x) (dyadicUpperCut x) closure
+  Erased (HΣ._,_ (dyadicLowerCut x , dyadicUpperCut x) closure)
 
 {-
 A runtime approximation is a precision-indexed pair of dyadic endpoints.

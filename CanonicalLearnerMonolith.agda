@@ -6,7 +6,7 @@
 --no-fast-reduce
 --no-positivity-check
 --erased-propext
---erased-quotients
+--erased-funext
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -17,8 +17,8 @@ open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
+open import Agda.Builtin.Erased.Funext public
 open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Quotient public hiding (_/_; set)
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
@@ -95,22 +95,9 @@ data NatRangeStream : (@0 count : Nat) → Set where
 {-# COMPILE AGDA2HS NatRangeStream #-}
 
 
--- Agda2HS rejects zero and suc constructor patterns, so the spine is
--- built from an explicit marker list: the list recursion is structural,
--- the erased count tag is the list's actual lengthNat (definitionally
--- equal to the requested count at runtime), and the constructors keep
--- their index refinement so every existing fold still passes the
--- termination checker. The delayed tail keeps runtime laziness identical
--- to the previous constructor-driven recursion.
-{-# TERMINATING #-}
-rangeListFromInteger : Integer → List Bool
-rangeListFromInteger magnitude =
-  if magnitude == 0
-  then []
-  else True ∷ rangeListFromInteger (magnitude - 1)
-
+-- Prelude supplies finite Nat replication; Thunk is retained for delayed scans.
 rangeList : Nat → List Bool
-rangeList count = rangeListFromInteger (toInteger count)
+rangeList count = replicateNat count True
 
 rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
@@ -118,7 +105,6 @@ rangeStreamFromList (marker ∷ rest) =
   NatRangeYield
     (Haskell.Prim.Thunk.delay (λ { j } → rangeStreamFromList rest))
 
-{-# COMPILE AGDA2HS rangeListFromInteger #-}
 {-# COMPILE AGDA2HS rangeList #-}
 {-# COMPILE AGDA2HS rangeStreamFromList #-}
 
@@ -135,15 +121,8 @@ rangeStreamFromList (marker ∷ rest) =
 -- base-library converters (unsafeIntToNat, wordToInteger, integerToWord,
 -- Integer.pos) have no Haskell counterparts and would leave dangling
 -- references in the generated code.
-integerPowerOfTwoFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer
-integerPowerOfTwoFrom NatRangeDone acc = acc
-integerPowerOfTwoFrom (NatRangeYield remaining) acc =
-  integerPowerOfTwoFrom (remaining .force) (2 * acc)
-
-integerPowerOfTwo : Nat -> Integer
-integerPowerOfTwo exponent =
-  integerPowerOfTwoFrom (rangeStreamFromList (rangeList exponent)) 1
+integerPowerOfTwo : Nat → Integer
+integerPowerOfTwo exponent = product (replicateNat exponent 2)
 
 -- Signed power of two over Integer exponents. Call sites guard the
 -- exponent to be non-negative; the zero case also covers any stray
@@ -170,7 +149,6 @@ word64ToInteger value = toInteger value
 word64FromInteger : Integer -> Word
 word64FromInteger value = fromInteger value
 
-{-# COMPILE AGDA2HS integerPowerOfTwoFrom #-}
 {-# COMPILE AGDA2HS integerPowerOfTwo #-}
 {-# COMPILE AGDA2HS integerPowerOfTwoSigned #-}
 {-# COMPILE AGDA2HS word64Modulus #-}
@@ -489,15 +467,8 @@ zeroBitsInt64 = 0
   Multiplication and division truncate toward zero. fixedDiv and fixedRatio
   require nonzero denominators. fixedSqrt maps nonpositive inputs to zero.
 -}
-integerPowerFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer → Integer
-integerPowerFrom NatRangeDone acc _ = acc
-integerPowerFrom (NatRangeYield remaining) acc base =
-  integerPowerFrom (remaining .force) (base * acc) base
-
-integerPower : Nat -> Integer -> Integer
-integerPower exponent base =
-  integerPowerFrom (rangeStreamFromList (rangeList exponent)) 1 base
+integerPower : Nat → Integer → Integer
+integerPower exponent base = product (replicateNat exponent base)
 
 integerLog2FromRange :
   ∀ {@0 count : Nat} → NatRangeStream count → Nat → Integer → Nat
@@ -518,7 +489,6 @@ integerLog2Kernel value =
 integerLog2 : Integer -> Nat
 integerLog2 = integerLog2Kernel
 
-{-# COMPILE AGDA2HS integerPowerFrom #-}
 {-# COMPILE AGDA2HS integerPower #-}
 {-# COMPILE AGDA2HS integerLog2FromFuel #-}
 {-# COMPILE AGDA2HS integerLog2FromRange #-}
