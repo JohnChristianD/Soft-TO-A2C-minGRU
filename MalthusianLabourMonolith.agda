@@ -15,7 +15,7 @@ equalities.
 --prop
 --sized-types
 --no-fast-reduce
---no-termination-check
+--no-positivity-check
 --erased-propext
 --erased-quotients
 #-}
@@ -34,7 +34,7 @@ module Refl = Agda.Builtin.Reflection
 module PublicHaskellPrelude = Haskell.Prelude
 module PublicThunk = Haskell.Prim.Thunk
 
-open import Haskell.Extra.Dec using (Dec; ifDec)
+open import Haskell.Extra.Dec using (Dec; ifDec; iDecIsTrue)
 open import Haskell.Extra.Nat using (predNat)
 open import Haskell.Extra.Refinement using (_⟨_⟩)
 
@@ -210,13 +210,18 @@ dyadicApproximation real n =
 {-# COMPILE AGDA2HS dyadicNumerator #-}
 {-# COMPILE AGDA2HS dyadicApproximation #-}
 
+@0 equalityTrans :
+  ∀ {ℓ} {A : Set ℓ} {x y z : A} →
+  x ≡ y → y ≡ z → x ≡ z
+equalityTrans refl second = second
+
 @0 binaryNumeratorStep :
   (digits : BinaryDigits ∞) (n : Nat) (accumulator : Integer) →
   binaryNumeratorFrom digits (suc n) accumulator ≡
     2 * binaryNumeratorFrom digits n accumulator +
       bitInteger (binaryDigitAt digits n)
 binaryNumeratorStep digits n accumulator =
-  trans
+  equalityTrans
     (cong snd (binaryPrefixStateSuc digits accumulator n))
     (binaryPrefixStepNumerator
       (binaryPrefixState digits accumulator n))
@@ -264,11 +269,16 @@ integerAsDyadicReal n = MkDyadicReal n (zeroDigits {i = ∞})
 
 {-# COMPILE AGDA2HS integerAsDyadicReal #-}
 
-{-
-A dyadic rational is stored as a numerator / 2^denominatorPower pair.
-Pairs need not be normalized. DyadicRationalEquivalent records equality of
-their represented values by cross-multiplication; cut membership is required
-to respect this representation equivalence.
+{- 
+The carrier is TypeTopology's canonical lowest-terms dyad:
+an integer numerator over a power of two, with exponent zero or an odd
+numerator. The proof field is erased for Agda2HS; unlike an unnormalized
+pair, every inhabitant already has the TypeTopology normal form.
+
+Arithmetic normalizes each result by repeatedly halving an even numerator
+while decreasing its denominator exponent. Thus equality is ordinary
+equality of canonical carriers; no cross-multiplication equivalence relation
+is needed. Cross-multiplication remains only in the order comparison below.
 -}
 
 record DyadicRational : Type where
@@ -276,7 +286,12 @@ record DyadicRational : Type where
   constructor MkDyadicRational
   field
     dyadicNumeratorValue : Integer
-    denominatorPower      : Nat
+    denominatorPower    : Nat
+    @0 lowestTerms :
+      Either
+        (IsTrue (denominatorPower == zero))
+        (IsFalse (denominatorPower == zero) ×
+         IsTrue (odd dyadicNumeratorValue))
 open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
@@ -291,9 +306,42 @@ pow2Natural count =
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
+integerOddDec : (value : Integer) → Dec (IsTrue (odd value))
+integerOddDec value = iDecIsTrue
+
+@0 natSuccessorNonzero : (n : Nat) → IsFalse (suc n == zero)
+natSuccessorNonzero n = IsFalse.itsFalse
+
+normaliseDyadicStep :
+  (exponent : Nat) →
+  (Integer → DyadicRational) →
+  Integer →
+  DyadicRational
+normaliseDyadicStep exponent previous value =
+  ifDec (integerOddDec value)
+    (λ {{oddValue}} →
+      MkDyadicRational value (suc exponent)
+        (Right (natSuccessorNonzero exponent , oddValue)))
+    (λ {{_}} → previous (div value 2))
+
+{-# COMPILE AGDA2HS integerOddDec #-}
+{-# COMPILE AGDA2HS normaliseDyadicStep #-}
+
+normaliseDyadic : Integer → Nat → DyadicRational
+normaliseDyadic numerator exponent =
+  natRec
+    (λ _ → Integer → DyadicRational)
+    (λ value →
+      MkDyadicRational value zero (Left IsTrue.itsTrue))
+    (λ n previous value → normaliseDyadicStep n previous value)
+    exponent
+    numerator
+
+{-# COMPILE AGDA2HS normaliseDyadic #-}
+
 dyadicAdd : DyadicRational → DyadicRational → DyadicRational
 dyadicAdd left right =
-  MkDyadicRational
+  normaliseDyadic
     (dyadicNumeratorValue left *
        pow2Natural (denominatorPower right) +
      dyadicNumeratorValue right *
@@ -302,8 +350,9 @@ dyadicAdd left right =
 
 dyadicNegate : DyadicRational → DyadicRational
 dyadicNegate value =
-  MkDyadicRational (negate (dyadicNumeratorValue value))
-                 (denominatorPower value)
+  normaliseDyadic
+    (negate (dyadicNumeratorValue value))
+    (denominatorPower value)
 
 dyadicSubtract : DyadicRational → DyadicRational → DyadicRational
 dyadicSubtract left right =
@@ -311,27 +360,18 @@ dyadicSubtract left right =
 
 dyadicMultiply : DyadicRational → DyadicRational → DyadicRational
 dyadicMultiply left right =
-  MkDyadicRational
+  normaliseDyadic
     (dyadicNumeratorValue left * dyadicNumeratorValue right)
     (denominatorPower left + denominatorPower right)
 
 dyadicHalf : DyadicRational → DyadicRational
 dyadicHalf value =
-  MkDyadicRational
+  normaliseDyadic
     (dyadicNumeratorValue value)
     (suc (denominatorPower value))
 
 dyadicFromInteger : Integer → DyadicRational
-dyadicFromInteger value = MkDyadicRational value zero
-
-@0 DyadicRationalEquivalent :
-  DyadicRational → DyadicRational → Type
-DyadicRationalEquivalent left right =
-  IsTrue
-    (dyadicNumeratorValue left *
-       pow2Natural (denominatorPower right) ==
-     dyadicNumeratorValue right *
-       pow2Natural (denominatorPower left))
+dyadicFromInteger value = normaliseDyadic value zero
 
 {-# COMPILE AGDA2HS dyadicAdd #-}
 {-# COMPILE AGDA2HS dyadicNegate #-}
@@ -368,10 +408,10 @@ dyadicLessBool left right =
 
 
 dyadicZero : DyadicRational
-dyadicZero = MkDyadicRational 0 zero
+dyadicZero = normaliseDyadic 0 zero
 
 dyadicFromNat : Nat → DyadicRational
-dyadicFromNat n = MkDyadicRational (fromNat n) zero
+dyadicFromNat n = normaliseDyadic (fromNat n) zero
 
 dyadicLessEqual : DyadicRational → DyadicRational → Bool
 dyadicLessEqual left right = not (dyadicLessBool right left)
@@ -387,15 +427,11 @@ dyadicPositivePart value =
 
 dyadicIntervalLower : DyadicInterval → DyadicRational
 dyadicIntervalLower interval =
-  MkDyadicRational
-    (lowerNumerator interval)
-    (precisionBits interval)
+  normaliseDyadic (lowerNumerator interval) (precisionBits interval)
 
 dyadicIntervalUpper : DyadicInterval → DyadicRational
 dyadicIntervalUpper interval =
-  MkDyadicRational
-    (upperNumerator interval)
-    (precisionBits interval)
+  normaliseDyadic (upperNumerator interval) (precisionBits interval)
 
 {-# COMPILE AGDA2HS dyadicLessBool #-}
 {-# COMPILE AGDA2HS dyadicIntervalLower #-}
@@ -435,12 +471,6 @@ record DyadicCut : Set₁ where
       ∀ p q → IsTrue (dyadicLessBool p q) →
         Trunc (Either (lowerCut p) (upperCut q))
 
-    @0 lowerRepresentationInvariant :
-      ∀ p q → DyadicRationalEquivalent p q →
-        lowerCut p → lowerCut q
-    @0 upperRepresentationInvariant :
-      ∀ p q → DyadicRationalEquivalent p q →
-        upperCut p → upperCut q
 open DyadicCut public
 
 record DyadicCutEquivalent
@@ -500,11 +530,6 @@ cutEquivalentFromInclusions {left} {right}
   ∀ {ℓ} {A : Set ℓ} {x y : A} →
   x ≡ y → y ≡ x
 equalitySym refl = refl
-
-@0 equalityTrans :
-  ∀ {ℓ} {A : Set ℓ} {x y z : A} →
-  x ≡ y → y ≡ z → x ≡ z
-equalityTrans refl second = second
 
 @0 cutEquivalentRefl :
   ∀ cut → DyadicCutEquivalent cut cut
@@ -841,7 +866,7 @@ record PeriodFlow
     @0 nextFoodStockNonnegative :
       IsTrue (dyadicLessEqual dyadicZero nextFoodStock)
     @0 foodConservation :
-      DyadicRationalEquivalent
+      _≡_
         (dyadicAdd nextFoodStock foodConsumption)
         (dyadicAdd (foodStock state) (foodOutput state frame precision))
 
@@ -858,7 +883,7 @@ record PeriodFlow
     @0 publicSpendingNonnegative :
       IsTrue (dyadicLessEqual dyadicZero publicSpending)
     @0 fiscalConservation :
-      DyadicRationalEquivalent
+      _≡_
         nextPublicDebt
         (dyadicSubtract
           (dyadicAdd (publicDebt state) publicSpending)
@@ -969,7 +994,7 @@ record FoodLedger : Type where
     physicalLoss      : DyadicRational
     closingFood       : DyadicRational
     @0 foodConservation :
-      DyadicRationalEquivalent
+      _≡_
         (dyadicAdd
           (dyadicAdd
             (dyadicAdd householdUse publicUse)
@@ -979,7 +1004,7 @@ record FoodLedger : Type where
 open FoodLedger public
 
 @0 foodLedgerConserves : (ledger : FoodLedger) →
-  DyadicRationalEquivalent
+  _≡_
     (dyadicAdd
       (dyadicAdd
         (dyadicAdd (householdUse ledger) (publicUse ledger))
@@ -1017,13 +1042,13 @@ record FiscalLedger : Type where
     revenue     : DyadicRational
     closingDebt : DyadicRational
     @0 fiscalConservation :
-      DyadicRationalEquivalent
+      _≡_
         closingDebt
         (dyadicSubtract (dyadicAdd openingDebt expenditure) revenue)
 open FiscalLedger public
 
 @0 fiscalLedgerConserves : (ledger : FiscalLedger) →
-  DyadicRationalEquivalent
+  _≡_
     (closingDebt ledger)
     (dyadicSubtract
       (dyadicAdd (openingDebt ledger) (expenditure ledger))
