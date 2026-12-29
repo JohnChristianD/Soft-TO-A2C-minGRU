@@ -19,12 +19,10 @@ equalities.
 --with-K
 --erased-propext
 --erased-quotients
---type-in-type
 #-}
 
 module MalthusianLabourMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Extra.Sigma public
 open import Haskell.Prim.Thunk public hiding (↑_)
@@ -336,11 +334,11 @@ dyadicIntervalUpper interval =
 {-# COMPILE AGDA2HS dyadicIntervalLower #-}
 {-# COMPILE AGDA2HS dyadicIntervalUpper #-}
 
-record DyadicCut : Type where
+record DyadicCut : Set₁ where
   constructor MkDyadicCut
   field
-    @0 lowerCut : DyadicRational → Set₁
-    @0 upperCut : DyadicRational → Set₁
+    @0 lowerCut : DyadicRational → Set
+    @0 upperCut : DyadicRational → Set
 
     @0 lowerIsProposition :
       ∀ q → (x y : lowerCut q) → x ≡ y
@@ -379,7 +377,7 @@ record DyadicCut : Type where
 open DyadicCut public
 
 record DyadicCutEquivalent
-    (left right : DyadicCut) : Type where
+    (left right : DyadicCut) : Set₁ where
   constructor MkDyadicCutEquivalent
   field
     @0 lowerEquality :
@@ -447,14 +445,14 @@ cutEquivalentTrans first second =
     (λ q → equalityTrans (lowerEquality first q) (lowerEquality second q))
     (λ q → equalityTrans (upperEquality first q) (upperEquality second q))
 
-DedekindReal : Type
+DedekindReal : Set₁
 DedekindReal =
   Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
 
 @0 realFromCut : DyadicCut → DedekindReal
 realFromCut cut = [ cut ]
 
-DedekindRealEquivalent : DedekindReal → DedekindReal → Type
+DedekindRealEquivalent : DedekindReal → DedekindReal → Set₁
 DedekindRealEquivalent = _≡_
 
 @0 realFromCutRespectsEquivalence :
@@ -465,7 +463,7 @@ realFromCutRespectsEquivalence left right equivalent =
   resp equivalent
 
 record DyadicSearchRealizes
-    (search : DyadicReal) (cut : DyadicCut) : Type where
+    (search : DyadicReal) (cut : DyadicCut) : Set₁ where
   constructor MkDyadicSearchRealizes
   field
     @0 lowerSearchSound :
@@ -497,7 +495,7 @@ record DyadicSearchRealizes
                 (dyadicIntervalUpper (dyadicApproximation search n)) q))
 open DyadicSearchRealizes public
 
-record CertifiedDyadicReal : Type where
+record CertifiedDyadicReal : Set₁ where
   constructor MkCertifiedDyadicReal
   field
     dyadicSearch : DyadicReal
@@ -535,7 +533,7 @@ open CobbDouglasElasticity public
 
 {-# COMPILE AGDA2HS CobbDouglasElasticity #-}
 
-record MalthusianRealParameters : Type where
+record MalthusianRealParameters : Set₁ where
   constructor MkMalthusianRealParameters
   field
     totalFactorProductivity : CertifiedDyadicReal
@@ -548,7 +546,7 @@ open MalthusianRealParameters public
 
 {-# COMPILE AGDA2HS MalthusianRealParameters #-}
 
-record MalthusianRealFrame : Type where
+record MalthusianRealFrame : Set₁ where
   constructor MkMalthusianRealFrame
   field
     outputPerWorker : CertifiedDyadicReal
@@ -951,7 +949,7 @@ in which labour demand exceeds capacity. The search may run forever when no shor
 requires a HasResult witness through Haskell.Extra.Delay.runDelay.
 -}
 
-record MalthusianModel : Type where
+record MalthusianModel : Set₁ where
   constructor MkMalthusianModel
   field
     accountingPrecision : Nat
@@ -1010,7 +1008,7 @@ EventuallyLabourShortage :
 EventuallyLabourShortage model initial =
   Trunc (LabourShortageOccurrence (firstLabourShortage model initial))
 
-data MalthusianStream (@0 i : Size) : Type where
+data MalthusianStream (@0 i : Size) : Set₁ where
   MalthusianCons :
     Economy →
     MalthusianRealFrame →

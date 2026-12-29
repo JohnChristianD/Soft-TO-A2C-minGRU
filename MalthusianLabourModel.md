@@ -1,9 +1,9 @@
 # Constructive Malthusian labour-capacity model
 
-**Agda module:** \`MalthusianLabourMonolith.agda\`  
-**Extraction:** Agda2HS, using the same baseline imports and file-local options as \`CanonicalLearnerMonolith.agda\`  
-**Runtime numerics:** arbitrary-precision \`Integer\` and exact dyadic rationals  
-**Infinite time:** a sized coinductive stream using \`Haskell.Prim.Thunk\`
+**Agda module:** `MalthusianLabourMonolith.agda`  
+**Extraction:** Agda2HS with standalone, file-local options; generated Haskell is checked by GHC `-O0`  
+**Runtime numerics:** arbitrary-precision `Integer` and exact dyadic rationals  
+**Infinite time:** a sized coinductive stream using `Haskell.Prim.Thunk`
 
 ## Real numbers and exact dyadic arithmetic
 
@@ -13,11 +13,11 @@ A dyadic rational is stored as
 q=\frac{m}{2^k},
 \]
 
-where \(m:\mathbb Z\) and \(k:\mathbb N\). Its representation is not normalized. \`DyadicRationalEquivalent\` compares two representations by cross-multiplying their powers-of-two denominators.
+where \(m:\mathbb Z\) and \(k:\mathbb N\). Its representation is not normalized. `DyadicRationalEquivalent` compares two representations by cross-multiplying their powers-of-two denominators.
 
-The module defines exact addition, subtraction, negation, multiplication, halving, integer embedding, comparison, and positive-part operations. The arithmetic uses Agda2HS \`Integer\`; it does not convert through \`Double\` or machine-width integers.
+The module defines exact addition, subtraction, negation, multiplication, halving, integer embedding, comparison, and positive-part operations. The arithmetic uses Agda2HS `Integer`; it does not convert through `Double` or machine-width integers.
 
-A runtime \`DyadicReal\` stores an integer part and an infinite stream of binary fractional digits. Each tail is a \`Haskell.Prim.Thunk\`. For a request at precision \(n\), the observer computes an integer numerator \(N_n\), returning the enclosing interval
+A runtime `DyadicReal` stores an integer part and an infinite stream of binary fractional digits. Each tail is a `Haskell.Prim.Thunk`. For a request at precision \(n\), the observer computes an integer numerator \(N_n\), returning the enclosing interval
 
 \[
 \left[\frac{N_n}{2^n},\frac{N_n+1}{2^n}\right].
@@ -29,24 +29,24 @@ Its width is exactly \(2^{-n}\). Prefix numerators satisfy
 N_{n+1}=2N_n+b_n,\qquad b_n\in\{0,1\}.
 \]
 
-\`binaryNumeratorStep\` and \`dyadicNumeratorRefines\` prove that recurrence. \`intervalUpperIsSuccessor\`, \`approximationHasRequestedPrecision\`, and \`binaryDigitIsBounded\` establish the interval's one-unit numerator width, requested exponent, and binary digit bound.
+`binaryNumeratorStep` and `dyadicNumeratorRefines` prove that recurrence. `intervalUpperIsSuccessor`, `approximationHasRequestedPrecision`, and `binaryDigitIsBounded` establish the interval's one-unit numerator width, requested exponent, and binary digit bound.
 
 ### Dedekind real identity
 
-The proof layer represents a real by inhabited, rounded, separated, located lower and upper cuts over dyadic rationals. The cut predicates are proof-only. A separate \`DyadicCutEquivalent\` relation states pointwise equivalence of both predicates.
+The proof layer represents a real by inhabited, rounded, separated, located lower and upper cuts over dyadic rationals. The cut predicates are proof-only. A separate `DyadicCutEquivalent` relation states pointwise equivalence of both predicates.
 
-- \`lowerCutExtensionality\` and \`upperCutExtensionality\` turn pointwise equivalence into equality of the cut predicates.
-- \`cutEquivalentRefl\`, \`cutEquivalentSym\`, and \`cutEquivalentTrans\` establish that cut equivalence is an equivalence relation.
-- \`DedekindReal\` is the erased set quotient of cuts by that relation.
-- \`realFromCutRespectsEquivalence\` proves that equivalent cuts have equal quotient representatives.
+- `cutEquivalentFromInclusions` uses erased propositional extensionality to turn mutual inclusion into equality of both cut predicates.
+- `cutEquivalentRefl`, `cutEquivalentSym`, and `cutEquivalentTrans` establish that cut equivalence is an equivalence relation.
+- `DedekindReal` is the erased set quotient of cuts by that relation.
+- `realFromCutRespectsEquivalence` proves that equivalent cuts have equal quotient representatives.
 
-The runtime observer and proof-level real are joined by \`CertifiedDyadicReal\`. Its runtime field is the \`DyadicReal\` search. Its cut and \`DyadicSearchRealizes\` certificate are erased. The certificate says that strict interval bounds imply cut membership and that every strict cut membership is eventually confirmed by a sufficiently precise interval.
+The runtime observer and proof-level real are joined by `CertifiedDyadicReal`. Its runtime field is the `DyadicReal` search. Its cut and `DyadicSearchRealizes` certificate are erased. The certificate says that strict interval bounds imply cut membership and that every strict cut membership is eventually confirmed by a sufficiently precise interval.
 
 This is the important interface: consumers request finite precision from the runtime observer; extensional identity lives in the erased cut quotient. A bare binary stream is not accepted as a certified real.
 
 ### Erased extensionality and truncation
 
-The module uses the exact options and import block from `CanonicalLearnerMonolith.agda`. It enables `--erased-propext` and `--erased-quotients`, and imports `Agda.Builtin.Reflection`, `Agda.Builtin.Erased.Propext`, and `Agda.Builtin.Erased.Quotient`. It does not enable erased function extensionality or any Cubical mode.
+The module uses `--erasure`, `--no-projection-like`, `--prop`, `--sized-types`, `--no-eta-equality`, `--no-fast-reduce`, `--with-K`, `--erased-propext`, and `--erased-quotients`. Its runtime imports are `Haskell.Prelude`, `Haskell.Extra.Sigma`, `Haskell.Prim.Thunk`, and `Haskell.Extra.Delay`; its proof interface uses erased propositional extensionality and the erased set quotient. It does not import `Agda.Builtin.Reflection` or run a reflection macro. `--erased-quotients` implies erased function extensionality in Agda 2.9, even though this file does not explicitly request `--erased-funext`.
 
 Propositional truncation is defined directly in Agda's proof-irrelevant `Prop` sort:
 
@@ -56,19 +56,19 @@ Propositional truncation is defined directly in Agda's proof-irrelevant `Prop` s
 
 The constructor `squash : A → Trunc A` embeds a witness. Prop-valued truncation restricts elimination to proposition-valued targets. This is separate from the erased set quotient used for `DedekindReal`; truncation does not use quotient elimination, impredicative resizing, or global rewriting rules.
 
-The file retains `--type-in-type` from `CanonicalLearnerMonolith`. The cut predicates live in `Set₁`, while the cut quotient is formed at the module's `Type` level under that baseline universe-resizing behavior. **That option is logically inconsistent:** Agda disables universe consistency checking under it. Erasure removes proof fields from generated Haskell, but does not make the Agda theory consistent. The direct `Prop` truncation does not depend on `--type-in-type`; `--rewriting` is not enabled.
+The Malthusian module has no reflected affine-closure audit, so it does not inherit `--type-in-type` from the learner. Lower and upper cut predicates live in `Set`; `DyadicCut`, `DyadicCutEquivalent`, `DedekindReal`, the search-realization certificate, the certified-real wrapper, model parameters, real frames, the model, and the sized stream live in `Set₁`. The quotient relation and quotient therefore remain at the same explicit universe level. These cut, extensionality, and realization fields are erased. No universe collapse or resizing axiom is used here. `CanonicalLearnerMonolith` retains `--type-in-type` for its separate reflected affine audit; `TheoremsMonolith` also has no such option.
 
 ### What the real evaluator still needs
 
-\`MalthusianRealParameters\` contains certified dyadic values for total factor productivity, land quality, subsistence income, fertility preference, and child-rearing time cost, together with a rationally encoded Cobb–Douglas elasticity.
+`MalthusianRealParameters` contains certified dyadic values for total factor productivity, land quality, subsistence income, fertility preference, and child-rearing time cost, together with a dyadic-rational Cobb–Douglas elasticity.
 
-\`MalthusianRealFrame\` contains certified dyadic values for output per worker, real wage, observed subsistence need, and children per adult. \`MalthusianModel.realFrame\` is the evaluator boundary. A caller supplies this computation and its erased realization certificate. The present module does not implement arbitrary irrational exponentiation or prove a generic Cobb–Douglas evaluator.
+`MalthusianRealFrame` contains certified dyadic values for output per worker, real wage, observed subsistence need, and children per adult. `MalthusianModel.realFrame` is the evaluator boundary. A caller supplies this computation and its erased realization certificate. The present module does not implement arbitrary irrational exponentiation or prove a generic Cobb–Douglas evaluator.
 
 The accounting layer uses the lower endpoint of the certified output-per-worker interval at the chosen precision. Multiplication by workforce size therefore gives a conservative dyadic output value. A square-root evaluator can be added using integer interval search and a root-enclosure proof; general rational powers need their own certified algorithms.
 
 ## Labour capacity and economic state
 
-\`LabourAccount\` keeps workforce count separate from time and effective labour. It stores workforce, hours per worker, skill factor, labour demand, and labour used. Hours, skill, demand, and use are exact dyadic rationals.
+`LabourAccount` keeps workforce count separate from time and effective labour. It stores workforce, hours per worker, skill factor, labour demand, and labour used. Hours, skill, demand, and use are exact dyadic rationals.
 
 Effective labour capacity is
 
@@ -82,15 +82,15 @@ The account carries erased proofs that hours, skill, demand, and use are non-neg
 U_t\leq C_t,\qquad U_t\leq D_t.
 \]
 
-\`labourCapacity\`, \`labourSurplus\`, and \`labourShortage\` compute capacity, unused capacity, and unfilled demand. Labour surplus and labour shortage are distinct quantities.
+`labourCapacity`, `labourSurplus`, and `labourShortage` compute capacity, unused capacity, and unfilled demand. Labour surplus and labour shortage are distinct quantities.
 
-The \`Economy\` stores population, labour account, food stock, per-person subsistence requirement, elite positions, incumbent elites, elite aspirants, and public debt. Food, subsistence, and debt are dyadic rationals; demographic and elite counts are natural numbers.
+The `Economy` stores population, labour account, food stock, per-person subsistence requirement, elite positions, incumbent elites, elite aspirants, and public debt. Food, subsistence, and debt are dyadic rationals; demographic and elite counts are natural numbers.
 
 The structural-pressure record keeps four components separate: unused labour capacity, unfilled labour demand, subsistence gap, and elite overhang. This is an accounting summary, not a calibrated probability of unrest.
 
 ## Precision-indexed transitions and accounting
 
-\`PeriodFlow state frame precision\` is indexed by the exact opening state, certified real frame, and accounting precision. It supplies births, deaths, workforce entries and exits, next labour account, food consumption and closing food stock, elite admissions and exits, public revenue and spending, and closing public debt.
+`PeriodFlow state frame precision` is indexed by the exact opening state, certified real frame, and accounting precision. It supplies births, deaths, workforce entries and exits, next labour account, food consumption and closing food stock, elite admissions and exits, public revenue and spending, and closing public debt.
 
 The transition carries erased certificates for the following constraints.
 
@@ -100,7 +100,7 @@ The transition carries erased certificates for the following constraints.
 W_{t+1}+X^W_t=W_t+E^W_t
 \]
 
-and is bounded by next population. \`workersBoundedAfterStep\` and \`workersBoundedAtPositiveTime\` establish the population bound for one step and every finite horizon.
+and is bounded by next population. `workersBoundedAfterStep` and `workersBoundedAtPositiveTime` establish the population bound for one step and every finite horizon.
 
 **Food.** The opening food stock plus output equals consumption plus closing stock:
 
@@ -108,7 +108,7 @@ and is bounded by next population. \`workersBoundedAfterStep\` and \`workersBoun
 Q_t+Y_t=C^F_t+Q_{t+1}.
 \]
 
-The flow supplies non-negativity proofs for consumption and closing food stock, along with a \`DyadicRationalEquivalent\` witness for this identity.
+The flow supplies non-negativity proofs for consumption and closing food stock, along with a `DyadicRationalEquivalent` witness for this identity.
 
 **Public finance.** Public revenue and spending are non-negative, and the closing debt is certified equal to
 
@@ -118,7 +118,7 @@ B_{t+1}=B_t+G_t-T_t.
 
 **Elite turnover.** Elite exits cannot exceed the incumbent aspirants plus new admissions.
 
-The current transition uses these witnesses directly. It does not silently clamp an overdrawn natural-number or food account and then claim conservation. The standalone \`FoodLedger\`, \`PopulationLedger\`, and \`FiscalLedger\` records remain available as simpler independent accounting certificates; their theorem functions project their stored witnesses.
+The current transition uses these witnesses directly. It does not silently clamp an overdrawn natural-number or food account and then claim conservation. The standalone `FoodLedger`, `PopulationLedger`, and `FiscalLedger` records remain available as simpler independent accounting certificates; their theorem functions project their stored witnesses.
 
 ## Malthusian dynamics and household response
 
@@ -162,19 +162,19 @@ The parameter and frame records include fertility preference, child-rearing time
 
 ## Coinductive time and partial event search
 
-\`MalthusianStream\` stores the current economy, current real frame, and a delayed tail. \`malthusianTrajectory\` computes the first frame immediately and evaluates each later frame only when the tail is forced. This represents an on-demand infinite trajectory; it does not prove convergence or stationarity.
+`MalthusianStream` stores the current economy, current real frame, and a delayed tail. `malthusianTrajectory` computes the first frame immediately and evaluates each later frame only when the tail is forced. This represents an on-demand infinite trajectory; it does not prove convergence or stationarity.
 
-\``Haskell.Extra.Delay` has a separate role. `firstLabourShortage` searches for the first period with positive unfilled labour demand. It returns `now` when a shortage is found and `later` when another transition must be observed. The search can continue forever if no shortage occurs. `firstLabourShortageWithWitness` extracts its index only when supplied an erased `HasResult` witness. `LabourShortageOccurrence` stores the elapsed index as a relevant field and the result witness as an erased field; `EventuallyLabourShortage` truncates that record in `Prop`.
+`Haskell.Extra.Delay` has a separate role. `firstLabourShortage` searches for the first period with positive unfilled labour demand. It returns `now` when a shortage is found and `later` when another transition must be observed. The search can continue forever if no shortage occurs. `firstLabourShortageWithWitness` extracts its index only when supplied an erased `HasResult` witness. `LabourShortageOccurrence` stores the elapsed index as a relevant field and the result witness as an erased field; `EventuallyLabourShortage` truncates that record in `Prop`.
 
 The distinction is precise:
 
-- \`Thunk\` represents a productive tail of an infinite trajectory.
-- \`Delay\` represents a computation that may return after an unknown finite number of steps, or may never return.
-- \`HasResult\` witnesses actual termination of a delayed search.
+- `Thunk` represents a productive tail of an infinite trajectory.
+- `Delay` represents a computation that may return after an unknown finite number of steps, or may never return.
+- `HasResult` witnesses actual termination of a delayed search.
 
-Streamly's fused \`Stream\` is a state machine with \`Yield\`, \`Skip\`, and \`Stop\` steps, designed for fused pipelines. \`StreamK\` is continuation-passing and is closer in control shape to a deferred producer tail. Neither is the sized coinductive value expected by the Agda2HS base library. \`Thunk\` and \`Delay\` therefore serve distinct purposes here.
+Streamly's fused `Stream` is a state machine with `Yield`, `Skip`, and `Stop` steps, designed for fused pipelines. `StreamK` is continuation-passing and is closer in control shape to a deferred producer tail. Neither is the sized coinductive value expected by the Agda2HS base library. `Thunk` and `Delay` therefore serve distinct purposes here.
 
-The source retains \`--sized-types\` and \`Haskell.Prim.Thunk\`, matching \`CanonicalLearnerMonolith\`. Switching to \`--guardedness\` would change the recursion discipline and leave the pinned Agda2HS sized-\`Thunk\` interface.
+The source retains `--sized-types` and `Haskell.Prim.Thunk`, matching `CanonicalLearnerMonolith`. Switching to `--guardedness` would change the recursion discipline and leave the pinned Agda2HS sized-`Thunk` interface.
 
 ## Reference developments
 
@@ -191,7 +191,7 @@ The impredicative and rewriting-based proposition encodings are useful alternati
 
 ### Econlib MarkovStationary and accounting
 
-Econlib's \`MarkovStationary.lean\` constructs a two-state i.i.d.-uniform Markov exchange economy. Its uniform stationary functional supports proofs of aggregate accounting, household optimality, market clearing, and a stationary Walrasian equilibrium.
+Econlib's `MarkovStationary.lean` constructs a two-state i.i.d.-uniform Markov exchange economy. Its uniform stationary functional supports proofs of aggregate accounting, household optimality, market clearing, and a stationary Walrasian equilibrium.
 
 The surrounding Econlib files separate finite-support shock kernels, stationary aggregation, Markov transitions, and aggregate resource identities. This module borrows that separation between transition, accounting, and stationary theory. It does not yet implement a finite-support Markov kernel, stationary distribution, stationary functional, or market-clearing theorem.
 
@@ -219,28 +219,28 @@ Ashraf and Galor's paper is the source for the household and steady-state equati
 
 | Declaration | Claim |
 |---|---|
-| \`binaryNumeratorStep\` | One more binary digit updates the prefix numerator by \(N_{n+1}=2N_n+b_n\). |
-| \`dyadicNumeratorRefines\` | The prefix recurrence holds for every \`DyadicReal\`. |
-| \`intervalUpperIsSuccessor\` | The interval upper numerator is one above its lower numerator. |
-| \`approximationHasRequestedPrecision\` | The interval carries the requested precision exponent. |
-| \`Trunc-is-proposition\` | The erased set quotient has proof-irrelevant inhabitants. |
-| \`cutEquivalentRefl\`, \`cutEquivalentSym\`, \`cutEquivalentTrans\` | Extensional cut equivalence is reflexive, symmetric, and transitive. |
-| \`lowerCutExtensionality\`, \`upperCutExtensionality\` | Pointwise equivalence gives equality of lower and upper predicates. |
-| \`realFromCutRespectsEquivalence\` | Equivalent cuts have equal quotient representatives. |
-| \`labourUseIsBounded\` | Used labour does not exceed dyadic labour capacity. |
-| \`workersBoundedAfterStep\` | The next workforce does not exceed next population. |
-| \`workersBoundedAtPositiveTime\` | The workforce bound holds at every positive finite horizon. |
-| \`EventuallyLabourShortageIsProposition\` | Eventual labour shortage is proof-irrelevant. |
-| \`malthusianStreamHead\` | The first observed economy is the initial economy. |
-| \`foodLedgerConserves\`, \`populationLedgerConserves\`, \`fiscalLedgerConserves\` | Independent ledger records satisfy their stored conservation witnesses. |
+| `binaryNumeratorStep` | One more binary digit updates the prefix numerator by \(N_{n+1}=2N_n+b_n\). |
+| `dyadicNumeratorRefines` | The prefix recurrence holds for every `DyadicReal`. |
+| `intervalUpperIsSuccessor` | The interval upper numerator is one above its lower numerator. |
+| `approximationHasRequestedPrecision` | The interval carries the requested precision exponent. |
+| `binaryDigitIsBounded` | Every observed binary digit is either zero or one. |
+| `cutEquivalentRefl`, `cutEquivalentSym`, `cutEquivalentTrans` | Extensional cut equivalence is reflexive, symmetric, and transitive. |
+| `cutEquivalentFromInclusions` | Mutual lower- and upper-cut inclusion yields pointwise predicate equality using erased `propext`. |
+| `realFromCutRespectsEquivalence` | Equivalent cuts have equal quotient representatives. |
+| `labourUseIsBounded` | Used labour does not exceed dyadic labour capacity. |
+| `workersBoundedAfterStep` | The next workforce does not exceed next population. |
+| `workersBoundedAtPositiveTime` | The workforce bound holds at every positive finite horizon. |
+| `economyAtNext` | Finite iteration commutes with one economy transition. |
+| `malthusianStreamHead` | The first observed economy is the initial economy. |
+| `foodLedgerConserves`, `populationLedgerConserves`, `fiscalLedgerConserves` | Independent ledger records satisfy their stored conservation witnesses. |
 
-The \`PeriodFlow\` record also carries the erased workforce, food, and fiscal certificates used by \`advanceEconomy\`. The module does not yet prove a generic Cobb–Douglas evaluator, Malthusian steady-state convergence, stationary-distribution existence or uniqueness, market clearing, or political-instability predictions.
+`EventuallyLabourShortage` is directly `Prop`-valued, so no separate proposition-proof theorem is declared. The `PeriodFlow` record also carries the erased workforce, food, and fiscal certificates used by `advanceEconomy`. The module does not yet prove a generic Cobb–Douglas evaluator, Malthusian steady-state convergence, stationary-distribution existence or uniqueness, market clearing, or political-instability predictions.
 
 ## Remaining work
 
-1. Prove algebraic laws for \`DyadicRationalEquivalent\`, including compatibility with addition, subtraction, and multiplication.
+1. Prove algebraic laws for `DyadicRationalEquivalent`, including compatibility with addition, subtraction, and multiplication.
 2. Implement certified integer interval evaluators for square roots and selected rational powers.
 3. Prove the Cobb–Douglas output and real-wage enclosures from those evaluator certificates.
-4. Connect the household fertility and child-time equations to a concrete \`periodFlow\` policy.
+4. Connect the household fertility and child-time equations to a concrete `periodFlow` policy.
 5. Add finite-support shocks and a dyadic stationary-functional interface before claiming stationary equilibrium.
 6. Prove the Brown steady-state characterization under explicit positive parameter assumptions. Prove convergence separately with a constructive modulus.
