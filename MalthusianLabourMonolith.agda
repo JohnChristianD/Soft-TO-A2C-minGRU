@@ -345,8 +345,6 @@ Exists :
   {A : Set} → @0 (P : @0 A → Set) → Set
 Exists pt {A} P = Trunc pt (∃ A P)
 
-infixr -1 Exists
-
 truncatedOr : PropTruncation → Set → Set → Set
 truncatedOr pt P Q = Trunc pt (Either P Q)
 
