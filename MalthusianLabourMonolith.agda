@@ -268,211 +268,253 @@ dyadicPositivePart value =
 {-# COMPILE AGDA2HS dyadicLessEqual #-}
 {-# COMPILE AGDA2HS dyadicPositivePart #-}
 
-dyadicIntervalLower : DyadicInterval → DyadicRational
-dyadicIntervalLower interval =
-  normaliseDyadic (lowerNumerator interval) (precisionBits interval)
-
-dyadicIntervalUpper : DyadicInterval → DyadicRational
-dyadicIntervalUpper interval =
-  normaliseDyadic (upperNumerator interval) (precisionBits interval)
-
-{-# COMPILE AGDA2HS dyadicLessBool #-}
-{-# COMPILE AGDA2HS dyadicIntervalLower #-}
-{-# COMPILE AGDA2HS dyadicIntervalUpper #-}
-
-record DyadicCut : Set₁ where
-  constructor MkDyadicCut
-  field
-    @0 lowerCut : DyadicRational → Set
-    @0 upperCut : DyadicRational → Set
-
-    @0 lowerIsProposition :
-      ∀ q → (x y : lowerCut q) → x ≡ y
-    @0 upperIsProposition :
-      ∀ q → (x y : upperCut q) → x ≡ y
-
-    @0 lowerInhabited :
-      Trunc (Σ[ q ∈ DyadicRational ] lowerCut q)
-    @0 upperInhabited :
-      Trunc (Σ[ q ∈ DyadicRational ] upperCut q)
-
-    @0 lowerRounded :
-      ∀ q → lowerCut q →
-        Trunc
-          (Σ[ p ∈ DyadicRational ]
-            (IsTrue (dyadicLessBool q p) × lowerCut p))
-    @0 upperRounded :
-      ∀ q → upperCut q →
-        Trunc
-          (Σ[ p ∈ DyadicRational ]
-            (IsTrue (dyadicLessBool p q) × upperCut p))
-
-    @0 cutsSeparated :
-      ∀ p q → lowerCut p → upperCut q →
-        IsTrue (dyadicLessBool p q)
-    @0 cutsLocated :
-      ∀ p q → IsTrue (dyadicLessBool p q) →
-        Trunc (Either (lowerCut p) (upperCut q))
-
-open DyadicCut public
-
-record DyadicCutEquivalent
-    (left right : DyadicCut) : Set₁ where
-  constructor MkDyadicCutEquivalent
-  field
-    @0 lowerEquality :
-      ∀ q → lowerCut left q ≡ lowerCut right q
-    @0 upperEquality :
-      ∀ q → upperCut left q ≡ upperCut right q
-open DyadicCutEquivalent public
-
 {-
-This is TypeTopology's lower-cut inclusion order on Dedekind cuts. Mutual
-lower and upper inclusions yield equality of the two cut predicates by
-propositional extensionality, as in same-cuts-gives-equality.
+==============================================================================
+I.b. DEDEKIND REALS FROM DYADIC CUTS
+==============================================================================
+
+This is a direct Agda2HS port of the definitions in
+TWA.Thesis.AndrewSneap.DyadicReals.  Agda's Prop sort supplies the
+proof-irrelevant powerset values and propositional truncation.  The three
+upstream unfinished cut-closure proofs remain explicit erased arguments:
+negation, addition, and embedding of a dyadic rational.
 -}
-@0 DyadicCutLe : DyadicCut → DyadicCut → Set
-DyadicCutLe left right =
-  ∀ q → lowerCut left q → lowerCut right q
 
-@0 dyadicCutLeRefl : ∀ cut → DyadicCutLe cut cut
-dyadicCutLeRefl cut q member = member
+Powerset : Set → Set₁
+Powerset A = A → Prop
 
-@0 dyadicCutLeTrans :
-  ∀ {left middle right} →
-  DyadicCutLe left middle →
-  DyadicCutLe middle right →
-  DyadicCutLe left right
-dyadicCutLeTrans first second q member =
+_∈_ : {A : Set} → A → Powerset A → Prop
+x ∈ P = P x
+
+_⊆_ : {A : Set} → Powerset A → Powerset A → Set₁
+P ⊆ Q = ∀ x → x ∈ P → x ∈ Q
+
+subset-extensionality :
+  {A : Set} {P Q : Powerset A} →
+  P ⊆ Q → Q ⊆ P → P ≡ Q
+subset-extensionality {P = P} {Q = Q} forward backward =
+  funext (λ x →
+    propext
+      (λ _ _ → refl)
+      (λ _ _ → refl)
+      (forward x)
+      (backward x))
+
+record _∧_ (P Q : Prop) : Prop where
+  constructor _,_
+  field
+    leftAnd  : P
+    rightAnd : Q
+open _∧_ public
+
+infixr 4 _∧_
+
+record _↔_ (P Q : Prop) : Prop where
+  constructor iff
+  field
+    forward : P → Q
+    backward : Q → P
+open _↔_ public
+
+infix 2 _↔_
+
+data _∨_ (P Q : Prop) : Prop where
+  inl : P → P ∨ Q
+  inr : Q → P ∨ Q
+
+infixr 3 _∨_
+
+data Exists {A : Set} (P : A → Prop) : Prop where
+  witness : (x : A) → P x → Exists P
+
+record Holds (A : Set) : Prop where
+  constructor hold
+  field
+    evidence : A
+open Holds public
+
+IsTrueProp : Bool → Prop
+IsTrueProp b = Holds (IsTrue b)
+
+IsEqualProp : {A : Set} → A → A → Prop
+IsEqualProp x y = Holds (x ≡ y)
+
+infix 4 _ℝd<_ _ℝd≤_
+
+_ℝd<_ _ℝd≤_ : DyadicRational → DyadicRational → Prop
+x ℝd< y = IsTrueProp (dyadicLessBool x y)
+x ℝd≤ y = IsTrueProp (dyadicLessEqual x y)
+
+inhabited-left : Powerset DyadicRational → Prop
+inhabited-left L = Exists (λ q → q ∈ L)
+
+inhabited-right : Powerset DyadicRational → Prop
+inhabited-right R = Exists (λ q → q ∈ R)
+
+rounded-left : Powerset DyadicRational → Prop
+rounded-left L =
+  (q : DyadicRational) →
+  (q ∈ L) ↔
+    Exists (λ p → (q ℝd< p) ∧ (p ∈ L))
+
+rounded-right : Powerset DyadicRational → Prop
+rounded-right R =
+  (q : DyadicRational) →
+  (q ∈ R) ↔
+    Exists (λ p → (p ℝd< q) ∧ (p ∈ R))
+
+disjoint : Powerset DyadicRational → Powerset DyadicRational → Prop
+disjoint L R =
+  (p q : DyadicRational) →
+  p ∈ L → q ∈ R → p ℝd< q
+
+located : Powerset DyadicRational → Powerset DyadicRational → Prop
+located L R =
+  (p q : DyadicRational) →
+  (p ℝd< q) → (p ∈ L ∨ q ∈ R)
+
+record isCut
+    (L R : Powerset DyadicRational) : Prop where
+  constructor MkIsCut
+  field
+    inhabitedLeft : inhabited-left L
+    inhabitedRight : inhabited-right R
+    roundedLeft : rounded-left L
+    roundedRight : rounded-right R
+    cutsDisjoint : disjoint L R
+    cutsLocated : located L R
+open isCut public
+
+record ℝ-d : Set₁ where
+  constructor Mkℝ-d
+  field
+    @0 lowerCutData : Powerset DyadicRational
+    @0 upperCutData : Powerset DyadicRational
+    @0 realIsCut : isCut lowerCutData upperCutData
+open ℝ-d public
+
+lower-cut-of : ℝ-d → Powerset DyadicRational
+lower-cut-of = lowerCutData
+
+upper-cut-of : ℝ-d → Powerset DyadicRational
+upper-cut-of = upperCutData
+
+in-lower-cut : DyadicRational → ℝ-d → Prop
+in-lower-cut q x = q ∈ lower-cut-of x
+
+in-upper-cut : DyadicRational → ℝ-d → Prop
+in-upper-cut q x = q ∈ upper-cut-of x
+
+inhabited-from-real-L : (x : ℝ-d) → inhabited-left (lower-cut-of x)
+inhabited-from-real-L x = inhabitedLeft (realIsCut x)
+
+inhabited-from-real-R : (x : ℝ-d) → inhabited-right (upper-cut-of x)
+inhabited-from-real-R x = inhabitedRight (realIsCut x)
+
+rounded-from-real-L1 :
+  (x : ℝ-d) (q : DyadicRational) →
+  in-lower-cut q x →
+  Exists (λ p → (q ℝd< p) ∧ in-lower-cut p x)
+rounded-from-real-L1 x q member =
+  forward (roundedLeft (realIsCut x) q) member
+
+rounded-from-real-L2 :
+  (x : ℝ-d) (q : DyadicRational) →
+  Exists (λ p → (q ℝd< p) ∧ in-lower-cut p x) →
+  in-lower-cut q x
+rounded-from-real-L2 x q witnessValue =
+  backward (roundedLeft (realIsCut x) q) witnessValue
+
+rounded-from-real-R1 :
+  (x : ℝ-d) (q : DyadicRational) →
+  in-upper-cut q x →
+  Exists (λ p → (p ℝd< q) ∧ in-upper-cut p x)
+rounded-from-real-R1 x q member =
+  forward (roundedRight (realIsCut x) q) member
+
+rounded-from-real-R2 :
+  (x : ℝ-d) (q : DyadicRational) →
+  Exists (λ p → (p ℝd< q) ∧ in-upper-cut p x) →
+  in-upper-cut q x
+rounded-from-real-R2 x q witnessValue =
+  backward (roundedRight (realIsCut x) q) witnessValue
+
+located-from-real :
+  (x : ℝ-d) (p q : DyadicRational) →
+  p ℝd< q →
+  (in-lower-cut p x ∨ in-upper-cut q x)
+located-from-real x p q = cutsLocated (realIsCut x) p q
+
+_ℝ-d≤_ : ℝ-d → ℝ-d → Set₁
+x ℝ-d≤ y = ∀ q → in-lower-cut q x → in-lower-cut q y
+
+@0 dyadicCutInclusionRefl : (x : ℝ-d) → x ℝ-d≤ x
+dyadicCutInclusionRefl x q member = member
+
+@0 dyadicCutInclusionTrans :
+  ∀ {x y z : ℝ-d} → x ℝ-d≤ y → y ℝ-d≤ z → x ℝ-d≤ z
+dyadicCutInclusionTrans first second q member =
   second q (first q member)
 
-@0 cutEquivalentFromInclusions :
-  ∀ {left right} →
-  DyadicCutLe left right →
-  DyadicCutLe right left →
-  (∀ q → upperCut left q → upperCut right q) →
-  (∀ q → upperCut right q → upperCut left q) →
-  DyadicCutEquivalent left right
-cutEquivalentFromInclusions {left} {right}
-  lowerForward lowerBackward upperForward upperBackward =
-  MkDyadicCutEquivalent
-    (λ q →
-      propext
-        (lowerIsProposition left q)
-        (lowerIsProposition right q)
-        (lowerForward q)
-        (lowerBackward q))
-    (λ q →
-      propext
-        (upperIsProposition left q)
-        (upperIsProposition right q)
-        (upperForward q)
-        (upperBackward q))
+same-cuts-gives-equality :
+  (x y : ℝ-d) →
+  x ℝ-d≤ y → y ℝ-d≤ x →
+  ((q : DyadicRational) → in-upper-cut q x → in-upper-cut q y) →
+  ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
+  x ≡ y
+same-cuts-gives-equality
+  (Mkℝ-d Lx Rx _) (Mkℝ-d Ly Ry _) lowerForward lowerBackward
+  upperForward upperBackward
+  with subset-extensionality lowerForward lowerBackward
+     | subset-extensionality upperForward upperBackward
+... | refl | refl = refl
 
-@0 equalitySym :
-  ∀ {ℓ} {A : Set ℓ} {x y : A} →
-  x ≡ y → y ≡ x
-equalitySym refl = refl
+negationLower : ℝ-d → Powerset DyadicRational
+negationLower x p = in-upper-cut (dyadicNegate p) x
 
-@0 cutEquivalentRefl :
-  ∀ cut → DyadicCutEquivalent cut cut
-cutEquivalentRefl cut =
-  MkDyadicCutEquivalent
-    (λ q → refl)
-    (λ q → refl)
+negationUpper : ℝ-d → Powerset DyadicRational
+negationUpper x q = in-lower-cut (dyadicNegate q) x
 
-@0 cutEquivalentSym :
-  ∀ {left right} →
-  DyadicCutEquivalent left right →
-  DyadicCutEquivalent right left
-cutEquivalentSym equivalent =
-  MkDyadicCutEquivalent
-    (λ q → equalitySym (lowerEquality equivalent q))
-    (λ q → equalitySym (upperEquality equivalent q))
+ℝd- :
+  (x : ℝ-d) →
+  (@0 closure : isCut (negationLower x) (negationUpper x)) →
+  ℝ-d
+ℝd- x closure =
+  Mkℝ-d (negationLower x) (negationUpper x) closure
 
-@0 cutEquivalentTrans :
-  ∀ {left middle right} →
-  DyadicCutEquivalent left middle →
-  DyadicCutEquivalent middle right →
-  DyadicCutEquivalent left right
-cutEquivalentTrans first second =
-  MkDyadicCutEquivalent
-    (λ q → equalityTrans (lowerEquality first q) (lowerEquality second q))
-    (λ q → equalityTrans (upperEquality first q) (upperEquality second q))
+additionLower : ℝ-d → ℝ-d → Powerset DyadicRational
+additionLower x y p =
+  Exists (λ pair →
+    (in-lower-cut (fst pair) x) ∧
+    ((in-lower-cut (snd pair) y) ∧
+     IsEqualProp p (dyadicAdd (fst pair) (snd pair)))
 
-DedekindReal : Set₁
-DedekindReal =
-  Agda.Builtin.Erased.Quotient._/_ DyadicCut DyadicCutEquivalent
+additionUpper : ℝ-d → ℝ-d → Powerset DyadicRational
+additionUpper x y q =
+  Exists (λ pair →
+    (in-upper-cut (fst pair) x) ∧
+    ((in-upper-cut (snd pair) y) ∧
+     IsEqualProp q (dyadicAdd (fst pair) (snd pair)))
 
-@0 realFromCut : DyadicCut → DedekindReal
-realFromCut cut = [ cut ]
+_ℝd+_ :
+  (x y : ℝ-d) →
+  (@0 closure : isCut (additionLower x y) (additionUpper x y)) →
+  ℝ-d
+_ℝd+_ x y closure =
+  Mkℝ-d (additionLower x y) (additionUpper x y) closure
 
-DedekindRealEquivalent : DedekindReal → DedekindReal → Set₁
-DedekindRealEquivalent = _≡_
+dyadicLowerCut : DyadicRational → Powerset DyadicRational
+dyadicLowerCut x p = IsTrueProp (dyadicLessEqual p x)
 
-@0 realFromCutRespectsEquivalence :
-  ∀ left right →
-  DyadicCutEquivalent left right →
-  DedekindRealEquivalent (realFromCut left) (realFromCut right)
-realFromCutRespectsEquivalence left right equivalent =
-  resp equivalent
+dyadicUpperCut : DyadicRational → Powerset DyadicRational
+dyadicUpperCut x q = IsTrueProp (dyadicLessEqual x q)
 
-record DyadicSearchRealizes
-    (search : DyadicReal) (cut : DyadicCut) : Set₁ where
-  constructor MkDyadicSearchRealizes
-  field
-    @0 lowerSearchSound :
-      ∀ q n →
-        IsTrue
-          (dyadicLessBool q
-            (dyadicIntervalLower (dyadicApproximation search n))) →
-        lowerCut cut q
-    @0 lowerSearchComplete :
-      ∀ q → lowerCut cut q →
-        Trunc
-          (Σ[ n ∈ Nat ]
-            IsTrue
-              (dyadicLessBool q
-                (dyadicIntervalLower (dyadicApproximation search n))))
-
-    @0 upperSearchSound :
-      ∀ q n →
-        IsTrue
-          (dyadicLessBool
-            (dyadicIntervalUpper (dyadicApproximation search n)) q) →
-        upperCut cut q
-    @0 upperSearchComplete :
-      ∀ q → upperCut cut q →
-        Trunc
-          (Σ[ n ∈ Nat ]
-            IsTrue
-              (dyadicLessBool
-                (dyadicIntervalUpper (dyadicApproximation search n)) q))
-open DyadicSearchRealizes public
-
-record CertifiedDyadicReal : Set₁ where
-  no-eta-equality
-  constructor MkCertifiedDyadicReal
-  field
-    dyadicSearch : DyadicReal
-    @0 dedekindCut : DyadicCut
-    @0 MkDyadicSearchRealizesCut :
-      DyadicSearchRealizes dyadicSearch dedekindCut
-open CertifiedDyadicReal public
-
-@0 certifiedDedekindReal : CertifiedDyadicReal → DedekindReal
-certifiedDedekindReal real = realFromCut (dedekindCut real)
-
-{-# COMPILE AGDA2HS CertifiedDyadicReal #-}
-
-{-
-A CertifiedDyadicReal has two views of the same value. dyadicSearch is
-the runtime observer and computes exact enclosing dyadic intervals on
-demand. dedekindCut is the proof-level extensional real. The erased
-realization witness states that every strict cut membership is eventually
-certified by a sufficiently narrow search interval, and every strict
-interval bound belongs to the corresponding cut.
--}
+ℤ[1/2]-to-ℝ-d :
+  (x : DyadicRational) →
+  (@0 closure : isCut (dyadicLowerCut x) (dyadicUpperCut x)) →
+  ℝ-d
+ℤ[1/2]-to-ℝ-d x closure =
+  Mkℝ-d (dyadicLowerCut x) (dyadicUpperCut x) closure
 
 record CobbDouglasElasticity : Type where
   no-eta-equality
