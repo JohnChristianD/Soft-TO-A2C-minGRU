@@ -713,10 +713,10 @@ non-overdraw proofs.
 -}
 
 record PeriodFlow
-  no-eta-equality
     (@0 state : Economy)
     (@0 frame : MalthusianRealFrame)
     (@0 precision : Nat) : Type where
+  no-eta-equality
   constructor MkPeriodFlow
   field
     births            : Nat
