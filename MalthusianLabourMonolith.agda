@@ -467,19 +467,25 @@ isCut-is-prop pt L R
   Erase
     (BΣ.Σ
       {a = Prim.lsuc Prim.lzero}
-      (Powerset DyadicRational × Powerset DyadicRational)
-      (λ cuts → isCut pt (fst cuts) (snd cuts)))
+      {b = Prim.lsuc Prim.lzero}
+      (Powerset DyadicRational)
+      (λ L →
+        BΣ.Σ
+          {a = Prim.lsuc Prim.lzero}
+          {b = Prim.lzero}
+          (Powerset DyadicRational)
+          (λ R → isCut pt L R)))
 
 lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
-lower-cut-of (Erased (BΣ._,_ (L , R) _)) = L
+lower-cut-of (Erased (BΣ._,_ L (BΣ._,_ R _))) = L
 
 upper-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
-upper-cut-of (Erased (BΣ._,_ (L , R) _)) = R
+upper-cut-of (Erased (BΣ._,_ L (BΣ._,_ R _))) = R
 
 realIsCut :
   {@0 pt : PropTruncation} (x : ℝ-d pt) →
   isCut pt (lower-cut-of x) (upper-cut-of x)
-realIsCut (Erased (BΣ._,_ (L , R) cut)) = cut
+realIsCut (Erased (BΣ._,_ L (BΣ._,_ R cut))) = cut
 
 in-lower-cut :
   {@0 pt : PropTruncation} →
@@ -563,7 +569,7 @@ same-cuts-gives-equality :
   ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
   x ≡ y
 same-cuts-gives-equality {pt = pt}
-  (Erased (BΣ._,_ (Lx , Rx) cx)) (Erased (BΣ._,_ (Ly , Ry) cy)) lowerForward lowerBackward
+  (Erased (BΣ._,_ Lx (BΣ._,_ Rx cx))) (Erased (BΣ._,_ Ly (BΣ._,_ Ry cy))) lowerForward lowerBackward
   upperForward upperBackward
   with subset-extensionality lowerForward lowerBackward
      | subset-extensionality upperForward upperBackward
@@ -585,7 +591,7 @@ negationUpper x q = in-lower-cut (dyadicNegate q) x
   (@0 closure : isCut pt (negationLower x) (negationUpper x)) →
   ℝ-d pt
 ℝd- x closure =
-  Erased (BΣ._,_ (negationLower x , negationUpper x) closure)
+  Erased (BΣ._,_ (negationLower x) (BΣ._,_ (negationUpper x) closure))
 
 additionLower :
   {@0 pt : PropTruncation} →
@@ -611,7 +617,7 @@ _ℝd+_ :
   (@0 closure : isCut pt (additionLower x y) (additionUpper x y)) →
   ℝ-d pt
 _ℝd+_ x y closure =
-  Erased (BΣ._,_ (additionLower x y , additionUpper x y) closure)
+  Erased (BΣ._,_ (additionLower x y) (BΣ._,_ (additionUpper x y) closure))
 
 dyadicLowerCut : DyadicRational → Powerset DyadicRational
 dyadicLowerCut x p = isTrueΩ (dyadicLessEqual p x)
@@ -625,7 +631,7 @@ dyadicUpperCut x q = isTrueΩ (dyadicLessEqual x q)
   (@0 closure : isCut pt (dyadicLowerCut x) (dyadicUpperCut x)) →
   ℝ-d pt
 ℤ[1/2]-to-ℝ-d x closure =
-  Erased (BΣ._,_ (dyadicLowerCut x , dyadicUpperCut x) closure)
+  Erased (BΣ._,_ (dyadicLowerCut x) (BΣ._,_ (dyadicUpperCut x) closure))
 
 {-
 A runtime approximation is a precision-indexed pair of dyadic endpoints.
