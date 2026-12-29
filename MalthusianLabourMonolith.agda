@@ -210,11 +210,6 @@ dyadicApproximation real n =
 {-# COMPILE AGDA2HS dyadicNumerator #-}
 {-# COMPILE AGDA2HS dyadicApproximation #-}
 
-@0 binaryDigitAt : BinaryDigits ∞ → Nat → Bool
-binaryDigitAt (BitCons bit _) zero = bit
-binaryDigitAt (BitCons _ rest) (suc n) =
-  binaryDigitAt (rest .force) n
-
 @0 binaryNumeratorStep :
   (digits : BinaryDigits ∞) (n : Nat) (accumulator : Integer) →
   binaryNumeratorFrom digits (suc n) accumulator ≡
