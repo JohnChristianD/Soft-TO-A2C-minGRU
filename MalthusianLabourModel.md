@@ -72,8 +72,6 @@ The module does not import Reflection, does not use a set quotient, and does not
 
 - [TypeTopology: DyadicRationals](https://github.com/martinescardo/TypeTopology/blob/master/source/TWA/Thesis/AndrewSneap/DyadicRationals.lagda)
 - [TypeTopology: DyadicReals](https://github.com/martinescardo/TypeTopology/blob/master/source/TWA/Thesis/AndrewSneap/DyadicReals.lagda)
-- [TypeTopology thesis: ternary signed digits](https://martinescardo.github.io/TypeTopology/TWA.Thesis.Chapter5.SignedDigit.html)
-- [TypeTopology thesis: ternary Boehm encodings](https://martinescardo.github.io/TypeTopology/TWA.Thesis.Chapter5.BoehmVerification.html)
 
 ## CI
 
