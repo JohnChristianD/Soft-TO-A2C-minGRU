@@ -959,12 +959,17 @@ firstLabourShortageWithWitness search witness =
 
 {-# COMPILE AGDA2HS firstLabourShortageWithWitness #-}
 
+record LabourShortageOccurrence
+    (search : Delay Nat ∞) : Type where
+  constructor labourShortageOccurrence
+  field
+    shortageElapsed : Nat
+    @0 shortageHasResult : HasResult shortageElapsed search
+
 EventuallyLabourShortage :
   MalthusianModel → Economy → Prop
 EventuallyLabourShortage model initial =
-  Trunc
-    (Σ[ elapsed ∈ Nat ]
-      HasResult elapsed (firstLabourShortage model initial))
+  Trunc (LabourShortageOccurrence (firstLabourShortage model initial))
 
 data MalthusianStream : Type where
   malthusianCons :
