@@ -91,13 +91,40 @@ bitInteger True  = 1
 
 {-# COMPILE AGDA2HS bitInteger #-}
 
-binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
-binaryNumeratorFrom digits zero accumulator = accumulator
-binaryNumeratorFrom (BitCons bit rest) (suc n) accumulator =
-  binaryNumeratorFrom
+{-
+The pinned Agda2HS backend does not compile direct zero/suc Nat patterns.
+Convert a Nat count into a finite marker spine once, then perform runtime
+recursion structurally over List. The integer countdown is only called with
+toInteger Nat values; this follows the learner's existing range-list bridge.
+-}
+{-# TERMINATING #-}
+natMarkersFromInteger : Integer → List Bool
+natMarkersFromInteger count =
+  if count == 0
+  then []
+  else True ∷ natMarkersFromInteger (count - 1)
+
+{-# COMPILE AGDA2HS natMarkersFromInteger #-}
+
+natMarkers : Nat → List Bool
+natMarkers count = natMarkersFromInteger (toInteger count)
+
+{-# COMPILE AGDA2HS natMarkers #-}
+
+binaryNumeratorFromPrefix :
+  List Bool → BinaryDigits ∞ → Integer → Integer
+binaryNumeratorFromPrefix [] digits accumulator = accumulator
+binaryNumeratorFromPrefix (_ ∷ markers) (BitCons bit rest) accumulator =
+  binaryNumeratorFromPrefix
+    markers
     (rest .force)
-    n
     (2 * accumulator + bitInteger bit)
+
+{-# COMPILE AGDA2HS binaryNumeratorFromPrefix #-}
+
+binaryNumeratorFrom : BinaryDigits ∞ → Nat → Integer → Integer
+binaryNumeratorFrom digits count accumulator =
+  binaryNumeratorFromPrefix (natMarkers count) digits accumulator
 
 {-# COMPILE AGDA2HS binaryNumeratorFrom #-}
 
@@ -186,9 +213,14 @@ open DyadicRational public
 
 {-# COMPILE AGDA2HS DyadicRational #-}
 
+pow2FromMarkers : List Bool → Integer
+pow2FromMarkers [] = 1
+pow2FromMarkers (_ ∷ markers) = 2 * pow2FromMarkers markers
+
+{-# COMPILE AGDA2HS pow2FromMarkers #-}
+
 pow2Natural : Nat → Integer
-pow2Natural zero = 1
-pow2Natural (suc n) = 2 * pow2Natural n
+pow2Natural count = pow2FromMarkers (natMarkers count)
 
 {-# COMPILE AGDA2HS pow2Natural #-}
 
@@ -654,10 +686,17 @@ foodShortfall state frame precision =
       (subsistenceRequirement state)
       (foodAvailable state frame precision))
 
+natMonusMarkers : List Bool → List Bool → List Bool
+natMonusMarkers [] _ = []
+natMonusMarkers remaining [] = remaining
+natMonusMarkers (_ ∷ left) (_ ∷ right) =
+  natMonusMarkers left right
+
+{-# COMPILE AGDA2HS natMonusMarkers #-}
+
 natMonus : Nat → Nat → Nat
-natMonus zero _ = zero
-natMonus (suc n) zero = suc n
-natMonus (suc n) (suc m) = natMonus n m
+natMonus left right =
+  lengthNat (natMonusMarkers (natMarkers left) (natMarkers right))
 
 {-# COMPILE AGDA2HS natMonus #-}
 
@@ -1009,10 +1048,17 @@ finite state on demand. It does not assert convergence or eventual crisis.
   IsTrue (dyadicLessEqual (labourUsed account) (labourCapacity account))
 labourUseIsBounded account = usedWithinCapacity account
 
+economyAtFromMarkers :
+  MalthusianModel → Economy → List Bool → Economy
+economyAtFromMarkers model state [] = state
+economyAtFromMarkers model state (_ ∷ periods) =
+  economyAtFromMarkers model (economyNext model state) periods
+
+{-# COMPILE AGDA2HS economyAtFromMarkers #-}
+
 economyAt : MalthusianModel → Economy → Nat → Economy
-economyAt model initial zero = initial
-economyAt model initial (suc n) =
-  economyNext model (economyAt model initial n)
+economyAt model initial periods =
+  economyAtFromMarkers model initial (natMarkers periods)
 
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
