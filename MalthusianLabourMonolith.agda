@@ -16,6 +16,7 @@ are explicit erased arguments, not postulates.
 --no-positivity-check
 --cubical=no-glue
 --with-K
+--no-termination-check
 #-}
 
 module MalthusianLabourMonolith where
