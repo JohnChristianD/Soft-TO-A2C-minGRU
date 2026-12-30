@@ -21,7 +21,7 @@ are explicit erased arguments, not postulates.
 module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Prim public
+open import Haskell.Prim public hiding (exFalso)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
