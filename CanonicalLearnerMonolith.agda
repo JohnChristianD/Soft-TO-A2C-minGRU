@@ -19,6 +19,7 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Funext public
+open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
