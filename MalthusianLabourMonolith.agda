@@ -20,17 +20,16 @@ are explicit erased arguments, not postulates.
 
 module MalthusianLabourMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public
+open import Haskell.Prelude public hiding (Double)
+open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Funext public
 open import Haskell.Extra.Erase public
-open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
+open import Agda.Builtin.Erased.Propext public
+open import Agda.Builtin.Erased.Funext public
 
 
 
@@ -477,30 +476,27 @@ isCut-is-prop pt L R
      | isPropLocated pt L R lc lc'
 ... | refl | refl | refl | refl | refl | refl = refl
 
+record DedekindCutData (@0 pt : PropTruncation) : Set₁ where
+  constructor MkDedekindCutData
+  field
+    lowerCutData : Powerset DyadicRational
+    upperCutData : Powerset DyadicRational
+    @0 cutDataWitness : isCut pt lowerCutData upperCutData
+open DedekindCutData public
+
 ℝ-d : (@0 pt : PropTruncation) → Set₁
-ℝ-d pt =
-  Erase
-    (BΣ.Σ
-      {a = Prim.lsuc Prim.lzero}
-      {b = Prim.lsuc Prim.lzero}
-      (Powerset DyadicRational)
-      (λ L →
-        BΣ.Σ
-          {a = Prim.lsuc Prim.lzero}
-          {b = Prim.lzero}
-          (Powerset DyadicRational)
-          (λ R → isCut pt L R)))
+ℝ-d pt = Erase (DedekindCutData pt)
 
 lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
-lower-cut-of (Erased (BΣ._,_ L (BΣ._,_ R _))) = L
+lower-cut-of (Erased (MkDedekindCutData L R _)) = L
 
 upper-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
-upper-cut-of (Erased (BΣ._,_ L (BΣ._,_ R _))) = R
+upper-cut-of (Erased (MkDedekindCutData L R _)) = R
 
 realIsCut :
   {@0 pt : PropTruncation} (x : ℝ-d pt) →
   isCut pt (lower-cut-of x) (upper-cut-of x)
-realIsCut (Erased (BΣ._,_ L (BΣ._,_ R cut))) = cut
+realIsCut (Erased (MkDedekindCutData L R cut)) = cut
 
 in-lower-cut :
   {@0 pt : PropTruncation} →
@@ -584,7 +580,7 @@ same-cuts-gives-equality :
   ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
   x ≡ y
 same-cuts-gives-equality {pt = pt}
-  (Erased (BΣ._,_ Lx (BΣ._,_ Rx cx))) (Erased (BΣ._,_ Ly (BΣ._,_ Ry cy))) lowerForward lowerBackward
+  (Erased (MkDedekindCutData Lx Rx cx)) (Erased (MkDedekindCutData Ly Ry cy)) lowerForward lowerBackward
   upperForward upperBackward
   with subset-extensionality lowerForward lowerBackward
      | subset-extensionality upperForward upperBackward
@@ -606,7 +602,7 @@ negationUpper x q = in-lower-cut (dyadicNegate q) x
   (@0 closure : isCut pt (negationLower x) (negationUpper x)) →
   ℝ-d pt
 ℝd- x closure =
-  Erased (BΣ._,_ (negationLower x) (BΣ._,_ (negationUpper x) closure))
+  Erased (MkDedekindCutData (negationLower x) (negationUpper x) closure)
 
 additionLower :
   {@0 pt : PropTruncation} →
@@ -632,7 +628,7 @@ _ℝd+_ :
   (@0 closure : isCut pt (additionLower x y) (additionUpper x y)) →
   ℝ-d pt
 _ℝd+_ x y closure =
-  Erased (BΣ._,_ (additionLower x y) (BΣ._,_ (additionUpper x y) closure))
+  Erased (MkDedekindCutData (additionLower x y) (additionUpper x y) closure)
 
 dyadicLowerCut : DyadicRational → Powerset DyadicRational
 dyadicLowerCut x p = isTrueΩ (dyadicLessEqual p x)
@@ -646,7 +642,7 @@ dyadicUpperCut x q = isTrueΩ (dyadicLessEqual x q)
   (@0 closure : isCut pt (dyadicLowerCut x) (dyadicUpperCut x)) →
   ℝ-d pt
 ℤ[1/2]-to-ℝ-d x closure =
-  Erased (BΣ._,_ (dyadicLowerCut x) (BΣ._,_ (dyadicUpperCut x) closure))
+  Erased (MkDedekindCutData (dyadicLowerCut x) (dyadicUpperCut x) closure)
 
 {-
 A runtime approximation is a precision-indexed pair of dyadic endpoints.
