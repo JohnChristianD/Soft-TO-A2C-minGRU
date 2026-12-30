@@ -31,10 +31,13 @@ The script installs GHC 9.14.1 and the latest Cabal release, then builds Agda 2.
 
 ## CI
 
-`.github/workflows/agda2hs.yml` uses the official `haskell/ghcup-setup` action. It installs the same GHC and Cabal toolchain, builds the compatible Agda/Agda2HS package pair once, then:
+`.github/workflows/agda2hs.yml` uses the official `haskell/ghcup-setup` action. It installs the same GHC and Cabal toolchain and builds the compatible Agda/Agda2HS package pair. It derives the bundled `agda2hs-base` source root with `agda2hs locate` and passes it explicitly to each backend call, because library registration alone did not make `Haskell.Prelude` resolvable in the isolated temporary build directory.
+
+CI restores and saves Cabal's XDG store (`~/.local/state/cabal/store`), package index cache, and installed command links under a versioned key. It then:
 
 1. runs the Agda2HS backend on `CanonicalLearnerMonolith.agda`;
-2. typechecks the generated Haskell with GHC `-O0`;
-3. checks `TheoremsMonolith.agda` with Agda.
+2. runs the backend on `MalthusianLabourMonolith.agda`;
+3. typechecks both generated Haskell modules with GHC `-O0`;
+4. checks `TheoremsMonolith.agda` with Agda.
 
-Generated Haskell and compiler artefacts stay in a temporary directory. The GHCup PR is deliberately limited to toolchain configuration and documentation; it does not modify either Agda proof source.
+Generated project Haskell and GHC object/interface files stay in a temporary directory. The Malthusian module uses only public Agda2HS library imports, with `hiding` clauses where needed and no `using` import lists. Dedekind-cut extensionality is represented as an explicit cut-equivalence relation, so this module does not import Agda builtin extensionality axioms.
