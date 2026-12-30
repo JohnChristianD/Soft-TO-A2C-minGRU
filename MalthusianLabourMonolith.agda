@@ -20,11 +20,13 @@ are explicit erased arguments, not postulates.
 
 module MalthusianLabourMonolith where
 
+open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Prim public hiding (exFalso)
+open import Haskell.Prim public hiding (exFalso; ↑_)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
+open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
