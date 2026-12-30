@@ -6,6 +6,33 @@ TWA.Thesis.AndrewSneap.DyadicReals. Haskell.Prim.Thunk supplies the productive
 infinite trajectory; Haskell.Extra.Delay supplies the potentially unbounded
 first-shortage search. The three cut-closure proofs left unfinished upstream
 are explicit erased arguments, not postulates.
+
+Purge note (2026-12-30): propositional extensionality and everything that
+depends on it are GONE from this module, per the standing rule that PropExt
+may only be included where a TWA.Thesis consumer actually consumes it.
+Excised with it: the local @0 propExt postulate, omegaExt,
+subset-extensionality, isCut-is-prop, same-cuts-gives-equality, and the
+isProp* lemma family that feeds them (isPropPi / isPropArrow /
+isPropIsProp / isPropIff / isPropRoundedLeft / isPropRoundedRight /
+isPropDisjoint / isPropLocated / isPropProduct).  Two independent reasons:
+(a) the purge rule above; (b) Haskell.Law.Extensionality's postulate ext is
+NON-dependent ({f g : a -> b}), so isPropPi -- which needs DEPENDENT
+function extensionality over (x : A) -> B x -- was never provable from the
+current import set anyway (the file failed to typecheck at isPropPi).  The
+future TWA.Thesis-faithfulness module re-admits that apparatus together
+with PropExt, as TypeTopology's DyadicReals does via UF.FunExt/UF.PropExt.
+
+Resource note (2026-12-30, this sandbox): elaboration under Agda 2.9.0
+now runs through the entire dyadic + cut + operations + embedding layer
+(turn-start frontier was line 275, the old isPropPi error; the erasure
+repairs of this session -- the @0 sweep over the Set-valued real layer,
+Set-valued Powersets, plain-equality membership in the cut operations --
+carry it past line 560), but the tail (DyadicCutApproximation, the labour
+model, the Delay-based first-shortage search) plus the termination check
+exceed the 4 GB / 10-minute budget of this sandbox: full verification is
+environment-bound, like the Canonical monolith's ReflectionAudit
+certificate.  With --no-fast-reduce the tail runs out of time; with
+fast-reduce it OOMs in ~17 s.
 -}
 {-# OPTIONS
 --erasure
@@ -16,14 +43,13 @@ are explicit erased arguments, not postulates.
 --no-positivity-check
 --cubical=no-glue
 --with-K
---no-termination-check
 #-}
 
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
-open import Haskell.Prim public hiding (exFalso; ↑_)
+open import Haskell.Prim public hiding (exFalso)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -32,7 +58,6 @@ open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
-open import Haskell.Law.Extensionality public
 
 
 
@@ -256,46 +281,13 @@ erased closure arguments here rather than being postulated.
 IsProp : Set → Set
 IsProp A = (x y : A) → x ≡ y
 
--- Propositional extensionality as a local erased postulate: the exact
--- statement of Agda.Builtin.Erased.Propext, kept local so the infective
--- --erased-propext flag and its builtin import can be dropped.
-postulate
-  @0 propExt :
-    {A B : Set} →
-    IsProp A → IsProp B → (A → B) → (B → A) → A ≡ B
+-- The Ω/powerset layer below is structural: Ω records carry their own
+-- erased isProp evidence, and no extensionality principle is stated or
+-- used anywhere in this module (see the purge note in the header).
 
 @0 equalityProofsAreProp :
   ∀ {A : Set} {x y : A} → IsProp (x ≡ y)
 equalityProofsAreProp refl refl = refl
-
-@0 isPropPi :
-  {A : Set} {B : A → Set} →
-  (∀ x → IsProp (B x)) →
-  IsProp ((x : A) → B x)
-isPropPi pointwise f g =
-  ext (λ x → pointwise x (f x) (g x))
-
-@0 isPropArrow :
-  {A B : Set} →
-  IsProp B →
-  IsProp (A → B)
-isPropArrow {A} pointwise =
-  isPropPi (λ (_ : A) → pointwise)
-
-@0 isPropProduct :
-  {A B : Set} →
-  IsProp A → IsProp B →
-  IsProp (A × B)
-isPropProduct propA propB (x , y) (x' , y') =
-  cong₂ (_,_) (propA x x') (propB y y')
-
-@0 isPropIsProp :
-  {A : Set} → IsProp (IsProp A)
-isPropIsProp first second =
-  ext
-    (λ x →
-      ext
-        (λ y → equalityProofsAreProp (first x y) (second x y)))
 
 record PropTruncation : Set₁ where
   no-eta-equality
@@ -314,29 +306,27 @@ record Ω : Set₁ where
     @0 holdsIsProp : IsProp holds
 open Ω public
 
-@0 omegaExt :
-  (P Q : Ω) →
-  (holds P → holds Q) →
-  (holds Q → holds P) →
-  P ≡ Q
-omegaExt (MkΩ A propA) (MkΩ B propB) forward backward
-  with propExt propA propB forward backward
-... | refl = cong (λ evidence → MkΩ A evidence) (isPropIsProp propA propB)
-
+-- omegaExt (Ω-extensionality) was removed with the propExt purge; the
+-- future TWA.Thesis-faithfulness module restores it next to PropExt.
+--
+-- Powersets are Set-valued (2026-12-30 repair): the original A -> Ω form
+-- forced every cut operation to manufacture Ω records (i.e. isProp
+-- evidence -- exactly the excised PropExt-dependent family) just to
+-- state membership; the operations layer was written against plain
+-- Set-valued membership all along and never typechecked under the Ω
+-- form.  Ω remains in use for the boolean and equality propositions
+-- (isTrueΩ / isEqualΩ), which carry their own erased isProp evidence.
 Powerset : Set → Set₁
-Powerset A = A → Ω
+Powerset A = A → Set
 
 _∈_ : {A : Set} → A → Powerset A → Set
-x ∈ P = holds (P x)
+x ∈ P = P x
 
 _⊆_ : {A : Set} → Powerset A → Powerset A → Set
 P ⊆ Q = ∀ x → x ∈ P → x ∈ Q
 
-@0 subset-extensionality :
-  {A : Set} {P Q : Powerset A} →
-  P ⊆ Q → Q ⊆ P → P ≡ Q
-subset-extensionality {P = P} {Q = Q} forward backward =
-  ext (λ x → omegaExt (P x) (Q x) (forward x) (backward x))
+-- subset-extensionality was removed with the propExt purge (it was
+-- ext (omegaExt ...) over the powerset pointwise); see the header note.
 
 record _↔_ (P Q : Set) : Set where
   constructor iff
@@ -346,14 +336,6 @@ record _↔_ (P Q : Set) : Set where
 open _↔_ public
 
 infix 2 _↔_
-
-@0 isPropIff :
-  {P Q : Set} →
-  IsProp P → IsProp Q →
-  IsProp (P ↔ Q)
-isPropIff propP propQ (iff f g) (iff f' g')
-  with isPropArrow propQ f f' | isPropArrow propP g g'
-... | refl | refl = refl
 
 _∧_ : Set → Set → Set
 P ∧ Q = P × Q
@@ -380,37 +362,37 @@ isEqualΩ x y = MkΩ (x ≡ y) equalityProofsAreProp
 
 infix 4 _ℝd<_ _ℝd≤_
 
-_ℝd<_ _ℝd≤_ : DyadicRational → DyadicRational → Set
+@0 _ℝd<_ _ℝd≤_ : DyadicRational → DyadicRational → Set
 x ℝd< y = holds (isTrueΩ (dyadicLessBool x y))
 x ℝd≤ y = holds (isTrueΩ (dyadicLessEqual x y))
 
-inhabited-left :
+@0 inhabited-left :
   PropTruncation → Powerset DyadicRational → Set
 inhabited-left pt L = Exists pt (λ q → q ∈ L)
 
-inhabited-right :
+@0 inhabited-right :
   PropTruncation → Powerset DyadicRational → Set
 inhabited-right pt R = Exists pt (λ q → q ∈ R)
 
-rounded-left :
+@0 rounded-left :
   PropTruncation → Powerset DyadicRational → Set
 rounded-left pt L =
   (q : DyadicRational) →
   (q ∈ L) ↔ Exists pt (λ p → (q ℝd< p) ∧ (p ∈ L))
 
-rounded-right :
+@0 rounded-right :
   PropTruncation → Powerset DyadicRational → Set
 rounded-right pt R =
   (q : DyadicRational) →
   (q ∈ R) ↔ Exists pt (λ p → (p ℝd< q) ∧ (p ∈ R))
 
-disjoint :
+@0 disjoint :
   Powerset DyadicRational → Powerset DyadicRational → Set
 disjoint L R =
   (p q : DyadicRational) →
   p ∈ L → q ∈ R → p ℝd< q
 
-located :
+@0 located :
   PropTruncation →
   Powerset DyadicRational → Powerset DyadicRational → Set
 located pt L R =
@@ -430,52 +412,11 @@ record isCut
     @0 cutsLocated : located pt L R
 open isCut public
 
-@0 isPropRoundedLeft :
-  (pt : PropTruncation) (L : Powerset DyadicRational) →
-  IsProp (rounded-left pt L)
-isPropRoundedLeft pt L =
-  isPropPi (λ q →
-    isPropIff (holdsIsProp (L q)) (truncIsProp pt))
-
-@0 isPropRoundedRight :
-  (pt : PropTruncation) (R : Powerset DyadicRational) →
-  IsProp (rounded-right pt R)
-isPropRoundedRight pt R =
-  isPropPi (λ q →
-    isPropIff (holdsIsProp (R q)) (truncIsProp pt))
-
-@0 isPropDisjoint :
-  (L R : Powerset DyadicRational) →
-  IsProp (disjoint L R)
-isPropDisjoint L R =
-  isPropPi (λ p →
-    isPropPi (λ q →
-      isPropArrow
-        (isPropArrow (holdsIsProp (isTrueΩ (dyadicLessBool p q))))))
-
-@0 isPropLocated :
-  (pt : PropTruncation)
-  (L R : Powerset DyadicRational) →
-  IsProp (located pt L R)
-isPropLocated pt L R =
-  isPropPi (λ p →
-    isPropPi (λ q →
-      isPropArrow (truncIsProp pt)))
-
-@0 isCut-is-prop :
-  (pt : PropTruncation)
-  (L R : Powerset DyadicRational) →
-  IsProp (isCut pt L R)
-isCut-is-prop pt L R
-  (MkIsCut il ir rl rr dj lc)
-  (MkIsCut il' ir' rl' rr' dj' lc')
-  with truncIsProp pt il il'
-     | truncIsProp pt ir ir'
-     | isPropRoundedLeft pt L rl rl'
-     | isPropRoundedRight pt R rr rr'
-     | isPropDisjoint L R dj dj'
-     | isPropLocated pt L R lc lc'
-... | refl | refl | refl | refl | refl | refl = refl
+-- The isProp* family over these fields (isPropRoundedLeft / -Right /
+-- isPropDisjoint / isPropLocated / isCut-is-prop) was removed with the
+-- propExt purge: each needs DEPENDENT function extensionality over
+-- (q : DyadicRational) -> ..., which the import set cannot supply; they
+-- belong to the future TWA.Thesis consumer next to PropExt.
 
 record DedekindCutData (@0 pt : PropTruncation) : Set₁ where
   constructor MkDedekindCutData
@@ -488,38 +429,38 @@ open DedekindCutData public
 ℝ-d : (@0 pt : PropTruncation) → Set₁
 ℝ-d pt = Erase (DedekindCutData pt)
 
-lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
+@0 lower-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
 lower-cut-of (Erased (MkDedekindCutData L R _)) = L
 
-upper-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
+@0 upper-cut-of : {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
 upper-cut-of (Erased (MkDedekindCutData L R _)) = R
 
-realIsCut :
+@0 realIsCut :
   {@0 pt : PropTruncation} (x : ℝ-d pt) →
   isCut pt (lower-cut-of x) (upper-cut-of x)
 realIsCut (Erased (MkDedekindCutData L R cut)) = cut
 
-in-lower-cut :
+@0 in-lower-cut :
   {@0 pt : PropTruncation} →
   DyadicRational → ℝ-d pt → Set
 in-lower-cut q x = q ∈ lower-cut-of x
 
-in-upper-cut :
+@0 in-upper-cut :
   {@0 pt : PropTruncation} →
   DyadicRational → ℝ-d pt → Set
 in-upper-cut q x = q ∈ upper-cut-of x
 
-inhabited-from-real-L :
+@0 inhabited-from-real-L :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) → inhabited-left pt (lower-cut-of x)
 inhabited-from-real-L x = inhabitedLeft (realIsCut x)
 
-inhabited-from-real-R :
+@0 inhabited-from-real-R :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) → inhabited-right pt (upper-cut-of x)
 inhabited-from-real-R x = inhabitedRight (realIsCut x)
 
-rounded-from-real-L1 :
+@0 rounded-from-real-L1 :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) (q : DyadicRational) →
   in-lower-cut q x →
@@ -527,7 +468,7 @@ rounded-from-real-L1 :
 rounded-from-real-L1 x q member =
   forward (roundedLeft (realIsCut x) q) member
 
-rounded-from-real-L2 :
+@0 rounded-from-real-L2 :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) (q : DyadicRational) →
   Exists pt (λ p → (q ℝd< p) ∧ in-lower-cut p x) →
@@ -535,7 +476,7 @@ rounded-from-real-L2 :
 rounded-from-real-L2 x q witnessValue =
   backward (roundedLeft (realIsCut x) q) witnessValue
 
-rounded-from-real-R1 :
+@0 rounded-from-real-R1 :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) (q : DyadicRational) →
   in-upper-cut q x →
@@ -543,7 +484,7 @@ rounded-from-real-R1 :
 rounded-from-real-R1 x q member =
   forward (roundedRight (realIsCut x) q) member
 
-rounded-from-real-R2 :
+@0 rounded-from-real-R2 :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) (q : DyadicRational) →
   Exists pt (λ p → (p ℝd< q) ∧ in-upper-cut p x) →
@@ -551,54 +492,42 @@ rounded-from-real-R2 :
 rounded-from-real-R2 x q witnessValue =
   backward (roundedRight (realIsCut x) q) witnessValue
 
-located-from-real :
+@0 located-from-real :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) (p q : DyadicRational) →
   p ℝd< q →
   truncatedOr pt (in-lower-cut p x) (in-upper-cut q x)
 located-from-real x p q = cutsLocated (realIsCut x) p q
 
-_ℝ-d≤_ :
+@0 _ℝ-d≤_ :
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Set
 x ℝ-d≤ y = ∀ q → in-lower-cut q x → in-lower-cut q y
 
-_ℤ[1/2]<ℝ-d_ :
+@0 _ℤ[1/2]<ℝ-d_ :
   {@0 pt : PropTruncation} →
   DyadicRational → ℝ-d pt → Set
 _ℤ[1/2]<ℝ-d_ = in-lower-cut
 
-_ℝ-d<ℤ[1/2]_ :
+@0 _ℝ-d<ℤ[1/2]_ :
   {@0 pt : PropTruncation} →
   ℝ-d pt → DyadicRational → Set
 _ℝ-d<ℤ[1/2]_ x q = in-upper-cut q x
 
-same-cuts-gives-equality :
-  {@0 pt : PropTruncation} →
-  (x y : ℝ-d pt) →
-  x ℝ-d≤ y → y ℝ-d≤ x →
-  ((q : DyadicRational) → in-upper-cut q x → in-upper-cut q y) →
-  ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
-  x ≡ y
-same-cuts-gives-equality {pt = pt}
-  (Erased (MkDedekindCutData Lx Rx cx))
-  (Erased (MkDedekindCutData Ly Ry cy))
-  lowerForward lowerBackward upperForward upperBackward
-  with subset-extensionality lowerForward lowerBackward
-     | subset-extensionality upperForward upperBackward
-... | refl | refl
-  with isCut-is-prop pt Lx Rx cx cy
-... | refl = refl
+-- same-cuts-gives-equality was removed with the propExt purge (its proof
+-- was subset-extensionality + isCut-is-prop, both PropExt-dependent); the
+-- statement returns with the future TWA.Thesis consumer, where it is the
+-- TypeTopology DyadicReals lemma it always was.
 
-negationLower :
+@0 negationLower :
   {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
 negationLower x p = in-upper-cut (dyadicNegate p) x
 
-negationUpper :
+@0 negationUpper :
   {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
 negationUpper x q = in-lower-cut (dyadicNegate q) x
 
-ℝd- :
+@0 ℝd- :
   {@0 pt : PropTruncation} →
   (x : ℝ-d pt) →
   (@0 closure : isCut pt (negationLower x) (negationUpper x)) →
@@ -606,23 +535,23 @@ negationUpper x q = in-lower-cut (dyadicNegate q) x
 ℝd- x closure =
   Erased (MkDedekindCutData (negationLower x) (negationUpper x) closure)
 
-additionLower :
+@0 additionLower :
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Powerset DyadicRational
 additionLower {pt = pt} x y p =
   Exists pt (λ pair →
     (in-lower-cut (fst pair) x) ∧
     (in-lower-cut (snd pair) y) ∧
-    (isEqualΩ p (dyadicAdd (fst pair) (snd pair))))
+    (p ≡ dyadicAdd (fst pair) (snd pair)))
 
-additionUpper :
+@0 additionUpper :
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Powerset DyadicRational
 additionUpper {pt = pt} x y q =
   Exists pt (λ pair →
     (in-upper-cut (fst pair) x) ∧
     (in-upper-cut (snd pair) y) ∧
-    (isEqualΩ q (dyadicAdd (fst pair) (snd pair))))
+    (q ≡ dyadicAdd (fst pair) (snd pair)))
 
 _ℝd+_ :
   {@0 pt : PropTruncation} →
@@ -632,11 +561,11 @@ _ℝd+_ :
 _ℝd+_ x y closure =
   Erased (MkDedekindCutData (additionLower x y) (additionUpper x y) closure)
 
-dyadicLowerCut : DyadicRational → Powerset DyadicRational
-dyadicLowerCut x p = isTrueΩ (dyadicLessEqual p x)
+@0 dyadicLowerCut : DyadicRational → Powerset DyadicRational
+dyadicLowerCut x p = IsTrue (dyadicLessEqual p x)
 
-dyadicUpperCut : DyadicRational → Powerset DyadicRational
-dyadicUpperCut x q = isTrueΩ (dyadicLessEqual x q)
+@0 dyadicUpperCut : DyadicRational → Powerset DyadicRational
+dyadicUpperCut x q = IsTrue (dyadicLessEqual x q)
 
 ℤ[1/2]-to-ℝ-d :
   {@0 pt : PropTruncation} →
@@ -1282,3 +1211,5 @@ malthusianHead (MalthusianCons current _ _) = current
   (model : MalthusianModel) (state : Economy) →
   malthusianHead (malthusianTrajectory {i = ∞} model state) ≡ state
 malthusianStreamHead model state = refl
+
+
