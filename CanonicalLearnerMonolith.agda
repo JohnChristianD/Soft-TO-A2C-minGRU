@@ -5,7 +5,6 @@
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---cubical=no-glue
 --with-K
 --exact-split
 #-}
