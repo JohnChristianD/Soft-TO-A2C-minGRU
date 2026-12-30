@@ -28,18 +28,18 @@ jobs:
           ghc: '9.14.1'
           cabal: 'latest'
 
-      # Cabal 3.18 uses the XDG state directory on Ubuntu. Cache the
-      # actual store path, package index, and installed command links.
+      # Cache Cabal's active store path, package index, and installed command links.
+      # The runner log confirms this installation uses ~/.cabal/store.
       - name: Restore Cabal and Agda2HS cache
         id: cabal-cache
         uses: actions/cache/restore@v4
         with:
           path: |
-            ~/.local/state/cabal/store
+            ~/.cabal/store
             ~/.cache/cabal
             ~/.cabal/packages
             ~/.cabal/bin
-          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-c6e41fd
+          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-c6e41fd-store-v2
           restore-keys: |
             cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-
 
@@ -88,7 +88,7 @@ jobs:
             ~/.cache/cabal
             ~/.cabal/packages
             ~/.cabal/bin
-          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-c6e41fd
+          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-c6e41fd-store-v2
 
       - name: Validate Agda2HS, generated Haskell, and proof module
         shell: bash
