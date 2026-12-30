@@ -28,14 +28,14 @@ jobs:
           ghc: '9.14.1'
           cabal: 'latest'
 
-      # Cache Cabal's active store path, package index, and installed command links.
-      # The runner log confirms this installation uses ~/.cabal/store.
+      # Cache Cabal's active XDG store path, package index, and installed command links.
+      # The runner log confirms this installation uses ~/.local/state/cabal/store.
       - name: Restore Cabal and Agda2HS cache
         id: cabal-cache
         uses: actions/cache/restore@v4
         with:
           path: |
-            ~/.cabal/store
+            ~/.local/state/cabal/store
             ~/.cache/cabal
             ~/.cabal/packages
             ~/.cabal/bin
