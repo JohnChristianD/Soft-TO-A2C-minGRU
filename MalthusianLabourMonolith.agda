@@ -14,6 +14,8 @@ are explicit erased arguments, not postulates.
 --sized-types
 --no-fast-reduce
 --no-positivity-check
+--erased-propext
+--erased-funext
 #-}
 
 module MalthusianLabourMonolith where
@@ -26,6 +28,8 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
+open import Agda.Builtin.Erased.Propext public
+open import Agda.Builtin.Erased.Funext public
 
 
 
@@ -253,6 +257,45 @@ IsProp A = (x y : A) → x ≡ y
   ∀ {A : Set} {x y : A} → IsProp (x ≡ y)
 equalityProofsAreProp refl refl = refl
 
+@0 mapEquality :
+  ∀ {A : Set _} {B : Set _} (f : A → B) {x y : A} →
+  x ≡ y → f x ≡ f y
+mapEquality f refl = refl
+
+@0 isPropPi :
+  {A : Set} {B : A → Set} →
+  (∀ x → IsProp (B x)) →
+  IsProp ((x : A) → B x)
+isPropPi pointwise f g =
+  funext (λ x → pointwise x (f x) (g x))
+
+@0 isPropArrow :
+  {A B : Set} →
+  IsProp B →
+  IsProp (A → B)
+isPropArrow {A} pointwise =
+  isPropPi (λ (_ : A) → pointwise)
+
+@0 isPropProduct :
+  {A B : Set} →
+  IsProp A → IsProp B →
+  IsProp (A × B)
+isPropProduct propA propB (x , y) (x' , y') =
+  pairPath (propA x x') (propB y y')
+  where
+    pairPath :
+      ∀ {X Y : Set} {a a' : X} {b b' : Y} →
+      a ≡ a' → b ≡ b' → (a , b) ≡ (a' , b')
+    pairPath refl refl = refl
+
+@0 isPropIsProp :
+  {A : Set} → IsProp (IsProp A)
+isPropIsProp first second =
+  funext
+    (λ x →
+      funext
+        (λ y → equalityProofsAreProp (first x y) (second x y)))
+
 record PropTruncation : Set₁ where
   no-eta-equality
   field
@@ -270,6 +313,15 @@ record Ω : Set₁ where
     @0 holdsIsProp : IsProp holds
 open Ω public
 
+@0 omegaExt :
+  (P Q : Ω) →
+  (holds P → holds Q) →
+  (holds Q → holds P) →
+  P ≡ Q
+omegaExt (MkΩ A propA) (MkΩ B propB) forward backward
+  with propext propA propB forward backward
+... | refl = mapEquality (λ evidence → MkΩ A evidence) (isPropIsProp propA propB)
+
 Powerset : Set → Set₁
 Powerset A = A → Ω
 
@@ -279,6 +331,12 @@ x ∈ P = holds (P x)
 _⊆_ : {A : Set} → Powerset A → Powerset A → Set
 P ⊆ Q = ∀ x → x ∈ P → x ∈ Q
 
+@0 subset-extensionality :
+  {A : Set} {P Q : Powerset A} →
+  P ⊆ Q → Q ⊆ P → P ≡ Q
+subset-extensionality {P = P} {Q = Q} forward backward =
+  funext (λ x → omegaExt (P x) (Q x) (forward x) (backward x))
+
 record _↔_ (P Q : Set) : Set where
   constructor iff
   field
@@ -287,6 +345,14 @@ record _↔_ (P Q : Set) : Set where
 open _↔_ public
 
 infix 2 _↔_
+
+@0 isPropIff :
+  {P Q : Set} →
+  IsProp P → IsProp Q →
+  IsProp (P ↔ Q)
+isPropIff propP propQ (iff f g) (iff f' g')
+  with isPropArrow propQ f f' | isPropArrow propP g g'
+... | refl | refl = refl
 
 _∧_ : Set → Set → Set
 P ∧ Q = P × Q
@@ -362,6 +428,53 @@ record isCut
     @0 cutsDisjoint : disjoint L R
     @0 cutsLocated : located pt L R
 open isCut public
+
+@0 isPropRoundedLeft :
+  (pt : PropTruncation) (L : Powerset DyadicRational) →
+  IsProp (rounded-left pt L)
+isPropRoundedLeft pt L =
+  isPropPi (λ q →
+    isPropIff (holdsIsProp (L q)) (truncIsProp pt))
+
+@0 isPropRoundedRight :
+  (pt : PropTruncation) (R : Powerset DyadicRational) →
+  IsProp (rounded-right pt R)
+isPropRoundedRight pt R =
+  isPropPi (λ q →
+    isPropIff (holdsIsProp (R q)) (truncIsProp pt))
+
+@0 isPropDisjoint :
+  (L R : Powerset DyadicRational) →
+  IsProp (disjoint L R)
+isPropDisjoint L R =
+  isPropPi (λ p →
+    isPropPi (λ q →
+      isPropArrow
+        (isPropArrow (holdsIsProp (isTrueΩ (dyadicLessBool p q))))))
+
+@0 isPropLocated :
+  (pt : PropTruncation)
+  (L R : Powerset DyadicRational) →
+  IsProp (located pt L R)
+isPropLocated pt L R =
+  isPropPi (λ p →
+    isPropPi (λ q →
+      isPropArrow (truncIsProp pt)))
+
+@0 isCut-is-prop :
+  (pt : PropTruncation)
+  (L R : Powerset DyadicRational) →
+  IsProp (isCut pt L R)
+isCut-is-prop pt L R
+  (MkIsCut il ir rl rr dj lc)
+  (MkIsCut il' ir' rl' rr' dj' lc')
+  with truncIsProp pt il il'
+     | truncIsProp pt ir ir'
+     | isPropRoundedLeft pt L rl rl'
+     | isPropRoundedRight pt R rr rr'
+     | isPropDisjoint L R dj dj'
+     | isPropLocated pt L R lc lc'
+... | refl | refl | refl | refl | refl | refl = refl
 
 record DedekindCutData (@0 pt : PropTruncation) : Set₁ where
   constructor MkDedekindCutData
@@ -459,47 +572,22 @@ _ℝ-d<ℤ[1/2]_ :
   ℝ-d pt → DyadicRational → Set
 _ℝ-d<ℤ[1/2]_ x q = in-upper-cut q x
 
-record SameDedekindCuts {@0 pt : PropTruncation}
-    (x y : ℝ-d pt) : Set where
-  constructor MkSameDedekindCuts
-  field
-    lowerForward :
-      (q : DyadicRational) → in-lower-cut q x → in-lower-cut q y
-    lowerBackward :
-      (q : DyadicRational) → in-lower-cut q y → in-lower-cut q x
-    upperForward :
-      (q : DyadicRational) → in-upper-cut q x → in-upper-cut q y
-    upperBackward :
-      (q : DyadicRational) → in-upper-cut q y → in-upper-cut q x
-open SameDedekindCuts public
-
-sameDedekindCutsRefl :
-  {@0 pt : PropTruncation} (x : ℝ-d pt) → SameDedekindCuts x x
-sameDedekindCutsRefl x =
-  MkSameDedekindCuts
-    (λ q member → member)
-    (λ q member → member)
-    (λ q member → member)
-    (λ q member → member)
-
-sameDedekindCutsSym :
-  {@0 pt : PropTruncation} {x y : ℝ-d pt} →
-  SameDedekindCuts x y → SameDedekindCuts y x
-sameDedekindCutsSym (MkSameDedekindCuts lf lb uf ub) =
-  MkSameDedekindCuts lb lf ub uf
-
-sameDedekindCutsTrans :
-  {@0 pt : PropTruncation} {x y z : ℝ-d pt} →
-  SameDedekindCuts x y → SameDedekindCuts y z →
-  SameDedekindCuts x z
-sameDedekindCutsTrans
-  (MkSameDedekindCuts lf₁ lb₁ uf₁ ub₁)
-  (MkSameDedekindCuts lf₂ lb₂ uf₂ ub₂) =
-  MkSameDedekindCuts
-    (λ q member → lf₂ q (lf₁ q member))
-    (λ q member → lb₁ q (lb₂ q member))
-    (λ q member → uf₂ q (uf₁ q member))
-    (λ q member → ub₁ q (ub₂ q member))
+same-cuts-gives-equality :
+  {@0 pt : PropTruncation} →
+  (x y : ℝ-d pt) →
+  x ℝ-d≤ y → y ℝ-d≤ x →
+  ((q : DyadicRational) → in-upper-cut q x → in-upper-cut q y) →
+  ((q : DyadicRational) → in-upper-cut q y → in-upper-cut q x) →
+  x ≡ y
+same-cuts-gives-equality {pt = pt}
+  (Erased (MkDedekindCutData Lx Rx cx))
+  (Erased (MkDedekindCutData Ly Ry cy))
+  lowerForward lowerBackward upperForward upperBackward
+  with subset-extensionality lowerForward lowerBackward
+     | subset-extensionality upperForward upperBackward
+... | refl | refl
+  with isCut-is-prop pt Lx Rx cx cy
+... | refl = refl
 
 negationLower :
   {@0 pt : PropTruncation} → ℝ-d pt → Powerset DyadicRational
