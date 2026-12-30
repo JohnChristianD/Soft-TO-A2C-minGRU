@@ -14,8 +14,8 @@ are explicit erased arguments, not postulates.
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---erased-propext
---erased-funext
+--cubical=no-glue
+--with-K
 #-}
 
 module MalthusianLabourMonolith where
@@ -28,8 +28,8 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Agda.Builtin.Erased.Propext public
-open import Agda.Builtin.Erased.Funext public
+open import Haskell.Law.Equality public
+open import Haskell.Law.Extensionality public
 
 
 
@@ -253,21 +253,24 @@ erased closure arguments here rather than being postulated.
 IsProp : Set → Set
 IsProp A = (x y : A) → x ≡ y
 
+-- Propositional extensionality as a local erased postulate: the exact
+-- statement of Agda.Builtin.Erased.Propext, kept local so the infective
+-- --erased-propext flag and its builtin import can be dropped.
+postulate
+  @0 propExt :
+    {A B : Set} →
+    IsProp A → IsProp B → (A → B) → (B → A) → A ≡ B
+
 @0 equalityProofsAreProp :
   ∀ {A : Set} {x y : A} → IsProp (x ≡ y)
 equalityProofsAreProp refl refl = refl
-
-@0 mapEquality :
-  ∀ {A : Set _} {B : Set _} (f : A → B) {x y : A} →
-  x ≡ y → f x ≡ f y
-mapEquality f refl = refl
 
 @0 isPropPi :
   {A : Set} {B : A → Set} →
   (∀ x → IsProp (B x)) →
   IsProp ((x : A) → B x)
 isPropPi pointwise f g =
-  funext (λ x → pointwise x (f x) (g x))
+  ext (λ x → pointwise x (f x) (g x))
 
 @0 isPropArrow :
   {A B : Set} →
@@ -281,19 +284,14 @@ isPropArrow {A} pointwise =
   IsProp A → IsProp B →
   IsProp (A × B)
 isPropProduct propA propB (x , y) (x' , y') =
-  pairPath (propA x x') (propB y y')
-  where
-    pairPath :
-      ∀ {X Y : Set} {a a' : X} {b b' : Y} →
-      a ≡ a' → b ≡ b' → (a , b) ≡ (a' , b')
-    pairPath refl refl = refl
+  cong₂ (_,_) (propA x x') (propB y y')
 
 @0 isPropIsProp :
   {A : Set} → IsProp (IsProp A)
 isPropIsProp first second =
-  funext
+  ext
     (λ x →
-      funext
+      ext
         (λ y → equalityProofsAreProp (first x y) (second x y)))
 
 record PropTruncation : Set₁ where
@@ -319,8 +317,8 @@ open Ω public
   (holds Q → holds P) →
   P ≡ Q
 omegaExt (MkΩ A propA) (MkΩ B propB) forward backward
-  with propext propA propB forward backward
-... | refl = mapEquality (λ evidence → MkΩ A evidence) (isPropIsProp propA propB)
+  with propExt propA propB forward backward
+... | refl = cong (λ evidence → MkΩ A evidence) (isPropIsProp propA propB)
 
 Powerset : Set → Set₁
 Powerset A = A → Ω
@@ -335,7 +333,7 @@ P ⊆ Q = ∀ x → x ∈ P → x ∈ Q
   {A : Set} {P Q : Powerset A} →
   P ⊆ Q → Q ⊆ P → P ≡ Q
 subset-extensionality {P = P} {Q = Q} forward backward =
-  funext (λ x → omegaExt (P x) (Q x) (forward x) (backward x))
+  ext (λ x → omegaExt (P x) (Q x) (forward x) (backward x))
 
 record _↔_ (P Q : Set) : Set where
   constructor iff
@@ -1281,5 +1279,3 @@ malthusianHead (MalthusianCons current _ _) = current
   (model : MalthusianModel) (state : Economy) →
   malthusianHead (malthusianTrajectory {i = ∞} model state) ≡ state
 malthusianStreamHead model state = refl
-
-
