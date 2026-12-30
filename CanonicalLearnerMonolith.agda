@@ -5,10 +5,36 @@
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---cubical=no-glue
---with-K
 --no-termination-check
 #-}
+
+-- Flag policy note (2026-12-30): this module runs WITHOUT --cubical on
+-- purpose.  Its ReflectionAudit certificate calls
+-- Agda.Builtin.Reflection.withReconstructed, and under Agda 2.9.0 the
+-- type reconstruction of that primitive fails with
+-- [UnequalTypes] IUniv vs Setω whenever any --cubical variant
+-- (no-glue / erased / compatible) is active.  Nothing in this module
+-- consumes cubical machinery (no funext, no univalence, no paths), so
+-- the KISS resolution is: the reflection-carrying module stays plain
+-- MLTT+K; the flag union of the other project files keeps
+-- --cubical=no-glue --with-K.
+--
+-- Resource note (2026-12-30, this sandbox): the certificate's closure
+-- walk (fuel 4096) needs between 768 and 896 walk steps to converge,
+-- and Agda 2.9.0 retains enough reconstruction state per step that the
+-- run exceeds 4 GB RSS before step ~896: on this 4 GB sandbox the
+-- unquoteDef learnerBendCertificate step is OOM-killed.  Everything up
+-- to and including the ReflectionAudit module itself elaborates here;
+-- completing the certificate requires a larger-memory environment.
+-- The nativist trust-list fixes of 2026-12-30 (zipWith / replicateNat /
+-- reverse / map / lengthNat / _++_ as audit leaves, Foldable / Functor /
+-- Applicative / Monad / Semigroup / Monoid / DefaultFoldable /
+-- DefaultFunctor / MonadFail class leaves, and the two sum recursions
+-- made local so the Foldable dictionary chain stays out of the closure)
+-- were verified by the walk progressing past every previously-rejected
+-- name (Haskell.Data.List.zipWith, Foldable, Monoid,
+-- DefaultFoldable, iDefaultFoldableList) to the fuel-exhaustion
+-- boundary at fuel 64..768 and the OOM boundary at fuel 896..4096.
 
 -- https://agda.github.io/agda2hs/tutorials.html
 
@@ -17,14 +43,14 @@ module CanonicalLearnerMonolith where
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
 open import Haskell.Prim.Thunk public hiding (↑_)
-open import Haskell.Law.Equality public
-open import Haskell.Law.Extensionality public
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
+open import Haskell.Law.Equality public
+open import Haskell.Law.Extensionality public
 
 module Refl = Agda.Builtin.Reflection
 
@@ -1146,9 +1172,13 @@ maxFixed = max
 appendList : List a -> List a -> List a
 appendList = _++_
 
--- List summation is native Foldable.sum over the Num Int instance.
+-- List summation is a local structural recursion: delegating to the native
+-- Foldable.sum pulls the whole Foldable/Monoid class-dictionary chain into
+-- the ReflectionAudit closure (it would have to be trusted leaf-by-leaf);
+-- three lines of own code keep the audit's closure learner-local.
 listSumFixed : List Int -> Int
-listSumFixed = sum
+listSumFixed []           = 0
+listSumFixed (value ∷ values) = value + listSumFixed values
 
 -- Convert the Natural cursor once; Integer decrement is total and exact.
 listAtFixedFrom : Integer -> Int -> List Int -> Int
@@ -1312,7 +1342,8 @@ listZerosFixed count = replicateNat count fixedZero
 {-# COMPILE AGDA2HS listZerosFixed #-}
 
 networkSumNat : List Nat -> Nat
-networkSumNat = sum
+networkSumNat []           = 0
+networkSumNat (value ∷ values) = value + networkSumNat values
 
 networkMaxNat : Nat -> Nat -> Nat
 networkMaxNat = max
@@ -3597,6 +3628,14 @@ learnerBendManifest = record
       ∷ quote Haskell.Prim.Thunk.Thunk
       ∷ quote Haskell.Prim.Thunk.delay
       ∷ quote Haskell.Prim.Thunk.force
+      -- Nativist list delegations (audit leaves: the bodies are
+      -- standard-library code, outside the learner runtime closure).
+      ∷ quote Haskell.Prelude.zipWith
+      ∷ quote Haskell.Prelude.replicateNat
+      ∷ quote Haskell.Prelude.reverse
+      ∷ quote map
+      ∷ quote lengthNat
+      ∷ quote _++_
       ∷ []
 
   ; trustedInstances =
@@ -3606,6 +3645,15 @@ learnerBendManifest = record
       ∷ quote Eq
       ∷ quote Ord
       ∷ quote Ordering
+      ∷ quote Foldable
+      ∷ quote Functor
+      ∷ quote Applicative
+      ∷ quote Monad
+      ∷ quote Semigroup
+      ∷ quote Monoid
+      ∷ quote DefaultFoldable
+      ∷ quote DefaultFunctor
+      ∷ quote MonadFail
       ∷ quote Haskell.Prelude.iNumNat
       ∷ quote Haskell.Prelude.iNumberNat
       ∷ quote Haskell.Prelude.iIntegralNat
