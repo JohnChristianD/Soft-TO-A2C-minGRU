@@ -28,13 +28,23 @@ jobs:
           ghc: '9.14.1'
           cabal: 'latest'
 
-      - name: Restore Cabal package store
-        uses: actions/cache@v4
+      # Cabal 3.18 uses the XDG state directory on Ubuntu. Cache the
+      # actual store path, package index, and installed command links.
+      - name: Restore Cabal and Agda2HS cache
+        id: cabal-cache
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.cabal/store
-          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-1.5
+          path: |
+            ~/.local/state/cabal/store
+            ~/.cache/cabal
+            ~/.cabal/packages
+            ~/.cabal/bin
+          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-c6e41fd
+          restore-keys: |
+            cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-
 
       - name: Install compatible Agda and Agda2HS
+        id: install-toolchain
         shell: bash
         run: |
           set -euo pipefail
@@ -59,25 +69,49 @@ jobs:
           fi
           agda --setup
 
+          # Resolve the installed Agda2HS base library before translation.
+          # The backend must receive this source root explicitly: registering
+          # the .agda-lib in ~/.agda alone is not sufficient in the temp build.
+          base_lib_file="$(agda2hs locate)"
+          test -f "$base_lib_file"
+          base_root="$(dirname "$base_lib_file")"
+          echo "AGDA2HS_BASE_ROOT=$base_root" >> "$GITHUB_ENV"
+          printf 'Agda2HS base library: %s\n' "$base_lib_file"
+
+      - name: Save Cabal and Agda2HS cache
+        if: ${{ always() && !cancelled() && steps.install-toolchain.outcome == 'success' && steps.cabal-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.local/state/cabal/store
+            ~/.cache/cabal
+            ~/.cabal/packages
+            ~/.cabal/bin
+          key: cabal-${{ runner.os }}-ghc-9.14.1-agda-2.9.0-agda2hs-v1.5-c6e41fd
+
       - name: Validate Agda2HS, generated Haskell, and proof module
         shell: bash
         run: |
           set -euo pipefail
           test "$(agda --numeric-version)" = "$(agda2hs --disable-backend --numeric-version)"
+          test -d "$AGDA2HS_BASE_ROOT"
 
           check_dir="$(mktemp -d)"
           trap 'rm -rf "$check_dir"' EXIT
           mkdir -p "$check_dir/.ci/agda"
-          cp CanonicalLearnerMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
+          cp CanonicalLearnerMonolith.agda MalthusianLabourMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
           cp .ci/agda/agda2hs.yaml "$check_dir/.ci/agda/"
           cd "$check_dir"
 
-          agda2hs --config .ci/agda/agda2hs.yaml CanonicalLearnerMonolith.agda
+          # Agda2HS must see the bundled Agda2HS library during backend
+          # typechecking, not only during the later generated-Haskell build.
+          agda2hs --config .ci/agda/agda2hs.yaml -i "$AGDA2HS_BASE_ROOT" -i . CanonicalLearnerMonolith.agda
           test -s CanonicalLearnerMonolith.hs
+          agda2hs --config .ci/agda/agda2hs.yaml -i "$AGDA2HS_BASE_ROOT" -i . MalthusianLabourMonolith.agda
+          test -s MalthusianLabourMonolith.hs
 
-          base_lib_file="$(agda2hs locate)"
-          base_root="$(dirname "$base_lib_file")"
           mkdir -p ghc-build
-          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs
+          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$AGDA2HS_BASE_ROOT" CanonicalLearnerMonolith.hs MalthusianLabourMonolith.hs
 
-          agda TheoremsMonolith.agda
+          agda -i "$AGDA2HS_BASE_ROOT" TheoremsMonolith.agda
