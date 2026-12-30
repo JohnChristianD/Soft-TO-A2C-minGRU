@@ -59,7 +59,7 @@ jobs:
           nix develop --quiet .#agda-ci -c bash -euo pipefail <<'BASH'
           check_dir="$(mktemp -d)"
           trap 'rm -rf "$check_dir"' EXIT
-          cp CanonicalLearnerMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
+          cp CanonicalLearnerMonolith.agda MalthusianLabourMonolith.agda TheoremsMonolith.agda .agda-lib "$check_dir/"
           cd "$check_dir"
 
           agda_version="$(agda --numeric-version)"
@@ -68,15 +68,18 @@ jobs:
           export Agda_datadir="$XDG_CACHE_HOME/agda-data/$agda_version"
           mkdir -p "$Agda_datadir"
 
-          # Agda compiler options are declared in each source file's OPTIONS pragma.
+          # Both source modules are compiled on pushes and pull requests.
+          # Each module owns its local Agda compiler options.
           agda2hs CanonicalLearnerMonolith.agda
           test -s CanonicalLearnerMonolith.hs
+          agda2hs MalthusianLabourMonolith.agda
+          test -s MalthusianLabourMonolith.hs
 
           base_lib_file="$(find "$XDG_CACHE_HOME/agda2hs-base" -name '*.agda-lib' -print -quit)"
           test -n "$base_lib_file"
           base_root="$(dirname "$base_lib_file")"
           mkdir -p ghc-build
-          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs
+          ghc --make -no-link -fforce-recomp -O0 -outputdir ghc-build -i. -i"$base_root" CanonicalLearnerMonolith.hs MalthusianLabourMonolith.hs
 
           agda TheoremsMonolith.agda
           BASH
