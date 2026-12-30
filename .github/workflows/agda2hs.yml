@@ -49,12 +49,13 @@ jobs:
         run: |
           set -euo pipefail
           cabal update
+          store_dir="$HOME/.local/state/cabal/store"
           source_dir="$RUNNER_TEMP/agda2hs-v1.5"
           git clone --depth 1 --branch v1.5 https://github.com/agda/agda2hs.git "$source_dir"
           test "$(git -C "$source_dir" rev-parse HEAD)" = "c6e41fd08121bb38239fa9c61ccfbd7c7b8f17d3"
           (
             cd "$source_dir"
-            cabal install --jobs=2 --overwrite-policy=always --installdir="$HOME/.cabal/bin" Agda-2.9.0 .
+            cabal --store-dir="$store_dir" install --jobs=2 --overwrite-policy=always --installdir="$HOME/.cabal/bin" Agda-2.9.0 .
           )
           echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.cabal/bin:$PATH"
@@ -74,6 +75,13 @@ jobs:
           # the .agda-lib in ~/.agda alone is not sufficient in the temp build.
           base_lib_file="$(agda2hs locate)"
           test -f "$base_lib_file"
+          case "$base_lib_file" in
+            "$store_dir"/*) ;;
+            *)
+              printf 'Agda2HS base library escaped cached Cabal store: %s\n' "$base_lib_file" >&2
+              exit 1
+              ;;
+          esac
           base_root="$(dirname "$base_lib_file")"
           echo "AGDA2HS_BASE_ROOT=$base_root" >> "$GITHUB_ENV"
           printf 'Agda2HS base library: %s\n' "$base_lib_file"
