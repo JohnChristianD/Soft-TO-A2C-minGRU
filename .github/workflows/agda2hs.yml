@@ -54,7 +54,7 @@ jobs:
           test "$(git -C "$source_dir" rev-parse HEAD)" = "c6e41fd08121bb38239fa9c61ccfbd7c7b8f17d3"
           (
             cd "$source_dir"
-            cabal install --jobs=2 --installdir="$HOME/.cabal/bin" Agda-2.9.0 .
+            cabal install --jobs=2 --overwrite-policy=always --installdir="$HOME/.cabal/bin" Agda-2.9.0 .
           )
           echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.cabal/bin:$PATH"
