@@ -5,7 +5,8 @@
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---erased-funext
+--cubical=no-glue
+--with-K
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
@@ -13,15 +14,16 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public
+open import Haskell.Prelude public hiding (Double)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Agda.Builtin.Erased.Funext public
 open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
+open import Haskell.Law.Equality public
+open import Haskell.Law.Extensionality public
 
 module Refl = Agda.Builtin.Reflection
 
@@ -1132,21 +1134,20 @@ philoxFirstCentered key0 key1 episode stepIndex site block =
 
 
 absAff : Int -> Int
-absAff value =
-  if value < fixedZero then fixedSub fixedZero value else value
+absAff = abs
 
 minFixed : Int -> Int -> Int
-minFixed left right = if left < right then left else right
+minFixed = min
 
 maxFixed : Int -> Int -> Int
-maxFixed left right = if left < right then right else left
+maxFixed = max
 
 appendList : List a -> List a -> List a
 appendList = _++_
 
+-- List summation is native Foldable.sum over the Num Int instance.
 listSumFixed : List Int -> Int
-listSumFixed [] = fixedZero
-listSumFixed (x ∷ xs) = fixedAdd x (listSumFixed xs)
+listSumFixed = sum
 
 -- Convert the Natural cursor once; Integer decrement is total and exact.
 listAtFixedFrom : Integer -> Int -> List Int -> Int
@@ -1248,8 +1249,7 @@ networkShapeValid shape =
     natLeBool 1 layers && natLeBool 1 actions)
 
 listLengthNat : List a -> Nat
-listLengthNat [] = 0
-listLengthNat (_ ∷ xs) = 1 + listLengthNat xs
+listLengthNat = lengthNat
 {-# COMPILE AGDA2HS listLengthNat #-}
 
 fixedL2AlignedLength : List Int -> List Int -> Nat
@@ -1292,64 +1292,29 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
-networkReplicateIntFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Int → List Int
-networkReplicateIntFrom NatRangeDone _ = []
-networkReplicateIntFrom (NatRangeYield remaining) value =
-  split2 dupInt value (λ valueForHead valueForTail →
-    valueForHead ∷
-    networkReplicateIntFrom (remaining .force) valueForTail)
-
+-- List replication is native Haskell.Data.List.replicateNat.
 networkReplicate : Nat → Int → List Int
-networkReplicate count value =
-  networkReplicateIntFrom (rangeStreamFromList (rangeList count)) value
-
-networkReplicateNatFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Nat → List Nat
-networkReplicateNatFrom NatRangeDone _ = []
-networkReplicateNatFrom (NatRangeYield remaining) value =
-  split2 dupNat value (λ valueForHead valueForTail →
-    valueForHead ∷
-    networkReplicateNatFrom (remaining .force) valueForTail)
+networkReplicate = replicateNat
 
 networkReplicateNat : Nat → Nat → List Nat
-networkReplicateNat count value =
-  networkReplicateNatFrom (rangeStreamFromList (rangeList count)) value
-
-networkReplicateBoolFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Bool → List Bool
-networkReplicateBoolFrom NatRangeDone _ = []
-networkReplicateBoolFrom (NatRangeYield remaining) value =
-  split2 dupBool value (λ headValue tailValue →
-    headValue ∷ networkReplicateBoolFrom (remaining .force) tailValue)
+networkReplicateNat = replicateNat
 
 networkReplicateBool : Nat → Bool → List Bool
-networkReplicateBool count value =
-  networkReplicateBoolFrom (rangeStreamFromList (rangeList count)) value
-
-networkReplicateIntListFrom :
-  ∀ {@0 count : Nat} →
-  NatRangeStream count → List Int → List (List Int)
-networkReplicateIntListFrom NatRangeDone _ = []
-networkReplicateIntListFrom (NatRangeYield remaining) values =
-  values ∷ networkReplicateIntListFrom (remaining .force) values
+networkReplicateBool = replicateNat
 
 networkReplicateIntList : Nat → List Int → List (List Int)
-networkReplicateIntList count values =
-  networkReplicateIntListFrom (rangeStreamFromList (rangeList count)) values
+networkReplicateIntList = replicateNat
 
 listZerosFixed : Nat -> List Int
-listZerosFixed count = networkReplicate count fixedZero
+listZerosFixed count = replicateNat count fixedZero
 
 {-# COMPILE AGDA2HS listZerosFixed #-}
 
 networkSumNat : List Nat -> Nat
-networkSumNat [] = zero
-networkSumNat (value ∷ values) =
-  value + networkSumNat values
+networkSumNat = sum
 
 networkMaxNat : Nat -> Nat -> Nat
-networkMaxNat left right = if left < right then right else left
+networkMaxNat = max
 
 networkPufferMinimalShape : NetworkShape -> Bool
 networkPufferMinimalShape shape = networkObservationDim shape == 66
@@ -1436,11 +1401,9 @@ networkParameterPerturbationMask shape =
            (networkReplicateBool criticSlots False)
            (networkReplicateBool recurrentSlots True)))
 
+-- Pointwise mask intersection is native zipWith over _&&_.
 intersectMaskBits : List Bool -> List Bool -> List Bool
-intersectMaskBits [] _ = []
-intersectMaskBits _ [] = []
-intersectMaskBits (left ∷ lefts) (right ∷ rights) =
-  (left && right) ∷ intersectMaskBits lefts rights
+intersectMaskBits = zipWith _&&_
 
 networkDecoderOffset : NetworkShape -> Nat
 networkDecoderOffset = networkEncoderSlots
@@ -1456,13 +1419,9 @@ networkRecurrentOffset shape layer =
 {-# COMPILE AGDA2HS networkRecurrentLayers #-}
 {-# COMPILE AGDA2HS networkActionCount #-}
 {-# COMPILE AGDA2HS networkShapeValid #-}
-{-# COMPILE AGDA2HS networkReplicateIntFrom #-}
 {-# COMPILE AGDA2HS networkReplicate #-}
-{-# COMPILE AGDA2HS networkReplicateNatFrom #-}
 {-# COMPILE AGDA2HS networkReplicateNat #-}
-{-# COMPILE AGDA2HS networkReplicateBoolFrom #-}
 {-# COMPILE AGDA2HS networkReplicateBool #-}
-{-# COMPILE AGDA2HS networkReplicateIntListFrom #-}
 {-# COMPILE AGDA2HS networkReplicateIntList #-}
 {-# COMPILE AGDA2HS networkSumNat #-}
 {-# COMPILE AGDA2HS networkMaxNat #-}
@@ -2318,13 +2277,9 @@ splitLastMinGruFrame (frame ∷ frames) =
   case splitLastMinGruFrame frames of λ where
     (prefix , lastFrame) → (frame ∷ prefix , lastFrame)
 
-reverseMinGruListFrom : ∀ {a : Set} -> List a -> List a -> List a
-reverseMinGruListFrom [] reversed = reversed
-reverseMinGruListFrom (value ∷ values) reversed =
-  reverseMinGruListFrom values (value ∷ reversed)
-
+-- List reversal is native Haskell.Data.List.reverse.
 reverseMinGruList : ∀ {a : Set} -> List a -> List a
-reverseMinGruList values = reverseMinGruListFrom values []
+reverseMinGruList = reverse
 
 minGruDecodeActionsRange :
   List ParamState → NetworkShape → List Int → List Int → Nat →
@@ -2615,7 +2570,6 @@ minGruSequenceCotangents params shape frames outputGradient =
     (minGruSequenceFrom params shape (minGruInitialStates shape) frames)
 
 {-# COMPILE AGDA2HS splitLastMinGruFrame #-}
-{-# COMPILE AGDA2HS reverseMinGruListFrom #-}
 {-# COMPILE AGDA2HS reverseMinGruList #-}
 {-# COMPILE AGDA2HS minGruDecodeActionsRange #-}
 {-# COMPILE AGDA2HS minGruDecodeActions #-}
@@ -2652,9 +2606,7 @@ withPolicyAction (MkPolicyAction action score probability) k =
 {-# COMPILE AGDA2HS withPolicyAction #-}
 
 scalePolicyProbabilities : Int -> List Int -> List Int
-scalePolicyProbabilities _ [] = []
-scalePolicyProbabilities total (p ∷ ps) =
-  fixedDiv p total ∷ scalePolicyProbabilities total ps
+scalePolicyProbabilities total ps = map (λ p → fixedDiv p total) ps
 
 addPolicyResidual : Int -> List Int -> List Int
 addPolicyResidual _ [] = []
@@ -2709,10 +2661,8 @@ sparseThresholdDesc total support (value ∷ values) =
           else fixedZero
 
 sparseRawProbs : Int -> List Int -> List Int
-sparseRawProbs _ [] = []
-sparseRawProbs threshold (value ∷ values) =
-  maxFixed fixedZero (fixedSub value threshold) ∷
-  sparseRawProbs threshold values
+sparseRawProbs threshold values =
+  map (λ value → maxFixed fixedZero (fixedSub value threshold)) values
 
 sparsemaxProbsAff : List Int -> List Int
 sparsemaxProbsAff [] = []
@@ -2728,9 +2678,8 @@ sparsemaxProbsAff scores =
 
 -- Barto actor policy: sparsemax over preferences divided by temperature.
 scalePolicyScores : Int -> List Int -> List Int
-scalePolicyScores _ [] = []
-scalePolicyScores temperature (score ∷ scores) =
-  fixedDiv score temperature ∷ scalePolicyScores temperature scores
+scalePolicyScores temperature scores =
+  map (λ score → fixedDiv score temperature) scores
 
 {-# COMPILE AGDA2HS scalePolicyScores #-}
 
