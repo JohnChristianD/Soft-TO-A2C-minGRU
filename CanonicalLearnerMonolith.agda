@@ -5,7 +5,6 @@
 --sized-types
 --no-fast-reduce
 --no-positivity-check
---erased-propext
 --erased-funext
 #-}
 
@@ -17,7 +16,6 @@ open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Erased.Funext public
 open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
