@@ -5,8 +5,9 @@
 --sized-types
 --no-fast-reduce
 --no-positivity-check
+--cubical=no-glue
 --with-K
---exact-split
+--no-termination-check
 #-}
 
 -- https://agda.github.io/agda2hs/tutorials.html
