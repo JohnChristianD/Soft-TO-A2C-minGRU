@@ -1226,6 +1226,11 @@ foldlRepeatStepList step state (_ ∷ xs) =
 @0 natSucInjective : (m n : Nat) → suc m ≡ suc n → m ≡ n
 natSucInjective m .m refl = refl
 
+@0 replicateNatRuntimeConsCong :
+  (m n : Nat) → m ≡ n → (x : ⊤) →
+  x ∷ replicateNatRuntime m x ≡ x ∷ replicateNatRuntime n x
+replicateNatRuntimeConsCong m .m refl x = refl
+
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
@@ -1235,19 +1240,8 @@ replicateNatRuntimeSuc n x =
     (False ⟨ nonzero ⟩) →
       case predNat (suc n) nonzero of λ where
         (predecessor ⟨ predecessorEquation ⟩) →
-          cong
-            {A = List ⊤}
-            {B = List ⊤}
-            (x ∷_)
-            {x = replicateNatRuntime predecessor x}
-            {y = replicateNatRuntime n x}
-            (cong
-              {A = Nat}
-              {B = List ⊤}
-              (λ k → replicateNatRuntime k x)
-              {x = predecessor}
-              {y = n}
-              (sym (natSucInjective n predecessor predecessorEquation)))
+          replicateNatRuntimeConsCong predecessor n
+            (sym (natSucInjective n predecessor predecessorEquation)) x
 
 @0 foldlRepeatStep :
   {A : Type} →
