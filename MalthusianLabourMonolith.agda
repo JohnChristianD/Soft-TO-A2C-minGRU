@@ -153,8 +153,12 @@ DyadicRational =
 dyadicNumeratorValue : DyadicRational → Integer
 dyadicNumeratorValue = fst ∘ value
 
+{-# COMPILE AGDA2HS dyadicNumeratorValue #-}
+
 denominatorPower : DyadicRational → Nat
 denominatorPower = snd ∘ value
+
+{-# COMPILE AGDA2HS denominatorPower #-}
 
 -- A finite spine of the requested length. The bespoke Integer countdown
 -- (finiteSpineFromInteger) needed --no-termination-check and duplicated
