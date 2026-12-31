@@ -67,7 +67,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-import Haskell.Prim
+open import Haskell.Prim public
 open import Haskell.Law.Extensionality public
 
 
