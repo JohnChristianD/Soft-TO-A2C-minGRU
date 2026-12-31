@@ -1202,28 +1202,24 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
--- Successor injectivity transports the erased predecessor index.
-@0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
-natSucInjective refl = refl
-
--- Keep both Nat indices and the cons-list result explicit. This avoids
--- inferring a generic congruence motive across the predNat pattern scope.
-@0 replicateNatRuntimeConsCong :
-  (x : ⊤) (m n : Nat) → m ≡ n →
-  x ∷ replicateNatRuntime m x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeConsCong x m .m refl = refl
-
-@0 replicateNatRuntimeSuc :
-  (n : Nat) (x : ⊤) →
-  replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeSuc n x =
-  case natZeroDec (suc n) of λ where
-    (True ⟨ () ⟩)
-    (False ⟨ nonzero ⟩) →
-      case predNat (suc n) nonzero of λ where
-        (predecessor ⟨ predecessorEquation ⟩) →
-          replicateNatRuntimeConsCong x predecessor n
-            (sym (natSucInjective predecessorEquation))
+-- Repeated application of one state transition commutes with the
+-- initial transition for every list of unit steps.
+@0 foldlRepeatStepList :
+  {A : Type} →
+  (step : A → A) →
+  (state : A) →
+  (xs : List ⊤) →
+  foldl (λ previous (_ : ⊤) → step previous)
+    (step state)
+    xs
+  ≡
+  step
+    (foldl (λ previous (_ : ⊤) → step previous)
+      state
+      xs)
+foldlRepeatStepList step state [] = refl
+foldlRepeatStepList step state (_ ∷ xs) =
+  foldlRepeatStepList step (step state) xs
 
 @0 foldlRepeatStep :
   {A : Type} →
@@ -1238,10 +1234,8 @@ replicateNatRuntimeSuc n x =
     (foldl (λ previous (_ : ⊤) → step previous)
       state
       (replicateNatRuntime periods tt))
-foldlRepeatStep step state zero = refl
-foldlRepeatStep step state (suc periods)
-  rewrite replicateNatRuntimeSuc periods tt =
-    foldlRepeatStep step (step state) periods
+foldlRepeatStep step state periods =
+  foldlRepeatStepList step state (replicateNatRuntime periods tt)
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
