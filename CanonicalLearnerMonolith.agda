@@ -13,7 +13,7 @@
 -- Exact splitting and the positivity bypass are removed; termination
 -- checking remains enabled.  The two bespoke Integer countdowns that had
 -- motivated earlier bypasses are gone: rangeList uses the Agda2HS-native
--- predNat recursor with the definitional Agda.Builtin.Nat.eqNat zero test;
+-- predNat recursor with Haskell.Prim.eqNat's definitional zero test;
 -- integerPowerOfTwoSigned walks NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
@@ -87,7 +87,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-import Haskell.Prim
+open import Haskell.Prim public
 
 module Refl = Agda.Builtin.Reflection
 
