@@ -148,6 +148,8 @@ DyadicRational : Type
 DyadicRational =
   ∃ (Integer × Nat) (λ pair → lowestTerms (fst pair) (snd pair))
 
+{-# COMPILE AGDA2HS DyadicRational #-}
+
 dyadicNumeratorValue : DyadicRational → Integer
 dyadicNumeratorValue = fst ∘ value
 
