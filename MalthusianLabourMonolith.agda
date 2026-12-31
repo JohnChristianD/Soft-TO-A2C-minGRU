@@ -44,8 +44,9 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
 Integer countdown failed termination and duplicated list-spine construction.
-Its replacement is Haskell.Data.List.replicateNatRuntime, whose structural Nat
-recursion makes the successor equation definitional.
+Runtime spines use the minimal local replicateNatRuntime bridge because
+v1.5's imported Haskell.Data.List.replicateNat has no COMPILE mapping.
+Structural Nat recursion makes the successor equation definitional.
 -}
 {-# OPTIONS
 --erasure
@@ -116,7 +117,7 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Runtime finite spines use Haskell.Data.List.replicateNatRuntime and Prelude.foldl;
+exponent step. Runtime finite spines use replicateNatRuntime and Prelude.foldl;
 its structural recursion makes successor equations definitional.
 -}
 
