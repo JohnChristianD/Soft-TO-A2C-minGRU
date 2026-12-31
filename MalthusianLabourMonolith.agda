@@ -149,7 +149,7 @@ natSucInjective refl = refl
 @0 replicateNatRuntimeCong :
   (m n : Nat) → m ≡ n → (x : ⊤) →
   replicateNatRuntime m x ≡ replicateNatRuntime n x
-replicateNatRuntimeCong .n .n refl x = refl
+replicateNatRuntimeCong n .n refl x = refl
 
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
