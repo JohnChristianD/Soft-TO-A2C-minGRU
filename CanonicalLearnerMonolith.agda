@@ -112,12 +112,6 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
--- Proof-facing replication remains constructor-recursive, so
--- replicateNat (suc n) x reduces definitionally to x ∷ replicateNat n x.
-replicateNat : Nat → a → List a
-replicateNat zero _ = []
-replicateNat (suc n) x = x ∷ replicateNat n x
-
 -- Executable replication uses Agda2HS 1.5's supported predNat primitive.
 -- Its predecessor witness is erased; generated code uses Natural's pred.
 replicateNatRuntime : Nat → a → List a
