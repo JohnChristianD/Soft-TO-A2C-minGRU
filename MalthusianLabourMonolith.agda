@@ -44,7 +44,7 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
 countdown that failed the termination checker and duplicated
-Haskell.Data.List.replicateNat -- is replaced by the native replication.
+replicateNat -- is replaced by the native replication.
 -}
 {-# OPTIONS
 --erasure
@@ -57,8 +57,7 @@ Haskell.Data.List.replicateNat -- is replaced by the native replication.
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; Int; Word)
-import Haskell.Data.List
+open import Haskell.Prelude public hiding (Double; Int; Word; lengthNat; replicateNat)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -69,6 +68,25 @@ open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
 import Haskell.Prim
+
+{-# FOREIGN AGDA2HS
+import Data.List (genericLength, genericReplicate)
+
+lengthNat = genericLength
+replicateNat = genericReplicate
+#-}
+
+lengthNat : List a → Nat
+lengthNat [] = zero
+lengthNat (_ ∷ xs) = suc (lengthNat xs)
+
+{-# COMPILE AGDA2HS lengthNat existing #-}
+
+replicateNat : Nat → a → List a
+replicateNat zero _ = []
+replicateNat (suc n) x = x ∷ replicateNat n x
+
+{-# COMPILE AGDA2HS replicateNat existing #-}
 
 -- funext policy (2026-12-31, final): the project moved on to plain intensional
 -- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
@@ -164,10 +182,10 @@ denominatorPower = snd ∘ value
 
 -- A finite spine of the requested length. The bespoke Integer countdown
 -- (finiteSpineFromInteger) needed --no-termination-check and duplicated
--- Haskell.Data.List.replicateNat; the native list replication replaces it
+-- replicateNat; the native list replication replaces it
 -- (2026-12-31 termination sweep).
 finiteSpine : Nat → List ⊤
-finiteSpine count = Haskell.Data.List.replicateNat count tt
+finiteSpine count = replicateNat count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1200,12 +1218,12 @@ economyAt model state periods =
   (periods : Nat) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (Haskell.Data.List.replicateNat periods tt)
+    (replicateNat periods tt)
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (Haskell.Data.List.replicateNat periods tt))
+      (replicateNat periods tt))
 foldlRepeatStep step state zero = refl
 foldlRepeatStep step state (suc periods) =
   foldlRepeatStep step (step state) periods
