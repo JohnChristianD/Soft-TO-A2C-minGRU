@@ -54,7 +54,7 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (Haskell.Data.List.zipWith / replicateNatRuntime / Haskell.Data.List.reverse / map / lengthNat
+-- 2026-12-30 (Haskell.Prelude.zipWith / replicateNatRuntime / Haskell.Prelude.reverse / map / lengthNat
 -- / _++_ as audit leaves; the class leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
@@ -78,8 +78,8 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_; reverse; length; splitAtNat; splitAt; lookup; null; scanl; scanl1; scanr; scanr1; replicateNat; replicate; takeNat; take; dropNat; drop; takeWhile; dropWhile; filter; span; break; zip; zip3; zipWith; zipWith3; unzip; unzip3; and; or; any; all; concat; concatMap; notElem; lines; words; unlines; unwords)
-open import Haskell.Data.List public
+open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_)
+open import Haskell.Prim.List public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Law.Equality public
 open import Haskell.Extra.Delay public
@@ -1474,9 +1474,9 @@ networkParameterPerturbationMask shape =
            (replicateNatRuntime criticSlots False)
            (replicateNatRuntime recurrentSlots True)))
 
--- Pointwise mask intersection is native zipWith over _&&_.
+-- Pointwise mask intersection uses Haskell.Prelude.zipWith over _&&_.
 intersectMaskBits : List Bool -> List Bool -> List Bool
-intersectMaskBits = zipWith _&&_
+intersectMaskBits = Haskell.Prelude.zipWith _&&_
 
 networkDecoderOffset : NetworkShape -> Nat
 networkDecoderOffset = networkEncoderSlots
@@ -1768,7 +1768,7 @@ sgdDecoupledWeightDecayStream learningRate l2Decay
 {-# COMPILE AGDA2HS sgdDecoupledWeightDecayStream #-}
 
 {-
-  Puffer-style reverse scan. The forward pass stores each layer's input,
+  Puffer-style Haskell.Prelude.reverse scan. The forward pass stores each layer's input,
   previous carry and three affine projections. The backward pass traverses
   frames and layers in reverse, accumulating base-parameter cotangents
   directly. No expression syntax or dynamically built worklist.
@@ -2343,7 +2343,7 @@ splitLastMinGruFrame (frame ∷ frames) =
   case splitLastMinGruFrame frames of λ where
     (prefix , lastFrame) → (frame ∷ prefix , lastFrame)
 
--- List reversal is native Haskell.Data.List.reverse.
+-- List reversal uses Haskell.Prelude.reverse.
 
 minGruDecodeActionsRange :
   List ParamState → NetworkShape → List Int → List Int → Nat →
@@ -2538,12 +2538,12 @@ minGruBackwardLayers :
 minGruBackwardLayers params shape noise layerCaches stateGradients
   outputGradient parameterGradient =
   case minGruBackwardLayersFrom params shape noise
-      (reverse layerCaches)
-      (reverse stateGradients)
+      (Haskell.Prelude.reverse layerCaches)
+      (Haskell.Prelude.reverse stateGradients)
       outputGradient parameterGradient of λ where
     (reversedPreviousStateGradients ,
      (encoderGradient , finalParameterGradient)) →
-      (reverse reversedPreviousStateGradients ,
+      (Haskell.Prelude.reverse reversedPreviousStateGradients ,
        (encoderGradient , finalParameterGradient))
 
 minGruFrameBackwardAfterLayers :
@@ -2595,7 +2595,7 @@ minGruBackwardFrames :
 minGruBackwardFrames params shape frameCaches outputGradient parameterGradient =
   snd
     (minGruBackwardFramesFrom params shape
-      (reverse frameCaches)
+      (Haskell.Prelude.reverse frameCaches)
       (minGruInitialStates shape) outputGradient parameterGradient)
 
 minGruSequenceCotangentsAfterDecoder :
@@ -3643,9 +3643,9 @@ learnerBendManifest = record
       ∷ quote Haskell.Prim.Thunk.force
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
-      ∷ quote Haskell.Data.List.zipWith
+      ∷ quote Haskell.Data.List.Haskell.Prelude.zipWith
       ∷ quote replicateNatRuntime
-      ∷ quote Haskell.Data.List.reverse
+      ∷ quote Haskell.Prelude.reverse
       ∷ quote map
       ∷ quote lengthNat
       ∷ quote _++_
@@ -3915,7 +3915,7 @@ module ReflectionAudit where
 
   copyableTelDomains :
     Refl.Telescope -> List Bool
-  copyableTelDomains tel = reverse (copyableTelDomainsAcc [] tel)
+  copyableTelDomains tel = Haskell.Prelude.reverse (copyableTelDomainsAcc [] tel)
 
   shiftNIdxs : Nat -> List Nat -> List Nat
   shiftNIdxs zero xs = xs
@@ -4128,7 +4128,7 @@ module ReflectionAudit where
     auditClausesVec _ _ _ _ (absurd-clause _ _ ∷ _) = ([] , False)
     auditClausesVec wl outerErased outerTypeIdxs allowDup (clause tel ps body ∷ cs) =
       let pok                    = auditPatterns wl ps
-          revTel                 = reverse tel
+          revTel                 = Haskell.Prelude.reverse tel
           innerErased            = _++_ (collectErasedIdxs zero revTel) (shiftNIdxs (lengthNat tel) outerErased)
           innerTypeIdxs          = _++_ (collectTypeIdxs zero revTel) (shiftNIdxs (lengthNat tel) outerTypeIdxs)
           (bcs , bok)            = auditTermVec wl innerErased innerTypeIdxs allowDup body
@@ -4200,7 +4200,7 @@ module ReflectionAudit where
     auditClausesShape _ _ _ (absurd-clause _ _ ∷ _) = False
     auditClausesShape wl outerErased outerTypeIdxs (clause tel ps body ∷ cs) =
       auditPatterns wl ps &&
-      let revTel = reverse tel
+      let revTel = Haskell.Prelude.reverse tel
           innerErased =
             _++_ (collectErasedIdxs zero revTel)
               (shiftNIdxs (lengthNat tel) outerErased)
@@ -4284,7 +4284,7 @@ module ReflectionAudit where
     auditTermShapeBadClauses _ _ _ [] = []
     auditTermShapeBadClauses _ _ _ (absurd-clause _ _ ∷ _) = []
     auditTermShapeBadClauses wl outerErased outerTypeIdxs (clause tel _ body ∷ cs) =
-      let revTel = reverse tel
+      let revTel = Haskell.Prelude.reverse tel
           innerErased =
             _++_ (collectErasedIdxs zero revTel)
               (shiftNIdxs (lengthNat tel) outerErased)
@@ -4329,13 +4329,13 @@ module ReflectionAudit where
   auditClauseBody : List Name -> Bool -> Refl.Telescope -> List (Arg Refl.Pattern) -> Term -> (List Occur × Bool)
   auditClauseBody wl allowDup tel ps body =
     let pok                    = auditPatterns wl ps
-        revTel                 = reverse tel
+        revTel                 = Haskell.Prelude.reverse tel
         erasedIdxs             = collectErasedIdxs zero revTel
         typeIdxs               = collectTypeIdxs zero revTel
         (bcs , bok)            = auditTermVec wl erasedIdxs typeIdxs allowDup body
         copyFlags              = copyableTelDomains tel
         (occs , (inOk , remCs)) = peelTel revTel copyFlags bcs
-    in (reverse occs , pok && bok && inOk && allZeroCounts remCs)
+    in (Haskell.Prelude.reverse occs , pok && bok && inOk && allZeroCounts remCs)
 
   -- Diagnostic bit code for the first clause of a rejected function:
   -- 1 = patterns, 2 = body walk, 4 = binder consumption, 8 = remaining
@@ -4344,7 +4344,7 @@ module ReflectionAudit where
   diagFirstClause _ _ [] = zero
   diagFirstClause wl allowDup (clause tel ps body ∷ _) =
     let pok                    = auditPatterns wl ps
-        revTel                 = reverse tel
+        revTel                 = Haskell.Prelude.reverse tel
         erasedIdxs             = collectErasedIdxs zero revTel
         typeIdxs               = collectTypeIdxs zero revTel
         (bcs , bok)            = auditTermVec wl erasedIdxs typeIdxs allowDup body
