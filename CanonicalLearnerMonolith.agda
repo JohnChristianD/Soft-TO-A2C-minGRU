@@ -90,24 +90,39 @@ open import Haskell.Law.Equality public
 
 module Refl = Agda.Builtin.Reflection
 
-{-# FOREIGN AGDA2HS
-import Data.List (genericLength, genericReplicate)
-
-lengthNat = genericLength
-replicateNat = genericReplicate
-#-}
-
+-- Count the list spine with Agda's Nat arithmetic; no host import.
 lengthNat : List a → Nat
 lengthNat [] = zero
-lengthNat (_ ∷ xs) = suc (lengthNat xs)
+lengthNat (_ ∷ xs) = 1 + lengthNat xs
 
-{-# COMPILE AGDA2HS lengthNat existing #-}
+{-# COMPILE AGDA2HS lengthNat #-}
 
+@0 natZeroIsTrue :
+  ∀ {n} → IsTrue (n == zero) → n ≡ zero
+natZeroIsTrue {zero} _ = refl
+natZeroIsTrue {suc n} ()
+
+@0 natZeroIsTrueFromEqual :
+  ∀ {n} → n ≡ zero → IsTrue (n == zero)
+natZeroIsTrueFromEqual refl = IsTrue.itsTrue
+
+natZeroDec : (n : Nat) → Dec (n ≡ zero)
+natZeroDec n =
+  mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
+
+{-# COMPILE AGDA2HS natZeroDec #-}
+
+-- Agda2HS 1.5's predNat is the supported Nat eliminator.  Its
+-- predecessor proof is erased, while the generated code uses Haskell pred.
 replicateNat : Nat → a → List a
-replicateNat zero _ = []
-replicateNat (suc n) x = x ∷ replicateNat n x
+replicateNat n x =
+  case natZeroDec n of λ where
+    (True ⟨ refl ⟩) → []
+    (False ⟨ nonzero ⟩) →
+      case predNat n nonzero of λ where
+        (predecessor ⟨ refl ⟩) → x ∷ replicateNat predecessor x
 
-{-# COMPILE AGDA2HS replicateNat existing #-}
+{-# COMPILE AGDA2HS replicateNat #-}
 
 
 {-
