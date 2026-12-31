@@ -3,18 +3,15 @@
 --no-projection-like
 --prop
 --sized-types
---exact-split
 --no-eta-equality
 --injective-type-constructors
---no-positivity-check
 #-}
 
--- Flag policy (final, 2026-12-31): PLAIN INTENSIONAL MLTT everywhere:
--- OPTIONS = --erasure --no-projection-like --prop --sized-types
--- --no-fast-reduce, and the 2026-12-31 sweep REMOVED --no-termination-check
--- globally (no positivity bypass was ever needed here after the earlier
--- sweep).  The two bespoke Integer countdowns that needed the bypass are
--- gone: rangeList is the native Haskell.Data.List replication, and
+-- Flag policy (2026-12-31): retain the remaining local options shown below.
+-- Exact splitting and the positivity bypass are removed; termination
+-- checking remains enabled.  The two bespoke Integer countdowns that had
+-- motivated earlier bypasses are gone: rangeList is the native
+-- Haskell.Data.List replication, and
 -- integerPowerOfTwoSigned walks the structural NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
@@ -5044,6 +5041,7 @@ module ReflectionAudit where
     else auditNode fuel wl seen fn queue
     where
       auditNode : Nat -> List Name -> List Name -> Name -> List Name -> TC (List Name)
+      auditNode zero _ seen _ [] = returnTC seen
       auditNode zero _ _ _ (_ ∷ _) =
         typeError (Refl.nameErr (quote learnerBendManifest) ∷ [])
       auditNode (suc fuel) wl seen fn queue =
