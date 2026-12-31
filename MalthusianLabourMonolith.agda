@@ -150,14 +150,14 @@ natSucInjective refl = refl
 
 -- Erased congruence for the explicit-decision Nat recursion.
 @0 replicateNatRuntimeWithCong :
-  (m : Nat) → {n : Nat} →
+  {m n : Nat} →
   m ≡ n →
   (dm : Dec (m ≡ zero)) →
   (dn : Dec (n ≡ zero)) →
   dm ≡ dn →
   (x : ⊤) →
   replicateNatRuntimeWith m dm x ≡ replicateNatRuntimeWith n dn x
-replicateNatRuntimeWithCong m { .m } refl d .d refl x = refl
+replicateNatRuntimeWithCong {m = m} {n = .m} refl d .d refl x = refl
 
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
