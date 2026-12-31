@@ -141,6 +141,10 @@ replicateNatRuntime n x =
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
+-- Injectivity of Nat successor; proof-only, not a runtime helper.
+@0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
+natSucInjective refl = refl
+
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
 @0 replicateNatRuntimeSuc :
