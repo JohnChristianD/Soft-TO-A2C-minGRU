@@ -1215,7 +1215,7 @@ replicateNatRuntimeSuc n x =
     (False ⟨ nonzero ⟩) →
       case predNat (suc n) nonzero of λ where
         (predecessor ⟨ predecessorEquation ⟩) →
-          cong (x ∷_) (cong replicateNatRuntime
+          cong (x ∷_) (cong (λ k → replicateNatRuntime k x)
             (sym (natSucInjective predecessorEquation)))
 
 @0 foldlRepeatStep :
