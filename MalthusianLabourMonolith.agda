@@ -42,10 +42,10 @@ pt/A explicitly through the runtime chain (foodOutput / foodAvailable /
 foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 / economyNext), and the file now typechecks END TO END on Agda 2.9.0 with
 the termination checker ON (no --no-termination-check, no positivity
-bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
-countdown that failed the termination checker and duplicated
-replicateNatRuntime -- uses Agda2HS 1.5's predNat primitive, with its
-successor equation proved from the erased predecessor witness and eqNat.
+bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
+Integer countdown failed termination and duplicated list-spine construction.
+Its replacement, replicateNatRuntime, uses Agda2HS 1.5 predNat; its successor
+equation is proved from the erased predecessor witness and eqNat.
 -}
 {-# OPTIONS
 --erasure
@@ -67,7 +67,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-import Haskell.Prim
+open import Haskell.Prim public
 open import Haskell.Law.Extensionality public
 
 
@@ -103,8 +103,8 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Runtime finite spines use one Integer countdown helper and
-Prelude foldl; proof-only finite replication stays in erased evidence.
+exponent step. Runtime finite spines use replicateNatRuntime and Prelude
+foldl; the erased successor equation justifies each predNat decrement.
 -}
 
 @0 natZeroIsTrue :
@@ -175,10 +175,9 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- A finite spine of the requested length. The bespoke Integer countdown
--- (finiteSpineFromInteger) needed --no-termination-check and duplicated
--- list-spine code. The executable finiteSpine uses replicateNatRuntime,
--- while proof lemmas retain structurally reducing replicateNat.
+-- A finite spine of the requested length. Runtime construction delegates
+-- to replicateNatRuntime; its erased successor equation supplies the
+-- induction step used by foldlRepeatStep.
 finiteSpine : Nat → List ⊤
 finiteSpine count = replicateNatRuntime count tt
 
@@ -192,9 +191,6 @@ pow2Natural count =
 
 integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
-
-@0 exFalso : ∀ {ℓ} {A : Type ℓ} → ⊥ → A
-exFalso ()
 
 @0 natNonzeroFromNotEqual :
   ∀ {n} → (n ≡ zero → ⊥) → IsFalse (Haskell.Prim.eqNat n zero)
