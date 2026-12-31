@@ -93,13 +93,6 @@ open import Haskell.Law.Equality public
 
 module Refl = Agda.Builtin.Reflection
 
--- Count the list spine with Agda's Nat arithmetic; no host import.
-lengthNat : List a → Nat
-lengthNat [] = zero
-lengthNat (_ ∷ xs) = 1 + lengthNat xs
-
-{-# COMPILE AGDA2HS lengthNat #-}
-
 @0 natZeroIsTrue :
   ∀ {n} → IsTrue (Haskell.Prim.eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
