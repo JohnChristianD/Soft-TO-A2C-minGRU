@@ -44,8 +44,8 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
 countdown that failed the termination checker and duplicated
-replicateNat -- now has a proof-facing structural definition and an
-runtime implementation driven by Agda2HS 1.5's predNat primitive.
+replicateNatRuntime -- uses Agda2HS 1.5's predNat primitive, with its
+successor equation proved from the erased predecessor witness and eqNat.
 -}
 {-# OPTIONS
 --erasure
@@ -114,12 +114,12 @@ Prelude foldl; proof-only finite replication stays in erased evidence.
 -}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (n == zero) → n ≡ zero
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (n == zero)
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
@@ -203,7 +203,7 @@ integerOddDec value = iDecIsTrue
 exFalso ()
 
 @0 natNonzeroFromNotEqual :
-  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (n == zero)
+  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
 natNonzeroFromNotEqual {zero} nonzero = exFalso (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
