@@ -54,7 +54,7 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (Haskell.Data.List.zipWith / Haskell.Data.List.replicateNat / Haskell.Data.List.reverse / map / lengthNat
+-- 2026-12-30 (Haskell.Data.List.zipWith / replicateNatRuntime / Haskell.Data.List.reverse / map / lengthNat
 -- / _++_ as audit leaves; the class leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
@@ -90,8 +90,17 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
 
+-- Agda2HS 1.5 exposes replicateNat in Haskell.Data.List without a
+-- COMPILE mapping. Keep this minimal Nat-native runtime bridge; no Int
+-- conversion, predecessor witness, or bespoke successor proof is needed.
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime zero _ = []
+replicateNatRuntime (suc n) x = x ∷ replicateNatRuntime n x
+
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
+
 -- Compile the library's structural Nat replication at this module's call sites.
-{-# COMPILE AGDA2HS replicateNat #-}
+
 
 module Refl = Agda.Builtin.Reflection
 
@@ -184,7 +193,7 @@ data NatRangeStream : (@0 count : Nat) → Set where
 -- existing fold still passes the termination checker.
 
 rangeList : Nat → List Bool
-rangeList count = replicateNat count True
+rangeList count = replicateNatRuntime count True
 
 rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
@@ -1366,7 +1375,7 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 
 
 listZerosFixed : Nat -> List Int
-listZerosFixed count = replicateNat count fixedZero
+listZerosFixed count = replicateNatRuntime count fixedZero
 
 {-# COMPILE AGDA2HS listZerosFixed #-}
 
@@ -1398,12 +1407,12 @@ networkMatrixSlots shape =
   then
     96 ∷ (16 * networkHiddenDim shape) ∷
     networkDecoderSlots shape ∷
-    replicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkGruLayerSlots shape)
   else
     networkEncoderSlots shape ∷
     networkDecoderSlots shape ∷
-    replicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkGruLayerSlots shape)
 
 {-
@@ -1420,13 +1429,13 @@ networkMaskSlots shape =
     96 ∷ (16 * networkHiddenDim shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
-    replicateNat (3 * networkRecurrentLayers shape)
+    replicateNatRuntime (3 * networkRecurrentLayers shape)
       (networkHiddenDim shape * networkHiddenDim shape)
   else
     networkEncoderSlots shape ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
-    replicateNat (3 * networkRecurrentLayers shape)
+    replicateNatRuntime (3 * networkRecurrentLayers shape)
       (networkHiddenDim shape * networkHiddenDim shape)
 
 networkMatrixFanIns : NetworkShape -> List Nat
@@ -1434,12 +1443,12 @@ networkMatrixFanIns shape =
   if networkPufferMinimalShape shape
   then
     6 ∷ 16 ∷ networkHiddenDim shape ∷
-    replicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkHiddenDim shape)
   else
     networkObservationDim shape ∷
     networkHiddenDim shape ∷
-    replicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkHiddenDim shape)
 
 networkWeightCount : NetworkShape -> Nat
@@ -1453,12 +1462,12 @@ networkParameterPerturbationMask shape =
       recurrentSlots =
         networkRecurrentLayers shape * networkGruLayerSlots shape
   in _++_
-       (replicateNat encoderSlots True)
+       (replicateNatRuntime encoderSlots True)
        (_++_
-         (replicateNat actorSlots True)
+         (replicateNatRuntime actorSlots True)
          (_++_
-           (replicateNat criticSlots False)
-           (replicateNat recurrentSlots True)))
+           (replicateNatRuntime criticSlots False)
+           (replicateNatRuntime recurrentSlots True)))
 
 -- Pointwise mask intersection is native zipWith over _&&_.
 intersectMaskBits : List Bool -> List Bool -> List Bool
@@ -1704,7 +1713,7 @@ modelPerturbationVector key0 key1 episode site shape =
          (parameterNoiseSegment key0 key1 episodePair site negative
            encoderSlots actorSlots)
          (_++_
-           (replicateNat criticSlots fixedZero)
+           (replicateNatRuntime criticSlots fixedZero)
            (parameterNoiseSegment key0 key1 episodePair site negative
              recurrentOffset recurrentSlots)))
 
@@ -2248,7 +2257,7 @@ minGruLayersForward params shape noise layer
 {-# COMPILE AGDA2HS minGruLayersForward #-}
 minGruInitialStates : NetworkShape -> List (List Int)
 minGruInitialStates shape =
-  replicateNat (networkRecurrentLayers shape)
+  replicateNatRuntime (networkRecurrentLayers shape)
     (listZerosFixed (networkHiddenDim shape))
 
 {-# COMPILE AGDA2HS minGruInitialStates #-}
@@ -3630,7 +3639,7 @@ learnerBendManifest = record
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
       ∷ quote Haskell.Data.List.zipWith
-      ∷ quote Haskell.Data.List.replicateNat
+      ∷ quote replicateNatRuntimeRuntime
       ∷ quote Haskell.Data.List.reverse
       ∷ quote map
       ∷ quote lengthNat
