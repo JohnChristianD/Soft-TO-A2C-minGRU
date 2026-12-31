@@ -58,6 +58,7 @@ module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double; Int; Word)
+import Haskell.Data.List
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -166,7 +167,7 @@ denominatorPower = snd ∘ value
 -- Haskell.Data.List.replicateNat; the native list replication replaces it
 -- (2026-12-31 termination sweep).
 finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNat count tt
+finiteSpine count = Haskell.Data.List.replicateNat count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1199,12 +1200,12 @@ economyAt model state periods =
   (periods : Nat) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (replicateNat periods tt)
+    (Haskell.Data.List.replicateNat periods tt)
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (replicateNat periods tt))
+      (Haskell.Data.List.replicateNat periods tt))
 foldlRepeatStep step state zero = refl
 foldlRepeatStep step state (suc periods) =
   foldlRepeatStep step (step state) periods
