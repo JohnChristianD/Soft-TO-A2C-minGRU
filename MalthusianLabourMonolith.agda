@@ -151,13 +151,13 @@ natSucInjective refl = refl
 -- Erased congruence for the explicit-decision Nat recursion.
 @0 replicateNatRuntimeWithCong :
   (m n : Nat) →
+  m ≡ n →
   (dm : Dec (m ≡ zero)) →
   (dn : Dec (n ≡ zero)) →
-  m ≡ n →
   dm ≡ dn →
   (x : ⊤) →
   replicateNatRuntimeWith m dm x ≡ replicateNatRuntimeWith n dn x
-replicateNatRuntimeWithCong n .n d .d refl refl x = refl
+replicateNatRuntimeWithCong n .n refl d .d refl x = refl
 
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
@@ -173,8 +173,8 @@ replicateNatRuntimeSuc n x =
           cong (x ∷_)
             (replicateNatRuntimeWithCong
               predecessor n
-              (natZeroDec predecessor) (natZeroDec n)
               (sym (natSucInjective equation))
+              (natZeroDec predecessor) (natZeroDec n)
               (cong natZeroDec (sym (natSucInjective equation))) x)
 
 
