@@ -185,18 +185,19 @@ natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 {-# COMPILE AGDA2HS integerOddDec #-}
 
 normaliseDyadic : Integer → Nat → DyadicRational
-normaliseDyadic numerator exponent
-  with natZeroDec exponent
-... | True ⟨ refl ⟩ =
-  (numerator , zero) ⟨ Left IsTrue.itsTrue ⟩
-... | False ⟨ nonzero ⟩
-  with integerOddDec numerator
-... | True ⟨ oddValue ⟩ =
-  (numerator , exponent) ⟨ Right (natNonzeroFromNotEqual nonzero , oddValue) ⟩
-... | False ⟨ _ ⟩
-  with predNat exponent nonzero
-... | predecessor ⟨ refl ⟩ =
-  normaliseDyadic (div numerator 2) predecessor
+normaliseDyadic numerator exponent =
+  case natZeroDec exponent of λ where
+    (True ⟨ refl ⟩) →
+      (numerator , zero) ⟨ Left IsTrue.itsTrue ⟩
+    (False ⟨ nonzero ⟩) →
+      case integerOddDec numerator of λ where
+        (True ⟨ oddValue ⟩) →
+          (numerator , exponent)
+            ⟨ Right (natNonzeroFromNotEqual nonzero , oddValue) ⟩
+        (False ⟨ _ ⟩) →
+          case predNat exponent nonzero of λ where
+            (predecessor ⟨ refl ⟩) →
+              normaliseDyadic (div numerator 2) predecessor
 
 {-# COMPILE AGDA2HS normaliseDyadic #-}
 
