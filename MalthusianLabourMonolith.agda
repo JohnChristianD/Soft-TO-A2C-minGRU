@@ -69,7 +69,6 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
-open import Haskell.Prim public
 
 -- Count the list spine with Agda's Nat arithmetic; no host import.
 lengthNat : List a → Nat
