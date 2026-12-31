@@ -52,13 +52,14 @@ successor equation proved from the erased predecessor witness and eqNat.
 --no-projection-like
 --prop
 --sized-types
+--injective-type-constructors
 --no-fast-reduce
 #-}
 
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; Int; Word; lengthNat; replicateNat)
+open import Haskell.Prelude public hiding (Double; Int; Word)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -68,7 +69,7 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
-import Haskell.Prim
+open import Haskell.Prim public
 
 -- Count the list spine with Agda's Nat arithmetic; no host import.
 lengthNat : List a → Nat
