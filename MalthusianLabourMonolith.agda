@@ -141,8 +141,8 @@ replicateNatRuntime n x =
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
--- Erased successor equation: the predNat witness identifies predecessor
--- with n, so the runtime cons step is propositionally exact.
+-- Erased successor equation: consume predecessor witness in same case,
+-- then transport recursive replication along successor injectivity.
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
@@ -151,7 +151,9 @@ replicateNatRuntimeSuc n x =
     (True ⟨ () ⟩)
     (False ⟨ nonzero ⟩) →
       case predNat (suc n) nonzero of λ where
-        (predecessor ⟨ refl ⟩) → refl
+        (predecessor ⟨ equation ⟩) →
+          cong (λ m → x ∷ replicateNatRuntime m x)
+            (sym (natSucInjective equation))
 
 
 
