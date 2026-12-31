@@ -132,10 +132,15 @@ natZeroDec n =
 -- mapping. This Nat-native bridge uses erased predecessor evidence; no
 -- machine-Int conversion or separate successor proof is required.
 replicateNatRuntime : Nat → a → List a
-replicateNatRuntime n x with natZeroDec n
-... | True ⟨ refl ⟩ = []
-... | False ⟨ nonzero ⟩ with predNat n nonzero
-...   | predecessor ⟨ refl ⟩ = x ∷ replicateNatRuntime predecessor x
+replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+  case predNat n nonzero of λ where
+    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
+
+{-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
+
+replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
@@ -154,13 +159,15 @@ replicateNatRuntimeCong n .n refl x = refl
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeSuc n x with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
-...   | predecessor ⟨ equation ⟩ =
-  cong (x ∷_)
-    (replicateNatRuntimeCong predecessor n
-      (sym (natSucInjective equation)) x)
+replicateNatRuntimeSuc n x =
+  case natZeroDec (suc n) of λ where
+    (True ⟨ () ⟩)
+    (False ⟨ nonzero ⟩) →
+      case predNat (suc n) nonzero of λ where
+        (predecessor ⟨ equation ⟩) →
+          cong (x ∷_)
+            (replicateNatRuntimeCong predecessor n
+              (sym (natSucInjective equation)) x)
 
 
 
