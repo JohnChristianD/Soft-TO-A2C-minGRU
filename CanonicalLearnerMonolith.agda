@@ -5,6 +5,8 @@
 --sized-types
 --no-eta-equality
 --injective-type-constructors
+--rewriting
+--confluence-check
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -222,6 +224,7 @@ word64Mask = word64Modulus - 1
 
 
 {-# COMPILE AGDA2HS integerPowerOfTwoFrom #-}
+{-# COMPILE AGDA2HS integerPowerOfTwoSignedFrom #-}
 {-# COMPILE AGDA2HS integerPowerOfTwo #-}
 {-# COMPILE AGDA2HS integerPowerOfTwoSigned #-}
 {-# COMPILE AGDA2HS word64Modulus #-}
