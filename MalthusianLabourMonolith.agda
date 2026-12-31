@@ -15,24 +15,36 @@ subset-extensionality, isCut-is-prop, same-cuts-gives-equality, and the
 isProp* lemma family that feeds them (isPropPi / isPropArrow /
 isPropIsProp / isPropIff / isPropRoundedLeft / isPropRoundedRight /
 isPropDisjoint / isPropLocated / isPropProduct).  Two independent reasons:
-(a) the purge rule above; (b) Haskell.Law.Extensionality's postulate ext is
-NON-dependent ({f g : a -> b}), so isPropPi -- which needs DEPENDENT
-function extensionality over (x : A) -> B x -- was never provable from the
-current import set anyway (the file failed to typecheck at isPropPi).  The
-future TWA.Thesis-faithfulness module re-admits that apparatus together
-with PropExt, as TypeTopology's DyadicReals does via UF.FunExt/UF.PropExt.
+(a) the purge rule above; (b) the funext this carrier needs is DEPENDENT
+function extensionality over (x : A) -> B x, which no import in the
+project sync supplies.
 
-Resource note (2026-12-30, this sandbox): elaboration under Agda 2.9.0
-now runs through the entire dyadic + cut + operations + embedding layer
-(turn-start frontier was line 275, the old isPropPi error; the erasure
-repairs of this session -- the @0 sweep over the Set-valued real layer,
-Set-valued Powersets, plain-equality membership in the cut operations --
-carry it past line 560), but the tail (DyadicCutApproximation, the labour
-model, the Delay-based first-shortage search) plus the termination check
-exceed the 4 GB / 10-minute budget of this sandbox: full verification is
-environment-bound, like the Canonical monolith's ReflectionAudit
-certificate.  With --no-fast-reduce the tail runs out of time; with
-fast-reduce it OOMs in ~17 s.
+funext exception (final, 2026-12-31): the real-number carrier is the ONE file
+allowed to import Haskell.Law.Extensionality (directive), in plain intensional
+MLTT like every other file (--with-K is the default; not listed).  The import
+is in place (directive: this is the ONE file allowed to import it); its ext is
+NON-dependent ({f g : a -> b}), so the excised isProp* family -- which needs
+DEPENDENT funext over (x : A) -> B x -- stays excised exactly as the purge
+note says; the faithful TWA.Thesis consumer re-admits that apparatus with
+Sneap's fe : FunExt as an assumed module parameter, as TypeTopology's
+TWA.Thesis.AndrewSneap.DyadicReals does
+(https://martinescardo.github.io/TypeTopology/TWA.Thesis.AndrewSneap.DyadicReals.html).
+The cubical route (--cubical=no-glue) was dropped project-wide because the
+agda2hs 1.5 library itself fails under it (Num modality).  Int and Word are
+hidden in this file (proof layer runs in Integer).
+
+Resource note (2026-12-31, updated): the elaboration OOM/timeout that kept
+the tail (DyadicCutApproximation, the labour model, the Delay-based
+first-shortage search) out of the 4 GB / 10-minute budget was caused by
+postponed metas: the erased PropTruncation parameter and the Exists {A}
+implicit were never committed by the solver.  The 2026-12-31 sweep binds
+pt/A explicitly through the runtime chain (foodOutput / foodAvailable /
+foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
+/ economyNext), and the file now typechecks END TO END on Agda 2.9.0 with
+the termination checker ON (no --no-termination-check, no positivity
+bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
+countdown that failed the termination checker and duplicated
+Haskell.Data.List.replicateNat -- is replaced by the native replication.
 -}
 {-# OPTIONS
 --erasure
@@ -40,16 +52,12 @@ fast-reduce it OOMs in ~17 s.
 --prop
 --sized-types
 --no-fast-reduce
---no-positivity-check
---cubical=no-glue
---with-K
 #-}
 
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double)
-open import Haskell.Prim public hiding (exFalso)
+open import Haskell.Prelude public hiding (Double; Int; Word)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -58,6 +66,20 @@ open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
+open import Haskell.Law.Extensionality public
+
+-- funext policy (2026-12-31, final): the project moved on to plain intensional
+-- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
+-- itself fails (Num a is not usable at the required modality, Haskell/Prim/Num),
+-- so the cubical route is closed until that library is cubical-compatible, and
+-- this real-number carrier is the ONE file allowed to import
+-- Haskell.Law.Extensionality (directive).  Its ext is NON-dependent ({f g : a
+-- -> b}), so the excised isProp* family -- which needs DEPENDENT funext over
+-- (x : A) -> B x -- stays excised exactly as the 2026-12-30 purge note says;
+-- the faithful TWA.Thesis consumer re-admits that apparatus with Sneap's
+-- fe : FunExt as an assumed parameter.  Sneap's DyadicReals itself takes
+-- fe : FunExt and pe : PropExt as module PARAMETERS
+-- (https://martinescardo.github.io/TypeTopology/TWA.Thesis.AndrewSneap.DyadicReals.html).
 
 
 
@@ -83,18 +105,18 @@ Prelude foldl; proof-only finite replication stays in erased evidence.
 -}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
+  ∀ {n} → IsTrue (n == zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsFalse :
-  ∀ {n} → IsFalse (eqNat n zero) → n ≡ zero → ⊥
+  ∀ {n} → IsFalse (n == zero) → n ≡ zero → ⊥
 natZeroIsFalse {zero} ()
 natZeroIsFalse {suc n} _ ()
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
 natZeroDec n =
-  case testBool (eqNat n zero) of λ where
+  case testBool (n == zero) of λ where
     (Right evidence) → True ⟨ natZeroIsTrue evidence ⟩
     (Left evidence)  → False ⟨ natZeroIsFalse evidence ⟩
 
@@ -122,8 +144,8 @@ integerOdd value = snd (divMod value 2) == 1
 lowestTerms : Integer → Nat → Set
 lowestTerms numerator exponent =
   Either
-    (IsTrue (eqNat exponent zero))
-    (IsFalse (eqNat exponent zero) × IsTrue (integerOdd numerator))
+    (IsTrue (exponent == zero))
+    (IsFalse (exponent == zero) × IsTrue (integerOdd numerator))
 
 DyadicRational : Type
 DyadicRational =
@@ -135,18 +157,13 @@ dyadicNumeratorValue = fst ∘ value
 denominatorPower : DyadicRational → Nat
 denominatorPower = snd ∘ value
 
--- Agda2HS keeps runtime Nat abstract, so build a finite spine using Integer.
-{-# TERMINATING #-}
-finiteSpineFromInteger : Integer → List ⊤
-finiteSpineFromInteger count =
-  if count <= 0
-  then []
-  else tt ∷ finiteSpineFromInteger (count - 1)
-
+-- A finite spine of the requested length. The bespoke Integer countdown
+-- (finiteSpineFromInteger) needed --no-termination-check and duplicated
+-- Haskell.Data.List.replicateNat; the native list replication replaces it
+-- (2026-12-31 termination sweep).
 finiteSpine : Nat → List ⊤
-finiteSpine count = finiteSpineFromInteger (toInteger count)
+finiteSpine count = replicateNat count tt
 
-{-# COMPILE AGDA2HS finiteSpineFromInteger #-}
 {-# COMPILE AGDA2HS finiteSpine #-}
 
 pow2Natural : Nat → Integer
@@ -162,7 +179,7 @@ integerOddDec value = iDecIsTrue
 exFalso ()
 
 @0 natNonzeroFromNotEqual :
-  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
+  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (n == zero)
 natNonzeroFromNotEqual {zero} nonzero = exFalso (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
@@ -539,7 +556,7 @@ negationUpper x q = in-lower-cut (dyadicNegate q) x
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Powerset DyadicRational
 additionLower {pt = pt} x y p =
-  Exists pt (λ pair →
+  Exists pt {A = DyadicRational × DyadicRational} (λ pair →
     (in-lower-cut (fst pair) x) ∧
     (in-lower-cut (snd pair) y) ∧
     (p ≡ dyadicAdd (fst pair) (snd pair)))
@@ -548,7 +565,7 @@ additionLower {pt = pt} x y p =
   {@0 pt : PropTruncation} →
   ℝ-d pt → ℝ-d pt → Powerset DyadicRational
 additionUpper {pt = pt} x y q =
-  Exists pt (λ pair →
+  Exists pt {A = DyadicRational × DyadicRational} (λ pair →
     (in-upper-cut (fst pair) x) ∧
     (in-upper-cut (snd pair) y) ∧
     (q ≡ dyadicAdd (fst pair) (snd pair)))
@@ -736,11 +753,11 @@ labourShortage account =
 {-# COMPILE AGDA2HS labourSurplus #-}
 {-# COMPILE AGDA2HS labourShortage #-}
 
-outputPerWorkerLower : MalthusianRealFrame → Nat → DyadicRational
+outputPerWorkerLower : ∀ {@0 pt} → MalthusianRealFrame {pt} → Nat → DyadicRational
 outputPerWorkerLower frame precision =
   lowerEndpoint (outputPerWorkerApproximation frame) precision
 
-outputPerWorkerUpper : MalthusianRealFrame → Nat → DyadicRational
+outputPerWorkerUpper : ∀ {@0 pt} → MalthusianRealFrame {pt} → Nat → DyadicRational
 outputPerWorkerUpper frame precision =
   upperEndpoint (outputPerWorkerApproximation frame) precision
 
@@ -766,16 +783,16 @@ record Economy : Type where
 open Economy public
 
 foodOutput :
-  Economy → MalthusianRealFrame → Nat → DyadicRational
-foodOutput state frame precision =
+  ∀ {@0 pt} → Economy → MalthusianRealFrame {pt} → Nat → DyadicRational
+foodOutput {pt} state frame precision =
   dyadicMultiply
     (dyadicFromNat (workers (labour state)))
-    (dyadicPositivePart (outputPerWorkerLower frame precision))
+    (dyadicPositivePart (outputPerWorkerLower {pt} frame precision))
 
 foodAvailable :
-  Economy → MalthusianRealFrame → Nat → DyadicRational
-foodAvailable state frame precision =
-  dyadicAdd (foodStock state) (foodOutput state frame precision)
+  ∀ {@0 pt} → Economy → MalthusianRealFrame {pt} → Nat → DyadicRational
+foodAvailable {pt} state frame precision =
+  dyadicAdd (foodStock state) (foodOutput {pt} state frame precision)
 
 subsistenceRequirement : Economy → DyadicRational
 subsistenceRequirement state =
@@ -784,15 +801,17 @@ subsistenceRequirement state =
     (subsistenceFoodPerPerson state)
 
 foodShortfall :
-  Economy → MalthusianRealFrame → Nat → DyadicRational
-foodShortfall state frame precision =
+  ∀ {@0 pt} → Economy → MalthusianRealFrame {pt} → Nat → DyadicRational
+foodShortfall {pt} state frame precision =
   dyadicPositivePart
     (dyadicSubtract
       (subsistenceRequirement state)
-      (foodAvailable state frame precision))
+      (foodAvailable {pt} state frame precision))
 
 natMonus : Nat → Nat → Nat
-natMonus = monusNat
+natMonus zero _ = zero
+natMonus (suc n) zero = suc n
+natMonus (suc n) (suc m) = natMonus n m
 
 {-# COMPILE AGDA2HS natMonus #-}
 
@@ -810,8 +829,9 @@ non-overdraw proofs.
 -}
 
 record PeriodFlow
+    (@0 pt : PropTruncation)
     (@0 state : Economy)
-    (@0 frame : MalthusianRealFrame)
+    (@0 frame : MalthusianRealFrame {pt})
     (@0 precision : Nat) : Type where
   no-eta-equality
   constructor MkPeriodFlow
@@ -839,7 +859,7 @@ record PeriodFlow
     @0 foodConservation :
       _≡_
         (dyadicAdd nextFoodStock foodConsumption)
-        (dyadicAdd (foodStock state) (foodOutput state frame precision))
+        (dyadicAdd (foodStock state) (foodOutput {pt} state frame precision))
 
     eliteAdmissions : Nat
     eliteExits      : Nat
@@ -862,43 +882,44 @@ record PeriodFlow
 open PeriodFlow public
 
 populationAfter :
-  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
-  (state : Economy) → PeriodFlow state frame precision → Nat
+  ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
+  (state : Economy) → PeriodFlow pt state frame precision → Nat
 populationAfter state flow =
   natMonus (population state + births flow) (deaths flow)
 
 foodStockAfter :
-  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
-  (state : Economy) → PeriodFlow state frame precision → DyadicRational
+  ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
+  (state : Economy) → PeriodFlow pt state frame precision → DyadicRational
 foodStockAfter state flow = nextFoodStock flow
 
 publicDebtAfter :
-  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
-  (state : Economy) → PeriodFlow state frame precision → DyadicRational
+  ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
+  (state : Economy) → PeriodFlow pt state frame precision → DyadicRational
 publicDebtAfter state flow = nextPublicDebt flow
 
 eliteAspirantsAfter :
-  ∀ {frame : MalthusianRealFrame} {precision : Nat} →
-  (state : Economy) → PeriodFlow state frame precision → Nat
+  ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
+  (state : Economy) → PeriodFlow pt state frame precision → Nat
 eliteAspirantsAfter state flow =
   natMonus (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
 
 advanceEconomy :
+  ∀ {@0 pt} →
   (state : Economy) →
-  (frame : MalthusianRealFrame) →
+  (frame : MalthusianRealFrame {pt}) →
   (precision : Nat) →
-  PeriodFlow state frame precision →
+  PeriodFlow pt state frame precision →
   Economy
-advanceEconomy state frame precision flow =
+advanceEconomy {pt} state frame precision flow =
   MkEconomy
-    (populationAfter state flow)
+    (populationAfter {pt} state flow)
     (nextLabour flow)
-    (foodStockAfter state flow)
+    (foodStockAfter {pt} state flow)
     (subsistenceFoodPerPerson state)
     (elitePositions state)
     (incumbentElites state)
-    (eliteAspirantsAfter state flow)
-    (publicDebtAfter state flow)
+    (eliteAspirantsAfter {pt} state flow)
+    (publicDebtAfter {pt} state flow)
     (nextFoodStockNonnegative flow)
     (subsistenceNonnegative state)
 
@@ -913,12 +934,12 @@ record StructuralPressure : Type where
 open StructuralPressure public
 
 structuralPressure :
-  Economy → MalthusianRealFrame → Nat → StructuralPressure
-structuralPressure state frame precision =
+  ∀ {@0 pt} → Economy → MalthusianRealFrame {pt} → Nat → StructuralPressure
+structuralPressure {pt} state frame precision =
   MkStructuralPressure
     (labourSurplus (labour state))
     (labourShortage (labour state))
-    (foodShortfall state frame precision)
+    (foodShortfall {pt} state frame precision)
     (eliteOverproduction state)
 
 {-# COMPILE AGDA2HS Economy #-}
@@ -937,11 +958,12 @@ structuralPressure state frame precision =
 {-# COMPILE AGDA2HS structuralPressure #-}
 
 @0 workersBoundedAfterStep :
-  (state : Economy) (frame : MalthusianRealFrame) (precision : Nat)
-  (flow : PeriodFlow state frame precision) →
+  ∀ {@0 pt} →
+  (state : Economy) (frame : MalthusianRealFrame {pt}) (precision : Nat)
+  (flow : PeriodFlow pt state frame precision) →
   IsTrue
-    (workers (labour (advanceEconomy state frame precision flow))
-      <= population (advanceEconomy state frame precision flow))
+    (workers (labour (advanceEconomy {pt} state frame precision flow))
+      <= population (advanceEconomy {pt} state frame precision flow))
 workersBoundedAfterStep state frame precision flow =
   nextWorkersWithinPopulation flow
 
@@ -1059,7 +1081,7 @@ record MalthusianModel : Set₁ where
     periodFlow          :
       (state : Economy) →
       (frame : MalthusianRealFrame {pt = propositionalTruncations}) →
-      PeriodFlow state frame accountingPrecision
+      PeriodFlow propositionalTruncations state frame accountingPrecision
 open MalthusianModel public
 
 economyNext : MalthusianModel → Economy → Economy
@@ -1067,7 +1089,7 @@ economyNext model state =
   let precision = accountingPrecision model
       frame = realFrame model (realParameters model) state
       flow = periodFlow model state frame
-  in advanceEconomy state frame precision flow
+  in advanceEconomy {pt = propositionalTruncations model} state frame precision flow
 
 firstLabourShortageFrom :
   ∀ {@0 i} → MalthusianModel → Economy → Nat → Delay Nat i
@@ -1103,7 +1125,7 @@ record LabourShortageOccurrence
     shortageElapsed : Nat
     @0 shortageHasResult : HasResult shortageElapsed search
 
-EventuallyLabourShortage :
+@0 EventuallyLabourShortage :
   MalthusianModel → Economy → Set
 EventuallyLabourShortage model initial =
   Trunc
