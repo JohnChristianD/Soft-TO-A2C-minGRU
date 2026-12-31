@@ -90,14 +90,6 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
 
--- Agda2HS 1.5 exposes replicateNat in Haskell.Data.List without a
--- COMPILE mapping. Keep this minimal Nat-native runtime bridge; no Int
--- conversion, predecessor witness, or bespoke successor proof is needed.
-replicateNatRuntime : Nat → a → List a
-replicateNatRuntime zero _ = []
-replicateNatRuntime (suc n) x = x ∷ replicateNatRuntime n x
-
-{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 -- Compile the library's structural Nat replication at this module's call sites.
 
@@ -118,6 +110,16 @@ natZeroDec n =
   mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
 
 {-# COMPILE AGDA2HS natZeroDec #-}
+
+-- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
+-- mapping. This Nat-native bridge uses erased predecessor evidence; no
+-- machine-Int conversion or separate successor proof is required.
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime n x with natZeroDec n
+... | yes _ = []
+... | no nonzero = x ∷ replicateNatRuntime (predNat n nonzero) x
+
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 
 
