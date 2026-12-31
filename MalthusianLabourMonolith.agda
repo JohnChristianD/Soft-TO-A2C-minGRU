@@ -67,7 +67,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-import Haskell.Prim
+open import Haskell.Prim public
 open import Haskell.Law.Extensionality public
 
 
@@ -1206,6 +1206,13 @@ economyAt model state periods =
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
+-- Keep the list-valued motive explicit; unfolding the recursive definition
+-- inside generic cong creates a metavariable outside the predecessor scope.
+@0 replicateNatRuntimeCong :
+  ∀ {m n} → m ≡ n → (x : ⊤) →
+  replicateNatRuntime m x ≡ replicateNatRuntime n x
+replicateNatRuntimeCong refl x = refl
+
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
@@ -1215,8 +1222,9 @@ replicateNatRuntimeSuc n x =
     (False ⟨ nonzero ⟩) →
       case predNat (suc n) nonzero of λ where
         (predecessor ⟨ predecessorEquation ⟩) →
-          cong (x ∷_) (cong (λ k → replicateNatRuntime k x)
-            (sym (natSucInjective predecessorEquation)))
+          cong (x ∷_)
+            (replicateNatRuntimeCong
+              (sym (natSucInjective predecessorEquation)) x)
 
 @0 foldlRepeatStep :
   {A : Type} →
