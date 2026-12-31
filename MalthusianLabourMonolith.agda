@@ -44,7 +44,7 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
 Integer countdown failed termination and duplicated list-spine construction.
-Its replacement is Haskell.Data.List.replicateNat, whose structural Nat
+Its replacement is Haskell.Data.List.replicateNatRuntime, whose structural Nat
 recursion makes the successor equation definitional.
 -}
 {-# OPTIONS
@@ -70,8 +70,17 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
 
+-- Agda2HS 1.5 exposes replicateNat in Haskell.Data.List without a
+-- COMPILE mapping. Keep this minimal Nat-native runtime bridge; no Int
+-- conversion, predecessor witness, or bespoke successor proof is needed.
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime zero _ = []
+replicateNatRuntime (suc n) x = x ∷ replicateNatRuntime n x
+
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
+
 -- Compile the library's structural Nat replication at this module's call sites.
-{-# COMPILE AGDA2HS replicateNat #-}
+
 open import Haskell.Law.Extensionality public
 
 
@@ -107,7 +116,7 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Runtime finite spines use Haskell.Data.List.replicateNat and Prelude.foldl;
+exponent step. Runtime finite spines use Haskell.Data.List.replicateNatRuntime and Prelude.foldl;
 its structural recursion makes successor equations definitional.
 -}
 
@@ -160,7 +169,7 @@ denominatorPower = snd ∘ value
 
 -- All finite-spine arithmetic shares the same Nat-native runtime recursor.
 finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNat count tt
+finiteSpine count = replicateNatRuntime count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1185,12 +1194,12 @@ economyAt model state periods =
   (periods : Nat) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (replicateNat periods tt)
+    (replicateNatRuntime periods tt)
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (replicateNat periods tt))
+      (replicateNatRuntime periods tt))
 foldlRepeatStep step state zero = refl
 foldlRepeatStep step state (suc periods) =
   foldlRepeatStep step (step state) periods
