@@ -22,11 +22,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # GHC 9.14.1 took about 2m32s to install on a cold Ubuntu 22.04 runner.
+      # Cache only its versioned compiler tree; GHCup still selects and verifies it.
+      - name: Restore GHC 9.14.1 compiler cache
+        id: ghc-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /usr/local/.ghcup/ghc/9.14.1
+          key: ghc-${{ runner.os }}-${{ runner.arch }}-ubuntu-22.04-9.14.1
+
       - name: Install GHCup toolchain
         uses: haskell/ghcup-setup@269e121e9e7528761aca5a606a53fe9d04cd6658
         with:
           ghc: '9.14.1'
           cabal: 'latest'
+
+      - name: Save GHC 9.14.1 compiler cache
+        if: ${{ steps.ghc-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: /usr/local/.ghcup/ghc/9.14.1
+          key: ghc-${{ runner.os }}-${{ runner.arch }}-ubuntu-22.04-9.14.1
 
       # Cache Cabal's active XDG store path, package index, and installed command links.
       # The runner log confirms this installation uses ~/.local/state/cabal/store.

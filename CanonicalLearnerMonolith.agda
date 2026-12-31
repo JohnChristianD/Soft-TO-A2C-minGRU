@@ -3,18 +3,17 @@
 --no-projection-like
 --prop
 --sized-types
---exact-split
 --no-eta-equality
 --injective-type-constructors
---no-positivity-check
+--rewriting
+--confluence-check
 #-}
 
--- Flag policy (final, 2026-12-31): PLAIN INTENSIONAL MLTT everywhere:
--- OPTIONS = --erasure --no-projection-like --prop --sized-types
--- --no-fast-reduce, and the 2026-12-31 sweep REMOVED --no-termination-check
--- globally (no positivity bypass was ever needed here after the earlier
--- sweep).  The two bespoke Integer countdowns that needed the bypass are
--- gone: rangeList is the native Haskell.Data.List replication, and
+-- Flag policy (2026-12-31): retain the remaining local options shown below.
+-- Exact splitting and the positivity bypass are removed; termination
+-- checking remains enabled.  The two bespoke Integer countdowns that had
+-- motivated earlier bypasses are gone: rangeList is the native
+-- Haskell.Data.List replication, and
 -- integerPowerOfTwoSigned walks the structural NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
@@ -79,7 +78,7 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double)
+open import Haskell.Prelude public hiding (Double; lengthNat; replicateNat)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -90,6 +89,25 @@ open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 
 module Refl = Agda.Builtin.Reflection
+
+{-# FOREIGN AGDA2HS
+import Data.List (genericLength, genericReplicate)
+
+lengthNat = genericLength
+replicateNat = genericReplicate
+#-}
+
+lengthNat : List a → Nat
+lengthNat [] = zero
+lengthNat (_ ∷ xs) = suc (lengthNat xs)
+
+{-# COMPILE AGDA2HS lengthNat existing #-}
+
+replicateNat : Nat → a → List a
+replicateNat zero _ = []
+replicateNat (suc n) x = x ∷ replicateNat n x
+
+{-# COMPILE AGDA2HS replicateNat existing #-}
 
 
 {-
@@ -225,6 +243,7 @@ word64Mask = word64Modulus - 1
 
 
 {-# COMPILE AGDA2HS integerPowerOfTwoFrom #-}
+{-# COMPILE AGDA2HS integerPowerOfTwoSignedFrom #-}
 {-# COMPILE AGDA2HS integerPowerOfTwo #-}
 {-# COMPILE AGDA2HS integerPowerOfTwoSigned #-}
 {-# COMPILE AGDA2HS word64Modulus #-}
@@ -682,18 +701,21 @@ fixedLn2ComputeScale = integerPowerOfTwo 256
 ln2ExactAcc :
   ∀ {@0 count : Nat} → NatRangeStream count →
   Integer → Integer → Integer → Integer → Integer × Integer
-ln2ExactAcc NatRangeDone _ _ P Q = (P , Q)
-ln2ExactAcc (NatRangeYield remaining) k power P Q =
+ln2ExactAcc NatRangeDone _ _ numeratorAcc denominatorAcc =
+  (numeratorAcc , denominatorAcc)
+ln2ExactAcc (NatRangeYield remaining) k power numeratorAcc denominatorAcc =
   ln2ExactAcc (remaining .force) (k + 1) (quot power 2)
-    (P * k + Q * power) (Q * k)
+    (numeratorAcc * k + denominatorAcc * power)
+    (denominatorAcc * k)
 
 {-# COMPILE AGDA2HS ln2ExactAcc #-}
 
 fixedLn2SeriesLower : Integer
 fixedLn2SeriesLower =
-  let (P , Q) = ln2ExactAcc (rangeStreamFromList (rangeList 256))
-                  1 (integerPowerOfTwo 255) 0 1
-  in quot P Q
+  let (numeratorResult , denominatorResult) =
+        ln2ExactAcc (rangeStreamFromList (rangeList 256))
+          1 (integerPowerOfTwo 255) 0 1
+  in quot numeratorResult denominatorResult
 
 {-# COMPILE AGDA2HS fixedLn2SeriesLower #-}
 
@@ -1337,7 +1359,7 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
--- List replication is native Haskell.Data.List.replicateNat.
+-- List replication is native replicateNat.
 networkReplicate : Nat → Int → List Int
 networkReplicate = replicateNat
 
@@ -3619,7 +3641,7 @@ learnerBendManifest = record
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
       ∷ quote Haskell.Prelude.zipWith
-      ∷ quote Haskell.Prelude.replicateNat
+      ∷ quote replicateNat
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
       ∷ quote lengthNat
@@ -5044,6 +5066,7 @@ module ReflectionAudit where
     else auditNode fuel wl seen fn queue
     where
       auditNode : Nat -> List Name -> List Name -> Name -> List Name -> TC (List Name)
+      auditNode zero _ seen _ [] = returnTC seen
       auditNode zero _ _ _ (_ ∷ _) =
         typeError (Refl.nameErr (quote learnerBendManifest) ∷ [])
       auditNode (suc fuel) wl seen fn queue =

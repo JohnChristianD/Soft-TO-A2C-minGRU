@@ -44,7 +44,7 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
 countdown that failed the termination checker and duplicated
-Haskell.Data.List.replicateNat -- is replaced by the native replication.
+replicateNat -- is replaced by the native replication.
 -}
 {-# OPTIONS
 --erasure
@@ -57,7 +57,7 @@ Haskell.Data.List.replicateNat -- is replaced by the native replication.
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; Int; Word)
+open import Haskell.Prelude public hiding (Double; Int; Word; lengthNat; replicateNat)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -67,6 +67,26 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
+import Haskell.Prim
+
+{-# FOREIGN AGDA2HS
+import Data.List (genericLength, genericReplicate)
+
+lengthNat = genericLength
+replicateNat = genericReplicate
+#-}
+
+lengthNat : List a → Nat
+lengthNat [] = zero
+lengthNat (_ ∷ xs) = suc (lengthNat xs)
+
+{-# COMPILE AGDA2HS lengthNat existing #-}
+
+replicateNat : Nat → a → List a
+replicateNat zero _ = []
+replicateNat (suc n) x = x ∷ replicateNat n x
+
+{-# COMPILE AGDA2HS replicateNat existing #-}
 
 -- funext policy (2026-12-31, final): the project moved on to plain intensional
 -- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
@@ -109,16 +129,13 @@ Prelude foldl; proof-only finite replication stays in erased evidence.
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
-@0 natZeroIsFalse :
-  ∀ {n} → IsFalse (n == zero) → n ≡ zero → ⊥
-natZeroIsFalse {zero} ()
-natZeroIsFalse {suc n} _ ()
+@0 natZeroIsTrueFromEqual :
+  ∀ {n} → n ≡ zero → IsTrue (n == zero)
+natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
 natZeroDec n =
-  case testBool (n == zero) of λ where
-    (Right evidence) → True ⟨ natZeroIsTrue evidence ⟩
-    (Left evidence)  → False ⟨ natZeroIsFalse evidence ⟩
+  mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
@@ -151,15 +168,21 @@ DyadicRational : Type
 DyadicRational =
   ∃ (Integer × Nat) (λ pair → lowestTerms (fst pair) (snd pair))
 
+{-# COMPILE AGDA2HS DyadicRational #-}
+
 dyadicNumeratorValue : DyadicRational → Integer
 dyadicNumeratorValue = fst ∘ value
+
+{-# COMPILE AGDA2HS dyadicNumeratorValue #-}
 
 denominatorPower : DyadicRational → Nat
 denominatorPower = snd ∘ value
 
+{-# COMPILE AGDA2HS denominatorPower #-}
+
 -- A finite spine of the requested length. The bespoke Integer countdown
 -- (finiteSpineFromInteger) needed --no-termination-check and duplicated
--- Haskell.Data.List.replicateNat; the native list replication replaces it
+-- replicateNat; the native list replication replaces it
 -- (2026-12-31 termination sweep).
 finiteSpine : Nat → List ⊤
 finiteSpine count = replicateNat count tt
@@ -186,18 +209,19 @@ natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 {-# COMPILE AGDA2HS integerOddDec #-}
 
 normaliseDyadic : Integer → Nat → DyadicRational
-normaliseDyadic numerator exponent
-  with natZeroDec exponent
-... | True ⟨ refl ⟩ =
-  (numerator , zero) ⟨ Left IsTrue.itsTrue ⟩
-... | False ⟨ nonzero ⟩
-  with integerOddDec numerator
-... | True ⟨ oddValue ⟩ =
-  (numerator , exponent) ⟨ Right (natNonzeroFromNotEqual nonzero , oddValue) ⟩
-... | False ⟨ _ ⟩
-  with predNat exponent nonzero
-... | predecessor ⟨ refl ⟩ =
-  normaliseDyadic (div numerator 2) predecessor
+normaliseDyadic numerator exponent =
+  case natZeroDec exponent of λ where
+    (True ⟨ refl ⟩) →
+      (numerator , zero) ⟨ Left IsTrue.itsTrue ⟩
+    (False ⟨ nonzero ⟩) →
+      case integerOddDec numerator of λ where
+        (True ⟨ oddValue ⟩) →
+          (numerator , exponent)
+            ⟨ Right (natNonzeroFromNotEqual nonzero , oddValue) ⟩
+        (False ⟨ _ ⟩) →
+          case predNat exponent nonzero of λ where
+            (predecessor ⟨ refl ⟩) →
+              normaliseDyadic (div numerator 2) predecessor
 
 {-# COMPILE AGDA2HS normaliseDyadic #-}
 
@@ -809,9 +833,7 @@ foodShortfall {pt} state frame precision =
       (foodAvailable {pt} state frame precision))
 
 natMonus : Nat → Nat → Nat
-natMonus zero _ = zero
-natMonus (suc n) zero = suc n
-natMonus (suc n) (suc m) = natMonus n m
+natMonus n m = Haskell.Prim.monusNat n m
 
 {-# COMPILE AGDA2HS natMonus #-}
 
