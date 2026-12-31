@@ -194,7 +194,7 @@ integerOddDec value = iDecIsTrue
 
 @0 natNonzeroFromNotEqual :
   ∀ {n} → (n ≡ zero → ⊥) → IsFalse (Haskell.Prim.eqNat n zero)
-natNonzeroFromNotEqual {zero} nonzero = magic (nonzero refl)
+natNonzeroFromNotEqual {zero} nonzero = Haskell.Prim.magic (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
