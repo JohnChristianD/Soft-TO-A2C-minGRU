@@ -682,18 +682,21 @@ fixedLn2ComputeScale = integerPowerOfTwo 256
 ln2ExactAcc :
   ∀ {@0 count : Nat} → NatRangeStream count →
   Integer → Integer → Integer → Integer → Integer × Integer
-ln2ExactAcc NatRangeDone _ _ P Q = (P , Q)
-ln2ExactAcc (NatRangeYield remaining) k power P Q =
+ln2ExactAcc NatRangeDone _ _ numeratorAcc denominatorAcc =
+  (numeratorAcc , denominatorAcc)
+ln2ExactAcc (NatRangeYield remaining) k power numeratorAcc denominatorAcc =
   ln2ExactAcc (remaining .force) (k + 1) (quot power 2)
-    (P * k + Q * power) (Q * k)
+    (numeratorAcc * k + denominatorAcc * power)
+    (denominatorAcc * k)
 
 {-# COMPILE AGDA2HS ln2ExactAcc #-}
 
 fixedLn2SeriesLower : Integer
 fixedLn2SeriesLower =
-  let (P , Q) = ln2ExactAcc (rangeStreamFromList (rangeList 256))
-                  1 (integerPowerOfTwo 255) 0 1
-  in quot P Q
+  let (numeratorResult , denominatorResult) =
+        ln2ExactAcc (rangeStreamFromList (rangeList 256))
+          1 (integerPowerOfTwo 255) 0 1
+  in quot numeratorResult denominatorResult
 
 {-# COMPILE AGDA2HS fixedLn2SeriesLower #-}
 
