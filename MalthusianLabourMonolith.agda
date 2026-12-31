@@ -58,7 +58,7 @@ recursion makes the successor equation definitional.
 module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; _!!_)
+open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_; reverse; length; splitAtNat; splitAt; lookup; null; scanl; scanl1; scanr; scanr1; replicateNat; replicate; takeNat; take; dropNat; drop; takeWhile; dropWhile; filter; span; break; zip; zip3; zipWith; zipWith3; unzip; unzip3; and; or; any; all; concat; concatMap; notElem)
 open import Haskell.Data.List public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Law.Equality public
