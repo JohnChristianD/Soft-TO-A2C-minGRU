@@ -45,8 +45,8 @@ the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
 Integer countdown failed termination and duplicated list-spine construction.
 Runtime spines use the minimal local replicateNatRuntime bridge because
-v1.5's imported Haskell.Data.List.replicateNat has no COMPILE mapping.
-Structural Nat recursion makes the successor equation definitional.
+v1.5's imported Haskell.Data.List.replicateNat has no COMPILE mapping. The
+bridge uses erased predNat evidence and needs no separate successor proof.
 -}
 {-# OPTIONS
 --erasure
@@ -71,14 +71,6 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
 
--- Agda2HS 1.5 exposes replicateNat in Haskell.Data.List without a
--- COMPILE mapping. Keep this minimal Nat-native runtime bridge; no Int
--- conversion, predecessor witness, or bespoke successor proof is needed.
-replicateNatRuntime : Nat → a → List a
-replicateNatRuntime zero _ = []
-replicateNatRuntime (suc n) x = x ∷ replicateNatRuntime n x
-
-{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 -- Compile the library's structural Nat replication at this module's call sites.
 
@@ -118,7 +110,7 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
 exponent step. Runtime finite spines use replicateNatRuntime and Prelude.foldl;
-its structural recursion makes successor equations definitional.
+its erased predecessor step keeps successor equations available to proofs.
 -}
 
 @0 natZeroIsTrue :
@@ -135,6 +127,16 @@ natZeroDec n =
   mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
 
 {-# COMPILE AGDA2HS natZeroDec #-}
+
+-- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
+-- mapping. This Nat-native bridge uses erased predecessor evidence; no
+-- machine-Int conversion or separate successor proof is required.
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime n x with natZeroDec n
+... | yes _ = []
+... | no nonzero = x ∷ replicateNatRuntime (predNat n nonzero) x
+
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 
 
