@@ -109,16 +109,13 @@ Prelude foldl; proof-only finite replication stays in erased evidence.
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
-@0 natZeroIsFalse :
-  ∀ {n} → IsFalse (n == zero) → n ≡ zero → ⊥
-natZeroIsFalse {zero} ()
-natZeroIsFalse {suc n} _ ()
+@0 natZeroIsTrueFromEqual :
+  ∀ {n} → n ≡ zero → IsTrue (n == zero)
+natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
 natZeroDec n =
-  case testBool (n == zero) of λ where
-    (Right evidence) → True ⟨ natZeroIsTrue evidence ⟩
-    (Left evidence)  → False ⟨ natZeroIsFalse evidence ⟩
+  mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
