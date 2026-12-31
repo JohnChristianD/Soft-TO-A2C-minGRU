@@ -4,6 +4,7 @@
 --prop
 --sized-types
 --injective-type-constructors
+--no-fast-reduce
 --no-eta-equality
 --rewriting
 --confluence-check
