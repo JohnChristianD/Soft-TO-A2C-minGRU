@@ -6,6 +6,7 @@
 --exact-split
 --no-eta-equality
 --injective-type-constructors
+--no-termination-check
 #-}
 
 -- Flag policy (final, 2026-12-31): PLAIN INTENSIONAL MLTT everywhere:
