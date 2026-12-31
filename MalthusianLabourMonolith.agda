@@ -841,14 +841,9 @@ foodShortfall {pt} state frame precision =
       (subsistenceRequirement state)
       (foodAvailable {pt} state frame precision))
 
-natMonus : Nat → Nat → Nat
-natMonus n m = Haskell.Prim.monusNat n m
-
-{-# COMPILE AGDA2HS natMonus #-}
-
 eliteOverproduction : Economy → Nat
 eliteOverproduction state =
-  natMonus
+  Haskell.Prim.monusNat
     (incumbentElites state + eliteAspirants state)
     (elitePositions state)
 
@@ -879,7 +874,7 @@ record PeriodFlow
       workers nextLabour + workforceExits
         ≡ workers (labour state) + workforceEntries
     @0 nextWorkersWithinPopulation :
-      IsTrue (workers nextLabour <= natMonus (population state + births) deaths)
+      IsTrue (workers nextLabour <= Haskell.Prim.monusNat (population state + births) deaths)
 
     foodConsumption : DyadicRational
     nextFoodStock   : DyadicRational
@@ -916,7 +911,7 @@ populationAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
   (state : Economy) → PeriodFlow pt state frame precision → Nat
 populationAfter state flow =
-  natMonus (population state + births flow) (deaths flow)
+  Haskell.Prim.monusNat (population state + births flow) (deaths flow)
 
 foodStockAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
@@ -932,7 +927,7 @@ eliteAspirantsAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
   (state : Economy) → PeriodFlow pt state frame precision → Nat
 eliteAspirantsAfter state flow =
-  natMonus (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
+  Haskell.Prim.monusNat (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
 
 advanceEconomy :
   ∀ {@0 pt} →
