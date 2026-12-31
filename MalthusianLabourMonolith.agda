@@ -124,7 +124,6 @@ natZeroDec n =
 
 -- Executable replication uses Agda2HS 1.5's supported predNat primitive.
 -- Its predecessor witness is erased; generated code uses Natural's pred.
--- Abstract keeps the runtime recursor opaque to unrelated erased proofs.
 abstract
   replicateNatRuntime : Nat → a → List a
   replicateNatRuntime n x =
@@ -134,157 +133,37 @@ abstract
         case predNat n nonzero of λ where
           (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
 
+  @0 natSucInjective : (m n : Nat) → suc m ≡ suc n → m ≡ n
+  natSucInjective m .m refl = refl
+
+  @0 replicateNatRuntimeCong :
+    (m n : Nat) (x : ⊤) →
+    m ≡ n →
+    replicateNatRuntime m x ≡ replicateNatRuntime n x
+  replicateNatRuntimeCong m .m x refl = refl
+
+  -- The predecessor package is eliminated at this fixed boundary, rather
+  -- than exposing its local predecessor through a caller's case branch.
+  @0 replicateNatRuntimePred :
+    (n : Nat) (x : ⊤) (p : ∃ Nat (λ m → suc n ≡ suc m)) →
+    (case p of λ where
+      (predecessor ⟨ equation ⟩) → replicateNatRuntime predecessor x)
+    ≡ replicateNatRuntime n x
+  replicateNatRuntimePred n x (predecessor ⟨ equation ⟩) =
+    replicateNatRuntimeCong predecessor n x
+      (sym (natSucInjective n predecessor equation))
+
+  @0 replicateNatRuntimeSuc :
+    (n : Nat) (x : ⊤) →
+    replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
+  replicateNatRuntimeSuc n x =
+    case natZeroDec (suc n) of λ where
+      (True ⟨ () ⟩)
+      (False ⟨ nonzero ⟩) →
+        cong (x ∷_) (replicateNatRuntimePred n x
+          (predNat (suc n) nonzero))
+
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
-
-
-
-{- 
-The carrier is TypeTopology's canonical lowest-terms dyad:
-an integer numerator over a power of two, with exponent zero or an odd
-numerator. The proof field is erased for Agda2HS; unlike an unnormalized
-pair, every inhabitant already has the TypeTopology normal form.
-
-Arithmetic normalizes each result by repeatedly halving an even numerator
-while decreasing its denominator exponent. Thus equality is ordinary
-equality of canonical carriers; no cross-multiplication equivalence relation
-is needed. Cross-multiplication remains only in the order comparison below.
--}
-
-integerOdd : Integer → Bool
-integerOdd value = snd (divMod value 2) == 1
-
-{-# COMPILE AGDA2HS integerOdd #-}
-
-lowestTerms : Integer → Nat → Set
-lowestTerms numerator exponent =
-  Either
-    (IsTrue (exponent == zero))
-    (IsFalse (exponent == zero) × IsTrue (integerOdd numerator))
-
-DyadicRational : Type
-DyadicRational =
-  ∃ (Integer × Nat) (λ pair → lowestTerms (fst pair) (snd pair))
-
-{-# COMPILE AGDA2HS DyadicRational #-}
-
-dyadicNumeratorValue : DyadicRational → Integer
-dyadicNumeratorValue = fst ∘ value
-
-{-# COMPILE AGDA2HS dyadicNumeratorValue #-}
-
-denominatorPower : DyadicRational → Nat
-denominatorPower = snd ∘ value
-
-{-# COMPILE AGDA2HS denominatorPower #-}
-
--- A finite spine of the requested length. Runtime construction delegates
--- to replicateNatRuntime; its erased successor equation supplies the
--- induction step used by foldlRepeatStep.
-finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNatRuntime count tt
-
-{-# COMPILE AGDA2HS finiteSpine #-}
-
-pow2Natural : Nat → Integer
-pow2Natural count =
-  foldl (λ accumulator _ → accumulator * 2) 1 (finiteSpine count)
-
-{-# COMPILE AGDA2HS pow2Natural #-}
-
-integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
-integerOddDec value = iDecIsTrue
-
-@0 natNonzeroFromNotEqual :
-  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (Haskell.Prim.eqNat n zero)
-natNonzeroFromNotEqual {zero} nonzero = Haskell.Prim.magic (nonzero refl)
-natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
-
-{-# COMPILE AGDA2HS integerOddDec #-}
-
-normaliseDyadic : Integer → Nat → DyadicRational
-normaliseDyadic numerator exponent =
-  case natZeroDec exponent of λ where
-    (True ⟨ refl ⟩) →
-      (numerator , zero) ⟨ Left IsTrue.itsTrue ⟩
-    (False ⟨ nonzero ⟩) →
-      case integerOddDec numerator of λ where
-        (True ⟨ oddValue ⟩) →
-          (numerator , exponent)
-            ⟨ Right (natNonzeroFromNotEqual nonzero , oddValue) ⟩
-        (False ⟨ _ ⟩) →
-          case predNat exponent nonzero of λ where
-            (predecessor ⟨ refl ⟩) →
-              normaliseDyadic (div numerator 2) predecessor
-
-{-# COMPILE AGDA2HS normaliseDyadic #-}
-
-dyadicAdd : DyadicRational → DyadicRational → DyadicRational
-dyadicAdd left right =
-  normaliseDyadic
-    (dyadicNumeratorValue left *
-       pow2Natural (denominatorPower right) +
-     dyadicNumeratorValue right *
-       pow2Natural (denominatorPower left))
-    (denominatorPower left + denominatorPower right)
-
-dyadicNegate : DyadicRational → DyadicRational
-dyadicNegate value =
-  normaliseDyadic
-    (negate (dyadicNumeratorValue value))
-    (denominatorPower value)
-
-dyadicSubtract : DyadicRational → DyadicRational → DyadicRational
-dyadicSubtract left right =
-  dyadicAdd left (dyadicNegate right)
-
-dyadicMultiply : DyadicRational → DyadicRational → DyadicRational
-dyadicMultiply left right =
-  normaliseDyadic
-    (dyadicNumeratorValue left * dyadicNumeratorValue right)
-    (denominatorPower left + denominatorPower right)
-
-dyadicHalf : DyadicRational → DyadicRational
-dyadicHalf value =
-  normaliseDyadic
-    (dyadicNumeratorValue value)
-    (suc (denominatorPower value))
-
-dyadicFromInteger : Integer → DyadicRational
-dyadicFromInteger value = normaliseDyadic value zero
-
-dyadicFromNat : Nat → DyadicRational
-dyadicFromNat value = normaliseDyadic (fromNat value) zero
-
-dyadicZero : DyadicRational
-dyadicZero = normaliseDyadic 0 zero
-
-dyadicLessBool : DyadicRational → DyadicRational → Bool
-dyadicLessBool left right =
-  dyadicNumeratorValue left *
-    pow2Natural (denominatorPower right)
-  <
-  dyadicNumeratorValue right *
-    pow2Natural (denominatorPower left)
-
-dyadicLessEqual : DyadicRational → DyadicRational → Bool
-dyadicLessEqual left right = not (dyadicLessBool right left)
-
-dyadicPositivePart : DyadicRational → DyadicRational
-dyadicPositivePart value =
-  if dyadicLessBool value dyadicZero then dyadicZero else value
-
-{-# COMPILE AGDA2HS dyadicFromNat #-}
-{-# COMPILE AGDA2HS dyadicZero #-}
-{-# COMPILE AGDA2HS dyadicLessBool #-}
-{-# COMPILE AGDA2HS dyadicLessEqual #-}
-{-# COMPILE AGDA2HS dyadicPositivePart #-}
-
-{-# COMPILE AGDA2HS dyadicAdd #-}
-{-# COMPILE AGDA2HS dyadicNegate #-}
-{-# COMPILE AGDA2HS dyadicSubtract #-}
-{-# COMPILE AGDA2HS dyadicMultiply #-}
-{-# COMPILE AGDA2HS dyadicHalf #-}
-{-# COMPILE AGDA2HS dyadicFromInteger #-}
 
 {-
 ==============================================================================
