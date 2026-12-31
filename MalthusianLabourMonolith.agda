@@ -124,13 +124,15 @@ natZeroDec n =
 
 -- Executable replication uses Agda2HS 1.5's supported predNat primitive.
 -- Its predecessor witness is erased; generated code uses Natural's pred.
-replicateNatRuntime : Nat → a → List a
-replicateNatRuntime n x =
-  case natZeroDec n of λ where
-    (True ⟨ refl ⟩) → []
-    (False ⟨ nonzero ⟩) →
-      case predNat n nonzero of λ where
-        (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
+-- Abstract keeps the runtime recursor opaque to unrelated erased proofs.
+abstract
+  replicateNatRuntime : Nat → a → List a
+  replicateNatRuntime n x =
+    case natZeroDec n of λ where
+      (True ⟨ refl ⟩) → []
+      (False ⟨ nonzero ⟩) →
+        case predNat n nonzero of λ where
+          (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
@@ -1221,6 +1223,16 @@ foldlRepeatStepList step state [] = refl
 foldlRepeatStepList step state (_ ∷ xs) =
   foldlRepeatStepList step (step state) xs
 
+@0 replicateNatRuntimeSuc :
+  (n : Nat) (x : ⊤) →
+  replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
+replicateNatRuntimeSuc n x =
+  case natZeroDec (suc n) of λ where
+    (True ⟨ () ⟩)
+    (False ⟨ nonzero ⟩) →
+      case predNat (suc n) nonzero of λ where
+        (predecessor ⟨ refl ⟩) → refl
+
 @0 foldlRepeatStep :
   {A : Type} →
   (step : A → A) →
@@ -1234,8 +1246,10 @@ foldlRepeatStepList step state (_ ∷ xs) =
     (foldl (λ previous (_ : ⊤) → step previous)
       state
       (replicateNatRuntime periods tt))
-foldlRepeatStep step state periods =
-  foldlRepeatStepList step state (replicateNatRuntime periods tt)
+foldlRepeatStep step state zero = refl
+foldlRepeatStep step state (suc periods)
+  rewrite replicateNatRuntimeSuc periods tt =
+    foldlRepeatStepList step (step state) (replicateNatRuntime periods tt)
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
