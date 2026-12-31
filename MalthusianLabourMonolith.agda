@@ -53,8 +53,6 @@ successor equation proved from the erased predecessor witness and eqNat.
 --prop
 --sized-types
 --no-fast-reduce
---cubical=no-glue
---with-K
 #-}
 
 module MalthusianLabourMonolith where
@@ -69,7 +67,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Prim public
+import Haskell.Prim
 open import Haskell.Law.Extensionality public
 
 
