@@ -1359,7 +1359,7 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
--- List replication delegates directly to Haskell.Prelude.replicateNat.
+-- List replication delegates directly to Haskell.Data.List.replicateNat.
 
 
 listZerosFixed : Nat -> List Int
@@ -1395,12 +1395,12 @@ networkMatrixSlots shape =
   then
     96 ∷ (16 * networkHiddenDim shape) ∷
     networkDecoderSlots shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNat (networkRecurrentLayers shape)
       (networkGruLayerSlots shape)
   else
     networkEncoderSlots shape ∷
     networkDecoderSlots shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNat (networkRecurrentLayers shape)
       (networkGruLayerSlots shape)
 
 {-
@@ -1417,13 +1417,13 @@ networkMaskSlots shape =
     96 ∷ (16 * networkHiddenDim shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
-    networkReplicateNat (3 * networkRecurrentLayers shape)
+    replicateNat (3 * networkRecurrentLayers shape)
       (networkHiddenDim shape * networkHiddenDim shape)
   else
     networkEncoderSlots shape ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
-    networkReplicateNat (3 * networkRecurrentLayers shape)
+    replicateNat (3 * networkRecurrentLayers shape)
       (networkHiddenDim shape * networkHiddenDim shape)
 
 networkMatrixFanIns : NetworkShape -> List Nat
@@ -1431,12 +1431,12 @@ networkMatrixFanIns shape =
   if networkPufferMinimalShape shape
   then
     6 ∷ 16 ∷ networkHiddenDim shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNat (networkRecurrentLayers shape)
       (networkHiddenDim shape)
   else
     networkObservationDim shape ∷
     networkHiddenDim shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNat (networkRecurrentLayers shape)
       (networkHiddenDim shape)
 
 networkWeightCount : NetworkShape -> Nat
@@ -1450,12 +1450,12 @@ networkParameterPerturbationMask shape =
       recurrentSlots =
         networkRecurrentLayers shape * networkGruLayerSlots shape
   in _++_
-       (networkReplicateBool encoderSlots True)
+       (replicateNat encoderSlots True)
        (_++_
-         (networkReplicateBool actorSlots True)
+         (replicateNat actorSlots True)
          (_++_
-           (networkReplicateBool criticSlots False)
-           (networkReplicateBool recurrentSlots True)))
+           (replicateNat criticSlots False)
+           (replicateNat recurrentSlots True)))
 
 -- Pointwise mask intersection is native zipWith over _&&_.
 intersectMaskBits : List Bool -> List Bool -> List Bool
@@ -1475,10 +1475,10 @@ networkRecurrentOffset shape layer =
 {-# COMPILE AGDA2HS networkRecurrentLayers #-}
 {-# COMPILE AGDA2HS networkActionCount #-}
 {-# COMPILE AGDA2HS networkShapeValid #-}
-{-# COMPILE AGDA2HS networkReplicate #-}
-{-# COMPILE AGDA2HS networkReplicateNat #-}
-{-# COMPILE AGDA2HS networkReplicateBool #-}
-{-# COMPILE AGDA2HS networkReplicateIntList #-}
+{-# COMPILE AGDA2HS replicateNat #-}
+{-# COMPILE AGDA2HS replicateNat #-}
+{-# COMPILE AGDA2HS replicateNat #-}
+{-# COMPILE AGDA2HS replicateNat #-}
 {-# COMPILE AGDA2HS networkSumNat #-}
 {-# COMPILE AGDA2HS networkEncoderSlots #-}
 {-# COMPILE AGDA2HS networkDecoderSlots #-}
@@ -1705,7 +1705,7 @@ modelPerturbationVector key0 key1 episode site shape =
          (parameterNoiseSegment key0 key1 episodePair site negative
            encoderSlots actorSlots)
          (_++_
-           (networkReplicate criticSlots fixedZero)
+           (replicateNat criticSlots fixedZero)
            (parameterNoiseSegment key0 key1 episodePair site negative
              recurrentOffset recurrentSlots)))
 
@@ -2249,7 +2249,7 @@ minGruLayersForward params shape noise layer
 {-# COMPILE AGDA2HS minGruLayersForward #-}
 minGruInitialStates : NetworkShape -> List (List Int)
 minGruInitialStates shape =
-  networkReplicateIntList (networkRecurrentLayers shape)
+  replicateNat (networkRecurrentLayers shape)
     (listZerosFixed (networkHiddenDim shape))
 
 {-# COMPILE AGDA2HS minGruInitialStates #-}
