@@ -127,17 +127,23 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
--- Agda2HS 1.5's predNat is the supported Nat eliminator.  Its
--- predecessor proof is erased, while the generated code uses Haskell pred.
+-- Proof-facing replication remains constructor-recursive, so
+-- replicateNat (suc n) x reduces definitionally to x ∷ replicateNat n x.
 replicateNat : Nat → a → List a
-replicateNat n x =
+replicateNat zero _ = []
+replicateNat (suc n) x = x ∷ replicateNat n x
+
+-- Executable replication uses Agda2HS 1.5's supported predNat primitive.
+-- Its predecessor witness is erased; generated code uses Natural's pred.
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime n x =
   case natZeroDec n of λ where
     (True ⟨ refl ⟩) → []
     (False ⟨ nonzero ⟩) →
       case predNat n nonzero of λ where
-        (predecessor ⟨ refl ⟩) → x ∷ replicateNat predecessor x
+        (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
 
-{-# COMPILE AGDA2HS replicateNat #-}
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 
 
@@ -185,7 +191,7 @@ denominatorPower = snd ∘ value
 -- replicateNat; the native list replication replaces it
 -- (2026-12-31 termination sweep).
 finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNat count tt
+finiteSpine count = replicateNatRuntime count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
