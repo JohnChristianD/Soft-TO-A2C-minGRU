@@ -44,8 +44,8 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
 Integer countdown failed termination and duplicated list-spine construction.
-Its replacement, replicateNatRuntime, uses Agda2HS 1.5 predNat; its successor
-equation is proved from the erased predecessor witness and eqNat.
+Its replacement is Haskell.Prelude.replicateNat, whose structural Nat
+recursion makes the successor equation definitional.
 -}
 {-# OPTIONS
 --erasure
@@ -103,8 +103,8 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Runtime finite spines use replicateNatRuntime and Prelude
-foldl; the erased successor equation justifies each predNat decrement.
+exponent step. Runtime finite spines use Haskell.Prelude.replicateNat and Prelude.foldl;
+its structural recursion makes successor equations definitional.
 -}
 
 @0 natZeroIsTrue :
@@ -122,48 +122,7 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
--- Executable replication uses Agda2HS 1.5's supported predNat primitive.
--- Its predecessor witness is erased; generated code uses Natural's pred.
-abstract
-  replicateNatRuntime : Nat → a → List a
-  replicateNatRuntime n x =
-    case natZeroDec n of λ where
-      (True ⟨ refl ⟩) → []
-      (False ⟨ nonzero ⟩) →
-        case predNat n nonzero of λ where
-          (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
 
-  @0 natSucInjective : (m n : Nat) → suc m ≡ suc n → m ≡ n
-  natSucInjective m .m refl = refl
-
-  @0 replicateNatRuntimeCong :
-    (m n : Nat) (x : ⊤) →
-    m ≡ n →
-    replicateNatRuntime m x ≡ replicateNatRuntime n x
-  replicateNatRuntimeCong m .m x refl = refl
-
-  -- Put the nonzero witness in the helper's telescope so its result type
-  -- is fixed before predNat opens its erased predecessor package.
-  @0 replicateNatRuntimeSucFromNonzero :
-    (n : Nat) (x : ⊤) →
-    (nonzero : suc n ≡ zero → ⊥) →
-    replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-  replicateNatRuntimeSucFromNonzero n x nonzero =
-    case predNat (suc n) nonzero of λ where
-      (predecessor ⟨ equation ⟩) →
-        cong (x ∷_) (replicateNatRuntimeCong predecessor n x
-          (sym (natSucInjective n predecessor equation)))
-
-  @0 replicateNatRuntimeSuc :
-    (n : Nat) (x : ⊤) →
-    replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-  replicateNatRuntimeSuc n x =
-    case natZeroDec (suc n) of λ where
-      (True ⟨ () ⟩)
-      (False ⟨ nonzero ⟩) →
-        replicateNatRuntimeSucFromNonzero n x nonzero
-
-{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 -- TypeTopology's canonical dyadic carrier: integer numerator over a power
 -- of two, normalized by lowest-terms evidence. The evidence is erased by
@@ -197,7 +156,7 @@ denominatorPower = snd ∘ value
 
 -- All finite-spine arithmetic shares the same Nat-native runtime recursor.
 finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNatRuntime count tt
+finiteSpine count = replicateNat count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1215,25 +1174,6 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
--- Repeated application of one state transition commutes with the
--- initial transition for every list of unit steps.
-@0 foldlRepeatStepList :
-  {A : Type} →
-  (step : A → A) →
-  (state : A) →
-  (xs : List ⊤) →
-  foldl (λ previous (_ : ⊤) → step previous)
-    (step state)
-    xs
-  ≡
-  step
-    (foldl (λ previous (_ : ⊤) → step previous)
-      state
-      xs)
-foldlRepeatStepList step state [] = refl
-foldlRepeatStepList step state (_ ∷ xs) =
-  foldlRepeatStepList step (step state) xs
-
 @0 foldlRepeatStep :
   {A : Type} →
   (step : A → A) →
@@ -1241,16 +1181,15 @@ foldlRepeatStepList step state (_ ∷ xs) =
   (periods : Nat) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (replicateNatRuntime periods tt)
+    (replicateNat periods tt)
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (replicateNatRuntime periods tt))
+      (replicateNat periods tt))
 foldlRepeatStep step state zero = refl
-foldlRepeatStep step state (suc periods)
-  rewrite replicateNatRuntimeSuc periods tt =
-    foldlRepeatStepList step (step state) (replicateNatRuntime periods tt)
+foldlRepeatStep step state (suc periods) =
+  foldlRepeatStep step (step state) periods
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
