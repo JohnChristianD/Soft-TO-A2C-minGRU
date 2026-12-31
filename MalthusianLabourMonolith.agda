@@ -44,7 +44,8 @@ foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
 the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
 countdown that failed the termination checker and duplicated
-replicateNat -- is replaced by the native replication.
+replicateNat -- now has a proof-facing structural definition and an
+runtime implementation driven by Agda2HS 1.5's predNat primitive.
 -}
 {-# OPTIONS
 --erasure
@@ -188,8 +189,8 @@ denominatorPower = snd ∘ value
 
 -- A finite spine of the requested length. The bespoke Integer countdown
 -- (finiteSpineFromInteger) needed --no-termination-check and duplicated
--- replicateNat; the native list replication replaces it
--- (2026-12-31 termination sweep).
+-- list-spine code. The executable finiteSpine uses replicateNatRuntime,
+-- while proof lemmas retain structurally reducing replicateNat.
 finiteSpine : Nat → List ⊤
 finiteSpine count = replicateNatRuntime count tt
 
