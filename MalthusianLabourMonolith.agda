@@ -114,12 +114,12 @@ Prelude foldl; proof-only finite replication stays in erased evidence.
 -}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
+  ∀ {n} → IsTrue (Haskell.Prim.eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
+  ∀ {n} → n ≡ zero → IsTrue (Haskell.Prim.eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
@@ -203,7 +203,7 @@ integerOddDec value = iDecIsTrue
 exFalso ()
 
 @0 natNonzeroFromNotEqual :
-  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
+  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (Haskell.Prim.eqNat n zero)
 natNonzeroFromNotEqual {zero} nonzero = exFalso (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
