@@ -132,12 +132,10 @@ natZeroDec n =
 -- mapping. This Nat-native bridge uses erased predecessor evidence; no
 -- machine-Int conversion or separate successor proof is required.
 replicateNatRuntime : Nat → a → List a
-replicateNatRuntime n x =
-  case natZeroDec n of λ where
-    (True ⟨ refl ⟩) → []
-    (False ⟨ nonzero ⟩) →
-      case predNat n nonzero of λ where
-        (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
+replicateNatRuntime n x with natZeroDec n
+... | True ⟨ refl ⟩ = []
+... | False ⟨ nonzero ⟩ with predNat n nonzero
+...   | predecessor ⟨ refl ⟩ = x ∷ replicateNatRuntime predecessor x
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
