@@ -54,7 +54,7 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (zipWith / replicateNat / reverse / map / lengthNat
+-- 2026-12-30 (Haskell.Data.List.zipWith / Haskell.Data.List.replicateNat / Haskell.Data.List.reverse / map / lengthNat
 -- / _++_ as audit leaves; the class leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
@@ -1475,10 +1475,6 @@ networkRecurrentOffset shape layer =
 {-# COMPILE AGDA2HS networkRecurrentLayers #-}
 {-# COMPILE AGDA2HS networkActionCount #-}
 {-# COMPILE AGDA2HS networkShapeValid #-}
-{-# COMPILE AGDA2HS replicateNat #-}
-{-# COMPILE AGDA2HS replicateNat #-}
-{-# COMPILE AGDA2HS replicateNat #-}
-{-# COMPILE AGDA2HS replicateNat #-}
 {-# COMPILE AGDA2HS networkSumNat #-}
 {-# COMPILE AGDA2HS networkEncoderSlots #-}
 {-# COMPILE AGDA2HS networkDecoderSlots #-}
@@ -3630,9 +3626,9 @@ learnerBendManifest = record
       ∷ quote Haskell.Prim.Thunk.force
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
-      ∷ quote Haskell.Prelude.zipWith
-      ∷ quote replicateNat
-      ∷ quote Haskell.Prelude.reverse
+      ∷ quote Haskell.Data.List.zipWith
+      ∷ quote Haskell.Data.List.replicateNat
+      ∷ quote Haskell.Data.List.reverse
       ∷ quote map
       ∷ quote lengthNat
       ∷ quote _++_
