@@ -1206,12 +1206,12 @@ economyAt model state periods =
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
--- Keep the list-valued motive explicit; unfolding the recursive definition
--- inside generic cong creates a metavariable outside the predecessor scope.
-@0 replicateNatRuntimeCong :
-  ∀ {m n} → m ≡ n → (x : ⊤) →
-  replicateNatRuntime m x ≡ replicateNatRuntime n x
-replicateNatRuntimeCong refl x = refl
+-- Keep both Nat indices and the cons-list result explicit. This avoids
+-- inferring a generic congruence motive across the predNat pattern scope.
+@0 replicateNatRuntimeConsCong :
+  (x : ⊤) (m n : Nat) → m ≡ n →
+  x ∷ replicateNatRuntime m x ≡ x ∷ replicateNatRuntime n x
+replicateNatRuntimeConsCong x m .m refl = refl
 
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
@@ -1222,9 +1222,8 @@ replicateNatRuntimeSuc n x =
     (False ⟨ nonzero ⟩) →
       case predNat (suc n) nonzero of λ where
         (predecessor ⟨ predecessorEquation ⟩) →
-          cong (x ∷_)
-            (replicateNatRuntimeCong
-              (sym (natSucInjective predecessorEquation)) x)
+          replicateNatRuntimeConsCong x predecessor n
+            (sym (natSucInjective predecessorEquation))
 
 @0 foldlRepeatStep :
   {A : Type} →
