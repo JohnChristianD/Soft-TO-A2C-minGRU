@@ -67,7 +67,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Prim public
+import Haskell.Prim
 open import Haskell.Law.Extensionality public
 
 
@@ -194,7 +194,7 @@ integerOddDec value = iDecIsTrue
 
 @0 natNonzeroFromNotEqual :
   ∀ {n} → (n ≡ zero → ⊥) → IsFalse (Haskell.Prim.eqNat n zero)
-natNonzeroFromNotEqual {zero} nonzero = exFalso (nonzero refl)
+natNonzeroFromNotEqual {zero} nonzero = Haskell.Prim.exFalso (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
