@@ -12,9 +12,9 @@
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
 -- Exact splitting and the positivity bypass are removed; termination
 -- checking remains enabled.  The two bespoke Integer countdowns that had
--- motivated earlier bypasses are gone: rangeList uses the Agda2HS-native
--- the minimal Nat-native runtime bridge; the imported Haskell.Data.List.replicateNat lacks a v1.5 COMPILE mapping;
--- integerPowerOfTwoSigned walks NatRangeStream fuel.
+-- motivated earlier bypasses are gone: rangeList uses the minimal
+-- Nat-native runtime bridge because Haskell.Data.List.replicateNat lacks a
+-- v1.5 COMPILE mapping; integerPowerOfTwoSigned walks NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
 -- Agda 2.9.0 (built user-locally with -O0 -fasm -j1) the agda2hs 1.5
