@@ -69,6 +69,9 @@ open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
+
+-- Compile the library's structural Nat replication at this module's call sites.
+{-# COMPILE AGDA2HS replicateNat #-}
 open import Haskell.Law.Extensionality public
 
 
