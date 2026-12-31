@@ -3,13 +3,10 @@
 --no-projection-like
 --prop
 --sized-types
---injective-type-constructors
---no-fast-reduce
 --no-eta-equality
+--injective-type-constructors
 --rewriting
 --confluence-check
---cubical=no-glue
---with-K
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
