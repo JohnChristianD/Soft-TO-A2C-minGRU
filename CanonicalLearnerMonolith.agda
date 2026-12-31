@@ -1359,17 +1359,7 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
 -- List replication delegates directly to Haskell.Prelude.replicateNat.
-networkReplicate : Nat → Int → List Int
-networkReplicate = replicateNat
 
-networkReplicateNat : Nat → Nat → List Nat
-networkReplicateNat = replicateNat
-
-networkReplicateBool : Nat → Bool → List Bool
-networkReplicateBool = replicateNat
-
-networkReplicateIntList : Nat → List Int → List (List Int)
-networkReplicateIntList = replicateNat
 
 listZerosFixed : Nat -> List Int
 listZerosFixed count = replicateNat count fixedZero
