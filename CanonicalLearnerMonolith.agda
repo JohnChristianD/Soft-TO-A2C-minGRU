@@ -13,7 +13,7 @@
 -- Exact splitting and the positivity bypass are removed; termination
 -- checking remains enabled.  The two bespoke Integer countdowns that had
 -- motivated earlier bypasses are gone: rangeList uses the Agda2HS-native
--- Haskell.Data.List.replicateNat directly;
+-- the minimal Nat-native runtime bridge; the imported Haskell.Data.List.replicateNat lacks a v1.5 COMPILE mapping;
 -- integerPowerOfTwoSigned walks NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
@@ -1371,7 +1371,7 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
--- List replication delegates directly to Haskell.Data.List.replicateNat.
+-- List replication uses the minimal Nat-native bridge, without Int conversion.
 
 
 listZerosFixed : Nat -> List Int
@@ -3639,7 +3639,7 @@ learnerBendManifest = record
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
       ∷ quote Haskell.Data.List.zipWith
-      ∷ quote replicateNatRuntimeRuntime
+      ∷ quote replicateNatRuntime
       ∷ quote Haskell.Data.List.reverse
       ∷ quote map
       ∷ quote lengthNat
