@@ -1768,7 +1768,7 @@ sgdDecoupledWeightDecayStream learningRate l2Decay
 {-# COMPILE AGDA2HS sgdDecoupledWeightDecayStream #-}
 
 {-
-  Puffer-style Haskell.Prelude.reverse scan. The forward pass stores each layer's input,
+  Puffer-style reverse scan. The forward pass stores each layer's input,
   previous carry and three affine projections. The backward pass traverses
   frames and layers in reverse, accumulating base-parameter cotangents
   directly. No expression syntax or dynamically built worklist.
@@ -3643,7 +3643,7 @@ learnerBendManifest = record
       ∷ quote Haskell.Prim.Thunk.force
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
-      ∷ quote Haskell.Data.List.Haskell.Prelude.zipWith
+      ∷ quote Haskell.Prelude.zipWith
       ∷ quote replicateNatRuntime
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
