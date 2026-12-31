@@ -145,6 +145,12 @@ replicateNatRuntime n x =
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
+-- Erased congruence for the runtime Nat replication bridge.
+@0 replicateNatRuntimeCong :
+  (m n : Nat) → m ≡ n → (x : ⊤) →
+  replicateNatRuntime m x ≡ replicateNatRuntime n x
+replicateNatRuntimeCong .n .n refl x = refl
+
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
 @0 replicateNatRuntimeSuc :
@@ -156,8 +162,9 @@ replicateNatRuntimeSuc n x =
     (False ⟨ nonzero ⟩) →
       case predNat (suc n) nonzero of λ where
         (predecessor ⟨ equation ⟩) →
-          cong (λ m → x ∷ replicateNatRuntime m x)
-            (sym (natSucInjective equation))
+          cong (x ∷_)
+            (replicateNatRuntimeCong predecessor n
+              (sym (natSucInjective equation)) x)
 
 
 
