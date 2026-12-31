@@ -142,16 +142,17 @@ abstract
     replicateNatRuntime m x ≡ replicateNatRuntime n x
   replicateNatRuntimeCong m .m x refl = refl
 
-  -- The predecessor package is eliminated at this fixed boundary, rather
-  -- than exposing its local predecessor through a caller's case branch.
-  @0 replicateNatRuntimePred :
-    (n : Nat) (x : ⊤) (p : ∃ Nat (λ m → suc n ≡ suc m)) →
-    (case p of λ where
-      (predecessor ⟨ equation ⟩) → replicateNatRuntime predecessor x)
-    ≡ replicateNatRuntime n x
-  replicateNatRuntimePred n x (predecessor ⟨ equation ⟩) =
-    replicateNatRuntimeCong predecessor n x
-      (sym (natSucInjective n predecessor equation))
+  -- Put the nonzero witness in the helper's telescope so its result type
+  -- is fixed before predNat opens its erased predecessor package.
+  @0 replicateNatRuntimeSucFromNonzero :
+    (n : Nat) (x : ⊤) →
+    (nonzero : suc n ≡ zero → ⊥) →
+    replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
+  replicateNatRuntimeSucFromNonzero n x nonzero =
+    case predNat (suc n) nonzero of λ where
+      (predecessor ⟨ equation ⟩) →
+        cong (x ∷_) (replicateNatRuntimeCong predecessor n x
+          (sym (natSucInjective n predecessor equation)))
 
   @0 replicateNatRuntimeSuc :
     (n : Nat) (x : ⊤) →
@@ -160,8 +161,7 @@ abstract
     case natZeroDec (suc n) of λ where
       (True ⟨ () ⟩)
       (False ⟨ nonzero ⟩) →
-        cong (x ∷_) (replicateNatRuntimePred n x
-          (predNat (suc n) nonzero))
+        replicateNatRuntimeSucFromNonzero n x nonzero
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
