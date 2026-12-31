@@ -136,7 +136,7 @@ replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
 replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
 replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
   case predNat n nonzero of λ where
-    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
+    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
 
@@ -148,11 +148,16 @@ replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
--- Erased congruence for the runtime Nat replication bridge.
-@0 replicateNatRuntimeCong :
-  (m n : Nat) → m ≡ n → (x : ⊤) →
-  replicateNatRuntime m x ≡ replicateNatRuntime n x
-replicateNatRuntimeCong n .n refl x = refl
+-- Erased congruence for the explicit-decision Nat recursion.
+@0 replicateNatRuntimeWithCong :
+  (m n : Nat) →
+  (dm : Dec (m ≡ zero)) →
+  (dn : Dec (n ≡ zero)) →
+  m ≡ n →
+  dm ≡ dn →
+  (x : ⊤) →
+  replicateNatRuntimeWith m dm x ≡ replicateNatRuntimeWith n dn x
+replicateNatRuntimeWithCong n .n d .d refl refl x = refl
 
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
@@ -166,8 +171,11 @@ replicateNatRuntimeSuc n x =
       case predNat (suc n) nonzero of λ where
         (predecessor ⟨ equation ⟩) →
           cong (x ∷_)
-            (replicateNatRuntimeCong predecessor n
-              (sym (natSucInjective equation)) x)
+            (replicateNatRuntimeWithCong
+              predecessor n
+              (natZeroDec predecessor) (natZeroDec n)
+              (sym (natSucInjective equation))
+              (cong natZeroDec (sym (natSucInjective equation))) x)
 
 
 
