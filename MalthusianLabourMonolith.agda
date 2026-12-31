@@ -59,7 +59,7 @@ module MalthusianLabourMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double; Int; Word)
-open import Haskell.Prim.Thunk public hiding (↑_)
+open import Haskell.Prim public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
@@ -68,7 +68,7 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
-import Haskell.Prim
+
 
 -- funext policy (2026-12-31, final): the project moved on to plain intensional
 -- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
