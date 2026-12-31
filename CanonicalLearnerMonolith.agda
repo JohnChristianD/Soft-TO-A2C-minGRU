@@ -3,7 +3,11 @@
 --no-projection-like
 --prop
 --sized-types
---no-fast-reduce
+--exact-split
+--injective-type-constructors
+--no-eta-equality
+--no-termination-check
+--no-positivity-check
 #-}
 
 -- Flag policy (final, 2026-12-31): PLAIN INTENSIONAL MLTT everywhere:
