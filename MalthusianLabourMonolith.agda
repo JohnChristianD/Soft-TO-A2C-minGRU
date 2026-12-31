@@ -52,7 +52,6 @@ successor equation proved from the erased predecessor witness and eqNat.
 --no-projection-like
 --prop
 --sized-types
---injective-type-constructors
 --no-fast-reduce
 #-}
 
