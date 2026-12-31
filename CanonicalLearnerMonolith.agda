@@ -54,7 +54,7 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (zipWith / replicateNatRuntime / reverse / map / lengthNat
+-- 2026-12-30 (zipWith / replicateNat / reverse / map / lengthNat
 -- / _++_ as audit leaves; the class leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
@@ -106,17 +106,7 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
--- Executable replication uses Agda2HS 1.5's supported predNat primitive.
--- Its predecessor witness is erased; generated code uses Natural's pred.
-replicateNatRuntime : Nat → a → List a
-replicateNatRuntime n x =
-  case natZeroDec n of λ where
-    (True ⟨ refl ⟩) → []
-    (False ⟨ nonzero ⟩) →
-      case predNat n nonzero of λ where
-        (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
 
-{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 
 {-
@@ -190,7 +180,7 @@ data NatRangeStream : (@0 count : Nat) → Set where
 -- existing fold still passes the termination checker.
 
 rangeList : Nat → List Bool
-rangeList count = replicateNatRuntime count True
+rangeList count = replicateNat count True
 
 rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
@@ -1368,21 +1358,21 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
--- Runtime list replication uses the Agda2HS predNat recursor.
+-- List replication delegates directly to Haskell.Prelude.replicateNat.
 networkReplicate : Nat → Int → List Int
-networkReplicate = replicateNatRuntime
+networkReplicate = replicateNat
 
 networkReplicateNat : Nat → Nat → List Nat
-networkReplicateNat = replicateNatRuntime
+networkReplicateNat = replicateNat
 
 networkReplicateBool : Nat → Bool → List Bool
-networkReplicateBool = replicateNatRuntime
+networkReplicateBool = replicateNat
 
 networkReplicateIntList : Nat → List Int → List (List Int)
-networkReplicateIntList = replicateNatRuntime
+networkReplicateIntList = replicateNat
 
 listZerosFixed : Nat -> List Int
-listZerosFixed count = replicateNatRuntime count fixedZero
+listZerosFixed count = replicateNat count fixedZero
 
 {-# COMPILE AGDA2HS listZerosFixed #-}
 
@@ -3650,7 +3640,7 @@ learnerBendManifest = record
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
       ∷ quote Haskell.Prelude.zipWith
-      ∷ quote replicateNatRuntime
+      ∷ quote replicateNat
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
       ∷ quote lengthNat
