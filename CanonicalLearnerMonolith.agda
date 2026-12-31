@@ -90,6 +90,7 @@ open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
+import Haskell.Prim
 
 module Refl = Agda.Builtin.Reflection
 
