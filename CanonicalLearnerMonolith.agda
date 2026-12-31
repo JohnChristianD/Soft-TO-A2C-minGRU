@@ -87,7 +87,7 @@ open import Haskell.Extra.Erase public
 open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Prim public
+import Haskell.Prim
 
 module Refl = Agda.Builtin.Reflection
 
