@@ -13,8 +13,8 @@
 -- Exact splitting and the positivity bypass are removed; termination
 -- checking remains enabled.  The two bespoke Integer countdowns that had
 -- motivated earlier bypasses are gone: rangeList uses the Agda2HS-native
--- predNat recursor, while the proof-facing replicateNat retains structural
--- Nat computation; integerPowerOfTwoSigned walks NatRangeStream fuel.
+-- predNat recursor with the definitional Agda.Builtin.Nat.eqNat zero test;
+-- integerPowerOfTwoSigned walks NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
 -- Agda 2.9.0 (built user-locally with -O0 -fasm -j1) the agda2hs 1.5
@@ -98,12 +98,12 @@ lengthNat (_ ∷ xs) = 1 + lengthNat xs
 {-# COMPILE AGDA2HS lengthNat #-}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (n == zero) → n ≡ zero
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (n == zero)
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
