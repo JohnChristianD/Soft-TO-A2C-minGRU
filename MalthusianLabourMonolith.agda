@@ -128,12 +128,6 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
--- Proof-facing replication remains constructor-recursive, so
--- replicateNat (suc n) x reduces definitionally to x ∷ replicateNat n x.
-replicateNat : Nat → a → List a
-replicateNat zero _ = []
-replicateNat (suc n) x = x ∷ replicateNat n x
-
 -- Executable replication uses Agda2HS 1.5's supported predNat primitive.
 -- Its predecessor witness is erased; generated code uses Natural's pred.
 replicateNatRuntime : Nat → a → List a
@@ -1218,6 +1212,18 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
+-- Although predNat is opaque to Agda reduction, its erased witness
+-- proves the executable recursor's successor equation propositionally.
+@0 replicateNatRuntimeSuc :
+  (n : Nat) (x : ⊤) →
+  replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
+replicateNatRuntimeSuc n x =
+  case natZeroDec (suc n) of λ where
+    (True ⟨ () ⟩)
+    (False ⟨ nonzero ⟩) →
+      case predNat (suc n) nonzero of λ where
+        (predecessor ⟨ refl ⟩) → refl
+
 @0 foldlRepeatStep :
   {A : Type} →
   (step : A → A) →
@@ -1225,15 +1231,16 @@ economyAt model state periods =
   (periods : Nat) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (replicateNat periods tt)
+    (replicateNatRuntime periods tt)
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (replicateNat periods tt))
+      (replicateNatRuntime periods tt))
 foldlRepeatStep step state zero = refl
-foldlRepeatStep step state (suc periods) =
-  foldlRepeatStep step (step state) periods
+foldlRepeatStep step state (suc periods)
+  rewrite replicateNatRuntimeSuc periods tt =
+    foldlRepeatStep step (step state) periods
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
