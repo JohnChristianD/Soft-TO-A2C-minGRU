@@ -98,12 +98,12 @@ lengthNat (_ ∷ xs) = 1 + lengthNat xs
 {-# COMPILE AGDA2HS lengthNat #-}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
+  ∀ {n} → IsTrue (Haskell.Prim.eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
+  ∀ {n} → n ≡ zero → IsTrue (Haskell.Prim.eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
