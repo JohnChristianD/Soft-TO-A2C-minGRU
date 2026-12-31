@@ -69,6 +69,7 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
+import Haskell.Prim
 
 -- funext policy (2026-12-31, final): the project moved on to plain intensional
 -- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
