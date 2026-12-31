@@ -5,7 +5,6 @@
 --sized-types
 --exact-split
 --injective-type-constructors
---no-eta-equality
 --no-termination-check
 --no-positivity-check
 #-}
