@@ -52,8 +52,6 @@ Haskell.Data.List.replicateNat -- is replaced by the native replication.
 --prop
 --sized-types
 --no-fast-reduce
---rewriting
---confluence-check
 #-}
 
 module MalthusianLabourMonolith where
