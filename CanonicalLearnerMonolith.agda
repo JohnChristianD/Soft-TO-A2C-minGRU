@@ -4,9 +4,8 @@
 --prop
 --sized-types
 --exact-split
+--no-eta-equality
 --injective-type-constructors
---no-termination-check
---no-positivity-check
 #-}
 
 -- Flag policy (final, 2026-12-31): PLAIN INTENSIONAL MLTT everywhere:
