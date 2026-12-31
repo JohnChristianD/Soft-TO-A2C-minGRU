@@ -69,24 +69,12 @@ open import Haskell.Law.Equality public
 open import Haskell.Law.Extensionality public
 import Haskell.Prim
 
-{-# FOREIGN AGDA2HS
-import Data.List (genericLength, genericReplicate)
-
-lengthNat = genericLength
-replicateNat = genericReplicate
-#-}
-
+-- Count the list spine with Agda's Nat arithmetic; no host import.
 lengthNat : List a → Nat
 lengthNat [] = zero
-lengthNat (_ ∷ xs) = suc (lengthNat xs)
+lengthNat (_ ∷ xs) = 1 + lengthNat xs
 
-{-# COMPILE AGDA2HS lengthNat existing #-}
-
-replicateNat : Nat → a → List a
-replicateNat zero _ = []
-replicateNat (suc n) x = x ∷ replicateNat n x
-
-{-# COMPILE AGDA2HS replicateNat existing #-}
+{-# COMPILE AGDA2HS lengthNat #-}
 
 -- funext policy (2026-12-31, final): the project moved on to plain intensional
 -- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
@@ -138,6 +126,18 @@ natZeroDec n =
   mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
 
 {-# COMPILE AGDA2HS natZeroDec #-}
+
+-- Agda2HS 1.5's predNat is the supported Nat eliminator.  Its
+-- predecessor proof is erased, while the generated code uses Haskell pred.
+replicateNat : Nat → a → List a
+replicateNat n x =
+  case natZeroDec n of λ where
+    (True ⟨ refl ⟩) → []
+    (False ⟨ nonzero ⟩) →
+      case predNat n nonzero of λ where
+        (predecessor ⟨ refl ⟩) → x ∷ replicateNat predecessor x
+
+{-# COMPILE AGDA2HS replicateNat #-}
 
 
 
