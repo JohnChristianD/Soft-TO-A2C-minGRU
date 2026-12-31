@@ -12,9 +12,9 @@
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
 -- Exact splitting and the positivity bypass are removed; termination
 -- checking remains enabled.  The two bespoke Integer countdowns that had
--- motivated earlier bypasses are gone: rangeList is the native
--- Haskell.Data.List replication, and
--- integerPowerOfTwoSigned walks the structural NatRangeStream fuel.
+-- motivated earlier bypasses are gone: rangeList uses the Agda2HS-native
+-- predNat recursor, while the proof-facing replicateNat retains structural
+-- Nat computation; integerPowerOfTwoSigned walks NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
 -- Agda 2.9.0 (built user-locally with -O0 -fasm -j1) the agda2hs 1.5
@@ -54,8 +54,8 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (zipWith / replicateNat / reverse / map / lengthNat / _++_
--- as audit leaves; the class leaves) remain in force.
+-- 2026-12-30 (zipWith / replicateNatRuntime / reverse / map / lengthNat
+-- / _++_ as audit leaves; the class leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
 -- delegation that merely renamed an agda2hs native was deleted and the
