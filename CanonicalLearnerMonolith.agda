@@ -3,10 +3,12 @@
 --no-projection-like
 --prop
 --sized-types
---no-eta-equality
 --injective-type-constructors
+--no-eta-equality
 --rewriting
 --confluence-check
+--cubical=no-glue
+--with-K
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -78,7 +80,7 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; lengthNat; replicateNat)
+open import Haskell.Prelude public hiding (Double)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
