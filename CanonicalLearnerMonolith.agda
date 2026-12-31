@@ -119,7 +119,7 @@ replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
 replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
 replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
   case predNat n nonzero of λ where
-    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x
+    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
 
