@@ -1208,16 +1208,9 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
--- The predecessor package carries the exact successor equation.
--- Eliminate that package in a separate lemma: matching directly on the
--- opaque predNat application cannot reduce during conversion.
-@0 replicateAfterPred :
-  (n : Nat) (x : ⊤) →
-  (p : ∃ Nat (λ m → suc n ≡ suc m)) →
-  (case p of λ where
-    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntime predecessor x) ≡
-  x ∷ replicateNatRuntime n x
-replicateAfterPred n x (predecessor ⟨ refl ⟩) = refl
+-- Successor injectivity transports the erased predecessor index.
+@0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
+natSucInjective refl = refl
 
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
@@ -1226,7 +1219,10 @@ replicateNatRuntimeSuc n x =
   case natZeroDec (suc n) of λ where
     (True ⟨ () ⟩)
     (False ⟨ nonzero ⟩) →
-      replicateAfterPred n x (predNat (suc n) nonzero)
+      case predNat (suc n) nonzero of λ where
+        (predecessor ⟨ predecessorEquation ⟩) →
+          cong (x ∷_) (cong replicateNatRuntime
+            (sym (natSucInjective predecessorEquation)))
 
 @0 foldlRepeatStep :
   {A : Type} →
