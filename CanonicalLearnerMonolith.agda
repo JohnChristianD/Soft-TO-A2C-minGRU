@@ -79,6 +79,7 @@ module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double)
+import Haskell.Data.List
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Erase public
@@ -162,9 +163,9 @@ data NatRangeStream : (@0 count : Nat) → Set where
 -- existing fold still passes the termination checker.
 
 rangeList : Nat → List Bool
-rangeList count = replicateNat count True
+rangeList count = Haskell.Data.List.replicateNat count True
 
-rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
+rangeStreamFromList : (xs : List Bool) → NatRangeStream (Haskell.Data.List.lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
 rangeStreamFromList (marker ∷ rest) =
   NatRangeYield
@@ -1342,19 +1343,19 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 
 -- List replication is native Haskell.Data.List.replicateNat.
 networkReplicate : Nat → Int → List Int
-networkReplicate = replicateNat
+networkReplicate = Haskell.Data.List.replicateNat
 
 networkReplicateNat : Nat → Nat → List Nat
-networkReplicateNat = replicateNat
+networkReplicateNat = Haskell.Data.List.replicateNat
 
 networkReplicateBool : Nat → Bool → List Bool
-networkReplicateBool = replicateNat
+networkReplicateBool = Haskell.Data.List.replicateNat
 
 networkReplicateIntList : Nat → List Int → List (List Int)
-networkReplicateIntList = replicateNat
+networkReplicateIntList = Haskell.Data.List.replicateNat
 
 listZerosFixed : Nat -> List Int
-listZerosFixed count = replicateNat count fixedZero
+listZerosFixed count = Haskell.Data.List.replicateNat count fixedZero
 
 {-# COMPILE AGDA2HS listZerosFixed #-}
 
@@ -2096,12 +2097,12 @@ pufferEntityBackward params noise entityIndex winners outputGradient
   (MkPufferEntityCache input hiddenValues _) parameterGradient =
   case linearBackward params noise 96 16 zero hiddenValues
       (poolEntityGradient entityIndex winners outputGradient)
-      (listZerosFixed (lengthNat hiddenValues)) parameterGradient of λ where
+      (listZerosFixed (Haskell.Data.List.lengthNat hiddenValues)) parameterGradient of λ where
     (hiddenGradient , secondGradient) →
       let reluGradient = reluBackward hiddenValues hiddenGradient
       in snd
         (linearBackward params noise zero 6 zero input reluGradient
-          (listZerosFixed (lengthNat input)) secondGradient)
+          (listZerosFixed (Haskell.Data.List.lengthNat input)) secondGradient)
 
 pufferEntitiesBackward :
   List ParamState -> List Int -> Nat -> List Nat -> List Int ->
@@ -2122,7 +2123,7 @@ encoderBackward params shape noise (GenericEncoderCache observation)
   snd
     (linearBackward params noise zero (networkObservationDim shape) zero
       observation outputGradient
-      (listZerosFixed (lengthNat observation)) parameterGradient)
+      (listZerosFixed (Haskell.Data.List.lengthNat observation)) parameterGradient)
 encoderBackward params _ noise
   (PufferEncoderCache entities winners) outputGradient parameterGradient =
   pufferEntitiesBackward params noise zero winners outputGradient entities
@@ -2159,7 +2160,7 @@ pufferEncoderCotangents params noise observation hiddenWidth feature =
     (_ , cache) →
       encoderBackward params shape noise cache
         (basisCotangent hiddenWidth feature)
-        (listZerosFixed (lengthNat params))
+        (listZerosFixed (Haskell.Data.List.lengthNat params))
 
 {-# COMPILE AGDA2HS pufferEntityInputsFrom #-}
 {-# COMPILE AGDA2HS pufferEntityInputs #-}
@@ -2593,7 +2594,7 @@ minGruSequenceCotangentsAfterLastFrame params shape frameCaches output
     (linearBackward params noise (networkDecoderOffset shape)
       (networkHiddenDim shape) zero output outputGradient
       (listZerosFixed (networkHiddenDim shape))
-      (listZerosFixed (lengthNat params)))
+      (listZerosFixed (Haskell.Data.List.lengthNat params)))
 
 minGruSequenceCotangentsAfterForward :
   List ParamState -> NetworkShape -> List MinGruFrame -> List Int ->
@@ -2662,7 +2663,7 @@ normalizePolicyProbs (first ∷ rest) =
   let raw = first ∷ rest
       total = first + (listSumFixed rest)
   in if total <= fixedZero
-     then fixedOne ∷ listZerosFixed (lengthNat rest)
+     then fixedOne ∷ listZerosFixed (Haskell.Data.List.lengthNat rest)
      else
        let scaled = scalePolicyProbabilities total raw
            residual = fixedOne - (listSumFixed scaled)
@@ -2931,7 +2932,7 @@ sparseMaskBitCount (True ∷ bits) = suc (sparseMaskBitCount bits)
 
 @0 sparseMaskLength :
   (mask : SparseMask) ->
-  lengthNat (sparseMaskBits mask) ≡ sparseMaskSlots mask
+  Haskell.Data.List.lengthNat (sparseMaskBits mask) ≡ sparseMaskSlots mask
 sparseMaskLength SparseMaskNil = refl
 sparseMaskLength (SparseMaskDrop mask)
   rewrite sparseMaskLength mask = refl
@@ -3474,7 +3475,7 @@ stepModelNonterminal h
   (MkModel shape params history hasPending previousAction)
   key0 key1 episode stepIndex noiseSite observation reward =
   let expected = networkObservationDim shape
-      actual = lengthNat observation
+      actual = Haskell.Data.List.lengthNat observation
   in if actual == expected then
        stepModelNonterminalAfterModel h key0 key1 episode stepIndex
          noiseSite observation reward shape params history
@@ -3622,10 +3623,10 @@ learnerBendManifest = record
       -- Nativist list delegations (audit leaves: the bodies are
       -- standard-library code, outside the learner runtime closure).
       ∷ quote Haskell.Prelude.zipWith
-      ∷ quote Haskell.Prelude.replicateNat
+      ∷ quote Haskell.Data.List.replicateNat
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
-      ∷ quote lengthNat
+      ∷ quote Haskell.Data.List.lengthNat
       ∷ quote _++_
       ∷ []
 
