@@ -172,35 +172,35 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- The spine and its erased nonempty decision share one construction.
--- Only the list field survives Agda2HS extraction.
-@0 emptySpineIsNotNonEmpty : NonEmpty [] → ⊥
-emptySpineIsNotNonEmpty ()
-
-record FiniteSpineData : Type where
-  constructor MkFiniteSpineData
+-- Positive spines expose their leading transition together with an
+-- erased nonempty witness; the tail reuses the shared Nat replication bridge.
+record PositiveSpine : Type where
+  constructor MkPositiveSpine
   field
-    finiteSpineList : List ⊤
-    @0 finiteSpineNonEmpty : Dec (NonEmpty finiteSpineList)
+    positiveSpineList : List ⊤
+    @0 positiveSpineNonEmpty : NonEmpty positiveSpineList
 
-open FiniteSpineData public
+open PositiveSpine public
 
-finiteSpineData : Nat → FiniteSpineData
-finiteSpineData count =
-  case natZeroDec count of λ where
-    (True ⟨ refl ⟩) →
-      MkFiniteSpineData [] (False ⟨ emptySpineIsNotNonEmpty ⟩)
-    (False ⟨ nonzero ⟩) →
-      case predNat count nonzero of λ where
-        (predecessor ⟨ refl ⟩) →
-          MkFiniteSpineData
-            (tt ∷ replicateNatRuntime predecessor tt)
-            (True ⟨ itsNonEmpty ⟩)
+positiveSpine :
+  (count : Nat) →
+  @0 (count ≡ zero → ⊥) →
+  PositiveSpine
+positiveSpine count nonzero =
+  case predNat count nonzero of λ where
+    (predecessor ⟨ refl ⟩) →
+      MkPositiveSpine
+        (tt ∷ replicateNatRuntime predecessor tt)
+        itsNonEmpty
 
-{-# COMPILE AGDA2HS finiteSpineData #-}
+{-# COMPILE AGDA2HS positiveSpine #-}
 
 finiteSpine : Nat → List ⊤
-finiteSpine count = finiteSpineList (finiteSpineData count)
+finiteSpine count =
+  case natZeroDec count of λ where
+    (True ⟨ refl ⟩) → []
+    (False ⟨ nonzero ⟩) →
+      positiveSpineList (positiveSpine count nonzero)
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1266,11 +1266,14 @@ workersBoundedForNonEmptySpine model initial (_ ∷ spine) _
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
 workersBoundedAtPositiveTime model initial n
-  with finiteSpineData (suc n)
-... | MkFiniteSpineData spine (True ⟨ nonempty ⟩) =
-  workersBoundedForNonEmptySpine model initial spine nonempty
-... | MkFiniteSpineData [] (False ⟨ noNonEmpty ⟩) =
-  Haskell.Prim.magic (noNonEmpty itsNonEmpty)
+  with natZeroDec (suc n)
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩ =
+  let spine = positiveSpine (suc n) nonzero
+  in workersBoundedForNonEmptySpine
+       model initial
+       (positiveSpineList spine)
+       (positiveSpineNonEmpty spine)
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
