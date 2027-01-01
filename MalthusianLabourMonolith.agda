@@ -59,7 +59,6 @@ bridge uses erased predNat evidence and needs no separate successor proof.
 module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_)
-open import Haskell.Prim.List public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Law.Equality public
 open import Haskell.Extra.Delay public
