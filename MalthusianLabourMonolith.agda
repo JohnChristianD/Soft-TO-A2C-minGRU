@@ -1222,26 +1222,21 @@ foldlRepeatStepList step state [] = refl
 foldlRepeatStepList step state (_ ∷ spine) =
   foldlRepeatStepList step (step state) spine
 
--- A nonempty transition spine has a predecessor state after its head.
-@0 workersBoundedForNonEmptySpine :
+-- Positive-time evolution is one explicit transition followed by a fold;
+-- the list theorem transfers that first transition to the final state.
+@0 workersBoundedPositive :
   (model : MalthusianModel) →
   (initial : Economy) →
-  (spine : List ⊤) →
-  @0 NonEmpty spine →
+  (periods : Nat) →
   IsTrue
-    (workers
-      (labour
-        (foldl (λ previous (_ : ⊤) → economyNext model previous)
-          initial spine))
-      <=
-      population
-        (foldl (λ previous (_ : ⊤) → economyNext model previous)
-          initial spine))
-workersBoundedForNonEmptySpine model initial (_ ∷ spine) _
-  rewrite foldlRepeatStepList (economyNext model) initial spine =
+    (workers (labour (economyAtPositive model initial periods))
+      <= population (economyAtPositive model initial periods))
+workersBoundedPositive model initial periods
+  rewrite foldlRepeatStepList
+    (economyNext model) initial (finiteSpine periods) =
   let state =
         foldl (λ previous (_ : ⊤) → economyNext model previous)
-          initial spine
+          initial (finiteSpine periods)
       frame = realFrame model (realParameters model) state
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
@@ -1255,10 +1250,7 @@ workersBoundedAtPositiveTime model initial n
 ... | True ⟨ () ⟩
 ... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
 ...   | predecessor ⟨ refl ⟩ =
-  workersBoundedForNonEmptySpine
-    model initial
-    (tt ∷ finiteSpine predecessor)
-    itsNonEmpty
+  workersBoundedPositive model initial predecessor
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
