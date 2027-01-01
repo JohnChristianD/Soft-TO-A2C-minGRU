@@ -200,7 +200,7 @@ data NatRangeStream : (@0 count : Nat) → Set where
 rangeList : Nat → List Bool
 rangeList count = replicateNatRuntime count True
 
-rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
+rangeStreamFromList : (xs : List Bool) → NatRangeStream (Haskell.Prim.List.lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
 rangeStreamFromList (marker ∷ rest) =
   NatRangeYield
@@ -1364,7 +1364,7 @@ fixedL2SucCong refl = refl
 @0 fixedL2WeightsBishop :
   (retention stepNumerator : Integer) ->
   (weights steps : List Int) ->
-  lengthNat (fixedL2WeightsWithStep retention stepNumerator weights steps) ≡
+  Haskell.Prim.List.lengthNat (fixedL2WeightsWithStep retention stepNumerator weights steps) ≡
   fixedL2AlignedLength weights steps
 fixedL2WeightsBishop _ _ [] _ = refl
 fixedL2WeightsBishop _ _ (_ ∷ _) [] = refl
@@ -2118,12 +2118,12 @@ pufferEntityBackward params noise entityIndex winners outputGradient
   (MkPufferEntityCache input hiddenValues _) parameterGradient =
   case linearBackward params noise 96 16 zero hiddenValues
       (poolEntityGradient entityIndex winners outputGradient)
-      (listZerosFixed (lengthNat hiddenValues)) parameterGradient of λ where
+      (listZerosFixed (Haskell.Prim.List.lengthNat hiddenValues)) parameterGradient of λ where
     (hiddenGradient , secondGradient) →
       let reluGradient = reluBackward hiddenValues hiddenGradient
       in snd
         (linearBackward params noise zero 6 zero input reluGradient
-          (listZerosFixed (lengthNat input)) secondGradient)
+          (listZerosFixed (Haskell.Prim.List.lengthNat input)) secondGradient)
 
 pufferEntitiesBackward :
   List ParamState -> List Int -> Nat -> List Nat -> List Int ->
@@ -2144,7 +2144,7 @@ encoderBackward params shape noise (GenericEncoderCache observation)
   snd
     (linearBackward params noise zero (networkObservationDim shape) zero
       observation outputGradient
-      (listZerosFixed (lengthNat observation)) parameterGradient)
+      (listZerosFixed (Haskell.Prim.List.lengthNat observation)) parameterGradient)
 encoderBackward params _ noise
   (PufferEncoderCache entities winners) outputGradient parameterGradient =
   pufferEntitiesBackward params noise zero winners outputGradient entities
@@ -2181,7 +2181,7 @@ pufferEncoderCotangents params noise observation hiddenWidth feature =
     (_ , cache) →
       encoderBackward params shape noise cache
         (basisCotangent hiddenWidth feature)
-        (listZerosFixed (lengthNat params))
+        (listZerosFixed (Haskell.Prim.List.lengthNat params))
 
 {-# COMPILE AGDA2HS pufferEntityInputsFrom #-}
 {-# COMPILE AGDA2HS pufferEntityInputs #-}
@@ -2615,7 +2615,7 @@ minGruSequenceCotangentsAfterLastFrame params shape frameCaches output
     (linearBackward params noise (networkDecoderOffset shape)
       (networkHiddenDim shape) zero output outputGradient
       (listZerosFixed (networkHiddenDim shape))
-      (listZerosFixed (lengthNat params)))
+      (listZerosFixed (Haskell.Prim.List.lengthNat params)))
 
 minGruSequenceCotangentsAfterForward :
   List ParamState -> NetworkShape -> List MinGruFrame -> List Int ->
@@ -2684,7 +2684,7 @@ normalizePolicyProbs (first ∷ rest) =
   let raw = first ∷ rest
       total = first + (listSumFixed rest)
   in if total <= fixedZero
-     then fixedOne ∷ listZerosFixed (lengthNat rest)
+     then fixedOne ∷ listZerosFixed (Haskell.Prim.List.lengthNat rest)
      else
        let scaled = scalePolicyProbabilities total raw
            residual = fixedOne - (listSumFixed scaled)
@@ -2953,7 +2953,7 @@ sparseMaskBitCount (True ∷ bits) = suc (sparseMaskBitCount bits)
 
 @0 sparseMaskLength :
   (mask : SparseMask) ->
-  lengthNat (sparseMaskBits mask) ≡ sparseMaskSlots mask
+  Haskell.Prim.List.lengthNat (sparseMaskBits mask) ≡ sparseMaskSlots mask
 sparseMaskLength SparseMaskNil = refl
 sparseMaskLength (SparseMaskDrop mask)
   rewrite sparseMaskLength mask = refl
@@ -3496,7 +3496,7 @@ stepModelNonterminal h
   (MkModel shape params history hasPending previousAction)
   key0 key1 episode stepIndex noiseSite observation reward =
   let expected = networkObservationDim shape
-      actual = lengthNat observation
+      actual = Haskell.Prim.List.lengthNat observation
   in if actual == expected then
        stepModelNonterminalAfterModel h key0 key1 episode stepIndex
          noiseSite observation reward shape params history
@@ -3647,7 +3647,7 @@ learnerBendManifest = record
       ∷ quote replicateNatRuntime
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
-      ∷ quote lengthNat
+      ∷ quote Haskell.Prim.List.lengthNat
       ∷ quote _++_
       ∷ []
 
@@ -4129,8 +4129,8 @@ module ReflectionAudit where
     auditClausesVec wl outerErased outerTypeIdxs allowDup (clause tel ps body ∷ cs) =
       let pok                    = auditPatterns wl ps
           revTel                 = Haskell.Prelude.reverse tel
-          innerErased            = _++_ (collectErasedIdxs zero revTel) (shiftNIdxs (lengthNat tel) outerErased)
-          innerTypeIdxs          = _++_ (collectTypeIdxs zero revTel) (shiftNIdxs (lengthNat tel) outerTypeIdxs)
+          innerErased            = _++_ (collectErasedIdxs zero revTel) (shiftNIdxs (Haskell.Prim.List.lengthNat tel) outerErased)
+          innerTypeIdxs          = _++_ (collectTypeIdxs zero revTel) (shiftNIdxs (Haskell.Prim.List.lengthNat tel) outerTypeIdxs)
           (bcs , bok)            = auditTermVec wl innerErased innerTypeIdxs allowDup body
           copyFlags              = copyableTelDomains tel
           (_ , (inOk , outerCs)) = peelTel revTel copyFlags bcs
@@ -4203,10 +4203,10 @@ module ReflectionAudit where
       let revTel = Haskell.Prelude.reverse tel
           innerErased =
             _++_ (collectErasedIdxs zero revTel)
-              (shiftNIdxs (lengthNat tel) outerErased)
+              (shiftNIdxs (Haskell.Prim.List.lengthNat tel) outerErased)
           innerTypeIdxs =
             _++_ (collectTypeIdxs zero revTel)
-              (shiftNIdxs (lengthNat tel) outerTypeIdxs)
+              (shiftNIdxs (Haskell.Prim.List.lengthNat tel) outerTypeIdxs)
       in auditTermShape wl innerErased innerTypeIdxs body &&
          auditClausesShape wl outerErased outerTypeIdxs cs
 
@@ -4287,10 +4287,10 @@ module ReflectionAudit where
       let revTel = Haskell.Prelude.reverse tel
           innerErased =
             _++_ (collectErasedIdxs zero revTel)
-              (shiftNIdxs (lengthNat tel) outerErased)
+              (shiftNIdxs (Haskell.Prim.List.lengthNat tel) outerErased)
           innerTypeIdxs =
             _++_ (collectTypeIdxs zero revTel)
-              (shiftNIdxs (lengthNat tel) outerTypeIdxs)
+              (shiftNIdxs (Haskell.Prim.List.lengthNat tel) outerTypeIdxs)
       in _++_ (auditTermShapeBadHeads wl innerErased innerTypeIdxs body)
          (auditTermShapeBadClauses wl outerErased outerTypeIdxs cs)
 
