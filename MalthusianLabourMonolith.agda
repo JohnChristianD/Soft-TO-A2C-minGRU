@@ -1192,56 +1192,68 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
--- Successor injectivity is the only Nat equality fact needed here.
-@0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
-natSucInjective refl = refl
+-- Any positive Nat spine starts with one transition. The erased proof
+-- follows the same zero/predecessor split as the runtime replication worker.
+@0 replicateNatRuntimeNonEmpty :
+  (periods : Nat) →
+  NonEmpty (replicateNatRuntime (suc periods) tt)
+replicateNatRuntimeNonEmpty periods =
+  case natZeroDec (suc periods) of λ where
+    (True ⟨ () ⟩)
+    (False ⟨ nonzero ⟩) →
+      case predNat (suc periods) nonzero of λ where
+        (predecessor ⟨ refl ⟩) → itsNonEmpty
 
--- Erased successor equation: split the same Nat decision and predecessor
--- pair used by the runtime worker, then rewrite the recursive index.
-@0 replicateNatRuntimeSuc :
-  (n : Nat) (x : ⊤) →
-  replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeSuc n x with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
-...   | predecessor ⟨ equation ⟩
-  rewrite sym (natSucInjective equation) = refl
-
-@0 foldlRepeatStep :
+-- Repeated application of a transition commutes with foldl over every
+-- finite spine, independently of how that spine was constructed.
+@0 foldlRepeatStepList :
   {A : Type} →
   (step : A → A) →
   (state : A) →
-  (periods : Nat) →
+  (spine : List ⊤) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (replicateNatRuntime periods tt)
+    spine
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (replicateNatRuntime periods tt))
-foldlRepeatStep step state zero = refl
-foldlRepeatStep step state (suc periods)
-  rewrite replicateNatRuntimeSuc periods tt =
-    foldlRepeatStep step (step state) periods
+      spine)
+foldlRepeatStepList step state [] = refl
+foldlRepeatStepList step state (_ ∷ spine) =
+  foldlRepeatStepList step (step state) spine
 
-@0 economyAtNext :
-  (model : MalthusianModel) (initial : Economy) (period : Nat) →
-  economyAt model initial (suc period) ≡
-    economyNext model (economyAt model initial period)
-economyAtNext model initial period =
-  foldlRepeatStep (economyNext model) initial period
+-- Every nonempty transition spine ends in a state obtained by one step.
+@0 workersBoundedForNonEmptySpine :
+  (model : MalthusianModel) →
+  (initial : Economy) →
+  (spine : List ⊤) →
+  @0 NonEmpty spine →
+  IsTrue
+    (workers
+      (labour
+        (foldl (λ previous (_ : ⊤) → economyNext model previous)
+          initial spine))
+      <=
+      population
+        (foldl (λ previous (_ : ⊤) → economyNext model previous)
+          initial spine))
+workersBoundedForNonEmptySpine model initial ( _ ∷ spine) _ 
+  rewrite foldlRepeatStepList (economyNext model) initial spine =
+  let state = foldl (λ previous (_ : ⊤) → economyNext model previous)
+        initial spine
+      frame = realFrame model (realParameters model) state
+  in nextWorkersWithinPopulation (periodFlow model state frame)
 
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
   IsTrue
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
-workersBoundedAtPositiveTime model initial n
-  rewrite economyAtNext model initial n =
-  let state = economyAt model initial n
-      frame = realFrame model (realParameters model) state
-  in nextWorkersWithinPopulation (periodFlow model state frame)
+workersBoundedAtPositiveTime model initial n =
+  workersBoundedForNonEmptySpine
+    model initial (finiteSpine (suc n))
+    (replicateNatRuntimeNonEmpty n)
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
