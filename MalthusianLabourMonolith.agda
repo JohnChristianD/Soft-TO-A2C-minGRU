@@ -1249,17 +1249,30 @@ workersBoundedPositive model initial periods
       frame = realFrame model (realParameters model) state
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
+@0 workersBoundedAtPositiveTimeWith :
+  (model : MalthusianModel) →
+  (initial : Economy) →
+  (n : Nat) →
+  (decision : Dec (suc n ≡ zero)) →
+  IsTrue
+    (workers
+      (labour (economyAtWith model initial (suc n) decision))
+      <= population (economyAtWith model initial (suc n) decision))
+workersBoundedAtPositiveTimeWith model initial n decision
+  with decision
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ refl ⟩ =
+  workersBoundedPositive model initial predecessor
+
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
   IsTrue
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
-workersBoundedAtPositiveTime model initial n
-  with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
-...   | predecessor ⟨ refl ⟩ =
-  workersBoundedPositive model initial predecessor
+workersBoundedAtPositiveTime model initial n =
+  workersBoundedAtPositiveTimeWith
+    model initial n (natZeroDec (suc n))
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
