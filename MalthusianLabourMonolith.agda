@@ -141,41 +141,16 @@ replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
--- Zero decisions transport along Nat equality.
-@0 natZeroDecCong :
-  {m n : Nat} →
-  (p : m ≡ n) →
-  subst (λ k → Dec (k ≡ zero)) p (natZeroDec m) ≡ natZeroDec n
-natZeroDecCong refl = refl
-
--- Erased congruence for the explicit-decision Nat recursion.
-@0 replicateNatRuntimeWithCong :
-  {m n : Nat} →
-  (p : m ≡ n) →
-  (dm : Dec (m ≡ zero)) →
-  (dn : Dec (n ≡ zero)) →
-  subst (λ k → Dec (k ≡ zero)) p dm ≡ dn →
-  (x : ⊤) →
-  replicateNatRuntimeWith m dm x ≡ replicateNatRuntimeWith n dn x
-replicateNatRuntimeWithCong {m = m} {n = .m} refl d dn refl x = refl
-
--- Erased successor equation: transport the predecessor recursion and its
--- zero-decision witness along successor injectivity.
+-- Erased successor equation: predNat on suc n returns n. Rewriting by
+-- successor injectivity reduces both recursive index and zero decision.
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeSuc n x =
-  case natZeroDec (suc n) of λ where
-    (True ⟨ () ⟩)
-    (False ⟨ nonzero ⟩) →
-      case predNat (suc n) nonzero of λ where
-        (predecessor ⟨ equation ⟩) →
-          cong (x ∷_)
-            (replicateNatRuntimeWithCong
-              {m = predecessor} {n = n}
-              (sym (natSucInjective equation))
-              (natZeroDec predecessor) (natZeroDec n)
-              (natZeroDecCong (sym (natSucInjective equation))) x)
+replicateNatRuntimeSuc n x with natZeroDec (suc n)
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ equation ⟩
+  rewrite sym (natSucInjective equation) = refl
 
 
 
