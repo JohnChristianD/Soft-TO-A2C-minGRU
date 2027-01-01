@@ -125,13 +125,23 @@ natZeroDec n =
 -- mapping. This Nat-native bridge uses erased predecessor evidence and no
 -- machine-Int conversion. The proof-only successor equation follows below.
 replicateNatRuntime : Nat → a → List a
-replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
-replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
-replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
-  case predNat n nonzero of λ where
-    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
+
+mutual
+  replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+  replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+  replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+    replicateNatRuntimeWithPred nonzero (predNat n nonzero) x
+
+  replicateNatRuntimeWithPred :
+    {n : Nat} →
+    (nonzero : n ≡ zero → ⊥) →
+    ∃ Nat (λ predecessor → n ≡ suc predecessor) →
+    a → List a
+  replicateNatRuntimeWithPred nonzero (predecessor ⟨ refl ⟩) x =
+    x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
+{-# COMPILE AGDA2HS replicateNatRuntimeWithPred #-}
 
 replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 
@@ -141,8 +151,8 @@ replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
--- Erased successor equation: predNat on suc n returns n. Rewriting by
--- successor injectivity reduces both recursive index and zero decision.
+-- Erased successor equation: runtime and proof share the same
+-- predecessor-pair worker, so the witnessed predecessor reduces directly.
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
