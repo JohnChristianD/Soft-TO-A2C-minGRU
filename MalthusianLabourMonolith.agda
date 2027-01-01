@@ -1192,6 +1192,17 @@ economyAtPositive model state predecessor =
 
 {-# COMPILE AGDA2HS economyAtPositive #-}
 
+economyAtWithPred :
+  (model : MalthusianModel) →
+  (state : Economy) →
+  (periods predecessor : Nat) →
+  @0 (periods ≡ suc predecessor) →
+  Economy
+economyAtWithPred model state periods predecessor _ =
+  economyAtPositive model state predecessor
+
+{-# COMPILE AGDA2HS economyAtWithPred #-}
+
 economyAtWith :
   (model : MalthusianModel) →
   (state : Economy) →
@@ -1201,8 +1212,8 @@ economyAtWith :
 economyAtWith model state periods (True ⟨ refl ⟩) = state
 economyAtWith model state periods (False ⟨ nonzero ⟩) =
   case predNat periods nonzero of λ where
-    (predecessor ⟨ refl ⟩) →
-      economyAtPositive model state predecessor
+    (predecessor ⟨ equation ⟩) →
+      economyAtWithPred model state periods predecessor equation
 
 {-# COMPILE AGDA2HS economyAtWith #-}
 
