@@ -54,8 +54,9 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (Haskell.Prelude.zipWith / replicateNatRuntime / Haskell.Prelude.reverse / map / lengthNat
--- / _++_ as audit leaves; the class leaves) remain in force.
+-- 2026-12-30 (Haskell.Prelude.zipWith / local Nat list adapters /
+-- Haskell.Prelude.reverse / map / _++_ as runtime mappings; imported
+-- primitives remain explicit audit leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
 -- delegation that merely renamed an agda2hs native was deleted and the
@@ -78,7 +79,7 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; replicateNat; _!!_; _!!ᴺ_)
+open import Haskell.Prelude public hiding (Double; lengthNat; replicateNat; _!!_; _!!ᴺ_)
 open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
@@ -90,6 +91,15 @@ open import Haskell.Extra.Refinement public
 
 
 module Refl = Agda.Builtin.Reflection
+
+-- Agda2HS 1.5 drops Prim.List re-exports from generated Haskell.
+-- Keep this small Nat-native adapter local so runtime code has a real
+-- definition in this module rather than an unresolved backend re-export.
+lengthNat : List a → Nat
+lengthNat [] = zero
+lengthNat (_ ∷ xs) = suc (lengthNat xs)
+
+{-# COMPILE AGDA2HS lengthNat #-}
 
 @0 natZeroIsTrue :
   ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
@@ -106,9 +116,9 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
--- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
--- mapping. This Nat-native bridge uses erased predecessor evidence; no
--- machine-Int conversion or separate successor proof is required.
+-- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a
+-- usable COMPILE mapping. This Nat-native bridge uses erased predecessor
+-- evidence; no machine-Int conversion or separate successor proof is needed.
 replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
 replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
 replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
@@ -3640,14 +3650,13 @@ learnerBendManifest = record
       ∷ quote Haskell.Prim.Thunk.Thunk
       ∷ quote Haskell.Prim.Thunk.delay
       ∷ quote Haskell.Prim.Thunk.force
-      -- Nativist list delegations (audit leaves: the bodies are
-      -- standard-library code, outside the learner runtime closure).
+      -- Haskell operations with supported runtime mappings.
       ∷ quote Haskell.Prelude.zipWith
-      ∷ quote replicateNatRuntime
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
-      ∷ quote lengthNat
       ∷ quote _++_
+      -- predNat is Agda2HS' primitive Nat predecessor operation.
+      ∷ quote Haskell.Extra.Nat.predNat
       ∷ []
 
   ; trustedInstances =
