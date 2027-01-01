@@ -5,8 +5,6 @@
 --sized-types
 --no-eta-equality
 --injective-type-constructors
---rewriting
---confluence-check
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -85,6 +83,7 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
+open import Haskell.Prim.exFalso public
 
 
 -- Compile the local Nat-native replication bridge at its call sites.
