@@ -3655,6 +3655,9 @@ learnerBendManifest = record
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
       ∷ quote _++_
+      -- The upstream replicateNat has no v1.5 COMPILE mapping. This local
+      -- bridge preserves its standard small-data list-replication boundary.
+      ∷ quote replicateNatRuntime
       -- predNat is Agda2HS' primitive Nat predecessor operation.
       ∷ quote Haskell.Extra.Nat.predNat
       ∷ []
