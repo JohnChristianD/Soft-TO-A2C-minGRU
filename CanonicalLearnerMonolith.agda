@@ -83,6 +83,7 @@ open import Haskell.Prim.List public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
+open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
 
 
