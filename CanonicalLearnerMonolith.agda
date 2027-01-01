@@ -12,9 +12,9 @@
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
 -- Exact splitting and the positivity bypass are removed; termination
 -- checking remains enabled.  The two bespoke Integer countdowns that had
--- motivated earlier bypasses are gone: rangeList is the native
--- Haskell.Data.List replication, and
--- integerPowerOfTwoSigned walks the structural NatRangeStream fuel.
+-- motivated earlier bypasses are gone: rangeList uses the minimal
+-- Nat-native runtime bridge because Haskell.Data.List.replicateNat lacks a
+-- v1.5 COMPILE mapping; integerPowerOfTwoSigned walks NatRangeStream fuel.
 -- --with-K is dropped (it is Agda's default, and there is no cubical flag
 -- left to override it); --cubical=no-glue is dropped everywhere because on
 -- Agda 2.9.0 (built user-locally with -O0 -fasm -j1) the agda2hs 1.5
@@ -33,9 +33,9 @@
 -- executable -- the runtime -- and keeps Int and Word, as does the other
 -- runtime Agda2HS module, PF2eAStarSim.  Every proof-only file hides them
 -- and runs its proof layer in Integer (arbitrary precision rather than
--- fixed-bit).  That is the single surgical desync of the runtime modules
--- from the proof files; everything else (the flag union, the remaining
--- import union) is synced.
+-- fixed-bit). Import sets are kept module-local: each monolith opens only
+-- the public Agda2HS modules it actually consumes, while shared options and
+-- runtime representation policy remain aligned.
 -- Resource note (2026-12-31, updated): the 2026-12-31 QTT refactor fixed
 -- the audit's FALSE rejection of networkShapeValid -- the actual cause was
 -- unquoted 'unknown' Term placeholders in non-visible (hidden/instance)
@@ -54,8 +54,9 @@
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
 -- constant is an exact rational accumulated once and rounded a single
 -- time -- Sneap's |q~| discipline.  The nativist trust-list fixes of
--- 2026-12-30 (zipWith / replicateNat / reverse / map / lengthNat / _++_
--- as audit leaves; the class leaves) remain in force.
+-- 2026-12-30 (Haskell.Prelude.zipWith / local Nat list adapters /
+-- Haskell.Prelude.reverse / map / _++_ as runtime mappings; imported
+-- primitives remain explicit audit leaves) remain in force.
 --
 -- Second 2026-12-31 sweep (redundant-bespoke deletion): every one-line
 -- delegation that merely renamed an agda2hs native was deleted and the
@@ -78,36 +79,61 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; lengthNat; replicateNat)
+open import Haskell.Prelude public hiding (Double; lengthNat; replicateNat; _!!_; _!!ᴺ_)
+open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
-open import Haskell.Extra.Delay public
-open import Haskell.Extra.Erase public
-open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Law.Equality public
+
+
+-- Compile the local Nat-native replication bridge at its call sites.
+
 
 module Refl = Agda.Builtin.Reflection
 
-{-# FOREIGN AGDA2HS
-import Data.List (genericLength, genericReplicate)
-
-lengthNat = genericLength
-replicateNat = genericReplicate
-#-}
-
+-- Agda2HS 1.5 drops Prim.List re-exports from generated Haskell.
+-- Keep this small Nat-native adapter local so runtime code has a real
+-- definition in this module rather than an unresolved backend re-export.
 lengthNat : List a → Nat
 lengthNat [] = zero
 lengthNat (_ ∷ xs) = suc (lengthNat xs)
 
-{-# COMPILE AGDA2HS lengthNat existing #-}
+{-# COMPILE AGDA2HS lengthNat #-}
 
-replicateNat : Nat → a → List a
-replicateNat zero _ = []
-replicateNat (suc n) x = x ∷ replicateNat n x
+@0 natZeroIsTrue :
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
+natZeroIsTrue {zero} _ = refl
+natZeroIsTrue {suc n} ()
 
-{-# COMPILE AGDA2HS replicateNat existing #-}
+@0 natZeroIsTrueFromEqual :
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
+natZeroIsTrueFromEqual refl = IsTrue.itsTrue
+
+natZeroDec : (n : Nat) → Dec (n ≡ zero)
+natZeroDec n =
+  mapDec (natZeroIsTrue {n}) (natZeroIsTrueFromEqual {n}) iDecIsTrue
+
+{-# COMPILE AGDA2HS natZeroDec #-}
+
+-- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a
+-- usable COMPILE mapping. This Nat-native bridge uses erased predecessor
+-- evidence; no machine-Int conversion or separate successor proof is needed.
+replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+  case predNat n nonzero of λ where
+    (predecessor ⟨ refl ⟩) →
+      x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
+
+{-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
+
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
+
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
+
+
 
 
 {-
@@ -181,7 +207,7 @@ data NatRangeStream : (@0 count : Nat) → Set where
 -- existing fold still passes the termination checker.
 
 rangeList : Nat → List Bool
-rangeList count = replicateNat count True
+rangeList count = replicateNatRuntime count True
 
 rangeStreamFromList : (xs : List Bool) → NatRangeStream (lengthNat xs)
 rangeStreamFromList [] = NatRangeDone
@@ -1359,21 +1385,11 @@ fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
 {-# COMPILE AGDA2HS fixedL2Weights #-}
 
--- List replication is native replicateNat.
-networkReplicate : Nat → Int → List Int
-networkReplicate = replicateNat
+-- List replication uses the minimal Nat-native bridge, without Int conversion.
 
-networkReplicateNat : Nat → Nat → List Nat
-networkReplicateNat = replicateNat
-
-networkReplicateBool : Nat → Bool → List Bool
-networkReplicateBool = replicateNat
-
-networkReplicateIntList : Nat → List Int → List (List Int)
-networkReplicateIntList = replicateNat
 
 listZerosFixed : Nat -> List Int
-listZerosFixed count = replicateNat count fixedZero
+listZerosFixed count = replicateNatRuntime count fixedZero
 
 {-# COMPILE AGDA2HS listZerosFixed #-}
 
@@ -1405,12 +1421,12 @@ networkMatrixSlots shape =
   then
     96 ∷ (16 * networkHiddenDim shape) ∷
     networkDecoderSlots shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkGruLayerSlots shape)
   else
     networkEncoderSlots shape ∷
     networkDecoderSlots shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkGruLayerSlots shape)
 
 {-
@@ -1427,13 +1443,13 @@ networkMaskSlots shape =
     96 ∷ (16 * networkHiddenDim shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
-    networkReplicateNat (3 * networkRecurrentLayers shape)
+    replicateNatRuntime (3 * networkRecurrentLayers shape)
       (networkHiddenDim shape * networkHiddenDim shape)
   else
     networkEncoderSlots shape ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
     (networkHiddenDim shape * networkActionCount shape) ∷
-    networkReplicateNat (3 * networkRecurrentLayers shape)
+    replicateNatRuntime (3 * networkRecurrentLayers shape)
       (networkHiddenDim shape * networkHiddenDim shape)
 
 networkMatrixFanIns : NetworkShape -> List Nat
@@ -1441,12 +1457,12 @@ networkMatrixFanIns shape =
   if networkPufferMinimalShape shape
   then
     6 ∷ 16 ∷ networkHiddenDim shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkHiddenDim shape)
   else
     networkObservationDim shape ∷
     networkHiddenDim shape ∷
-    networkReplicateNat (networkRecurrentLayers shape)
+    replicateNatRuntime (networkRecurrentLayers shape)
       (networkHiddenDim shape)
 
 networkWeightCount : NetworkShape -> Nat
@@ -1460,16 +1476,16 @@ networkParameterPerturbationMask shape =
       recurrentSlots =
         networkRecurrentLayers shape * networkGruLayerSlots shape
   in _++_
-       (networkReplicateBool encoderSlots True)
+       (replicateNatRuntime encoderSlots True)
        (_++_
-         (networkReplicateBool actorSlots True)
+         (replicateNatRuntime actorSlots True)
          (_++_
-           (networkReplicateBool criticSlots False)
-           (networkReplicateBool recurrentSlots True)))
+           (replicateNatRuntime criticSlots False)
+           (replicateNatRuntime recurrentSlots True)))
 
--- Pointwise mask intersection is native zipWith over _&&_.
+-- Pointwise mask intersection uses Haskell.Prelude.zipWith over _&&_.
 intersectMaskBits : List Bool -> List Bool -> List Bool
-intersectMaskBits = zipWith _&&_
+intersectMaskBits = Haskell.Prelude.zipWith _&&_
 
 networkDecoderOffset : NetworkShape -> Nat
 networkDecoderOffset = networkEncoderSlots
@@ -1485,10 +1501,6 @@ networkRecurrentOffset shape layer =
 {-# COMPILE AGDA2HS networkRecurrentLayers #-}
 {-# COMPILE AGDA2HS networkActionCount #-}
 {-# COMPILE AGDA2HS networkShapeValid #-}
-{-# COMPILE AGDA2HS networkReplicate #-}
-{-# COMPILE AGDA2HS networkReplicateNat #-}
-{-# COMPILE AGDA2HS networkReplicateBool #-}
-{-# COMPILE AGDA2HS networkReplicateIntList #-}
 {-# COMPILE AGDA2HS networkSumNat #-}
 {-# COMPILE AGDA2HS networkEncoderSlots #-}
 {-# COMPILE AGDA2HS networkDecoderSlots #-}
@@ -1715,7 +1727,7 @@ modelPerturbationVector key0 key1 episode site shape =
          (parameterNoiseSegment key0 key1 episodePair site negative
            encoderSlots actorSlots)
          (_++_
-           (networkReplicate criticSlots fixedZero)
+           (replicateNatRuntime criticSlots fixedZero)
            (parameterNoiseSegment key0 key1 episodePair site negative
              recurrentOffset recurrentSlots)))
 
@@ -2259,7 +2271,7 @@ minGruLayersForward params shape noise layer
 {-# COMPILE AGDA2HS minGruLayersForward #-}
 minGruInitialStates : NetworkShape -> List (List Int)
 minGruInitialStates shape =
-  networkReplicateIntList (networkRecurrentLayers shape)
+  replicateNatRuntime (networkRecurrentLayers shape)
     (listZerosFixed (networkHiddenDim shape))
 
 {-# COMPILE AGDA2HS minGruInitialStates #-}
@@ -2340,7 +2352,7 @@ splitLastMinGruFrame (frame ∷ frames) =
   case splitLastMinGruFrame frames of λ where
     (prefix , lastFrame) → (frame ∷ prefix , lastFrame)
 
--- List reversal is native Haskell.Data.List.reverse.
+-- List reversal uses Haskell.Prelude.reverse.
 
 minGruDecodeActionsRange :
   List ParamState → NetworkShape → List Int → List Int → Nat →
@@ -2535,12 +2547,12 @@ minGruBackwardLayers :
 minGruBackwardLayers params shape noise layerCaches stateGradients
   outputGradient parameterGradient =
   case minGruBackwardLayersFrom params shape noise
-      (reverse layerCaches)
-      (reverse stateGradients)
+      (Haskell.Prelude.reverse layerCaches)
+      (Haskell.Prelude.reverse stateGradients)
       outputGradient parameterGradient of λ where
     (reversedPreviousStateGradients ,
      (encoderGradient , finalParameterGradient)) →
-      (reverse reversedPreviousStateGradients ,
+      (Haskell.Prelude.reverse reversedPreviousStateGradients ,
        (encoderGradient , finalParameterGradient))
 
 minGruFrameBackwardAfterLayers :
@@ -2592,7 +2604,7 @@ minGruBackwardFrames :
 minGruBackwardFrames params shape frameCaches outputGradient parameterGradient =
   snd
     (minGruBackwardFramesFrom params shape
-      (reverse frameCaches)
+      (Haskell.Prelude.reverse frameCaches)
       (minGruInitialStates shape) outputGradient parameterGradient)
 
 minGruSequenceCotangentsAfterDecoder :
@@ -3638,14 +3650,16 @@ learnerBendManifest = record
       ∷ quote Haskell.Prim.Thunk.Thunk
       ∷ quote Haskell.Prim.Thunk.delay
       ∷ quote Haskell.Prim.Thunk.force
-      -- Nativist list delegations (audit leaves: the bodies are
-      -- standard-library code, outside the learner runtime closure).
+      -- Haskell operations with supported runtime mappings.
       ∷ quote Haskell.Prelude.zipWith
-      ∷ quote replicateNat
       ∷ quote Haskell.Prelude.reverse
       ∷ quote map
-      ∷ quote lengthNat
       ∷ quote _++_
+      -- The upstream replicateNat has no v1.5 COMPILE mapping. This local
+      -- bridge preserves its standard small-data list-replication boundary.
+      ∷ quote replicateNatRuntime
+      -- predNat is Agda2HS' primitive Nat predecessor operation.
+      ∷ quote Haskell.Extra.Nat.predNat
       ∷ []
 
   ; trustedInstances =
@@ -3912,7 +3926,7 @@ module ReflectionAudit where
 
   copyableTelDomains :
     Refl.Telescope -> List Bool
-  copyableTelDomains tel = reverse (copyableTelDomainsAcc [] tel)
+  copyableTelDomains tel = Haskell.Prelude.reverse (copyableTelDomainsAcc [] tel)
 
   shiftNIdxs : Nat -> List Nat -> List Nat
   shiftNIdxs zero xs = xs
@@ -4125,7 +4139,7 @@ module ReflectionAudit where
     auditClausesVec _ _ _ _ (absurd-clause _ _ ∷ _) = ([] , False)
     auditClausesVec wl outerErased outerTypeIdxs allowDup (clause tel ps body ∷ cs) =
       let pok                    = auditPatterns wl ps
-          revTel                 = reverse tel
+          revTel                 = Haskell.Prelude.reverse tel
           innerErased            = _++_ (collectErasedIdxs zero revTel) (shiftNIdxs (lengthNat tel) outerErased)
           innerTypeIdxs          = _++_ (collectTypeIdxs zero revTel) (shiftNIdxs (lengthNat tel) outerTypeIdxs)
           (bcs , bok)            = auditTermVec wl innerErased innerTypeIdxs allowDup body
@@ -4197,7 +4211,7 @@ module ReflectionAudit where
     auditClausesShape _ _ _ (absurd-clause _ _ ∷ _) = False
     auditClausesShape wl outerErased outerTypeIdxs (clause tel ps body ∷ cs) =
       auditPatterns wl ps &&
-      let revTel = reverse tel
+      let revTel = Haskell.Prelude.reverse tel
           innerErased =
             _++_ (collectErasedIdxs zero revTel)
               (shiftNIdxs (lengthNat tel) outerErased)
@@ -4281,7 +4295,7 @@ module ReflectionAudit where
     auditTermShapeBadClauses _ _ _ [] = []
     auditTermShapeBadClauses _ _ _ (absurd-clause _ _ ∷ _) = []
     auditTermShapeBadClauses wl outerErased outerTypeIdxs (clause tel _ body ∷ cs) =
-      let revTel = reverse tel
+      let revTel = Haskell.Prelude.reverse tel
           innerErased =
             _++_ (collectErasedIdxs zero revTel)
               (shiftNIdxs (lengthNat tel) outerErased)
@@ -4326,13 +4340,13 @@ module ReflectionAudit where
   auditClauseBody : List Name -> Bool -> Refl.Telescope -> List (Arg Refl.Pattern) -> Term -> (List Occur × Bool)
   auditClauseBody wl allowDup tel ps body =
     let pok                    = auditPatterns wl ps
-        revTel                 = reverse tel
+        revTel                 = Haskell.Prelude.reverse tel
         erasedIdxs             = collectErasedIdxs zero revTel
         typeIdxs               = collectTypeIdxs zero revTel
         (bcs , bok)            = auditTermVec wl erasedIdxs typeIdxs allowDup body
         copyFlags              = copyableTelDomains tel
         (occs , (inOk , remCs)) = peelTel revTel copyFlags bcs
-    in (reverse occs , pok && bok && inOk && allZeroCounts remCs)
+    in (Haskell.Prelude.reverse occs , pok && bok && inOk && allZeroCounts remCs)
 
   -- Diagnostic bit code for the first clause of a rejected function:
   -- 1 = patterns, 2 = body walk, 4 = binder consumption, 8 = remaining
@@ -4341,7 +4355,7 @@ module ReflectionAudit where
   diagFirstClause _ _ [] = zero
   diagFirstClause wl allowDup (clause tel ps body ∷ _) =
     let pok                    = auditPatterns wl ps
-        revTel                 = reverse tel
+        revTel                 = Haskell.Prelude.reverse tel
         erasedIdxs             = collectErasedIdxs zero revTel
         typeIdxs               = collectTypeIdxs zero revTel
         (bcs , bok)            = auditTermVec wl erasedIdxs typeIdxs allowDup body

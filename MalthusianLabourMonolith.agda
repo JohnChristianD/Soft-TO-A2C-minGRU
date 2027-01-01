@@ -33,18 +33,16 @@ The cubical route (--cubical=no-glue) was dropped project-wide because the
 agda2hs 1.5 library itself fails under it (Num modality).  Int and Word are
 hidden in this file (proof layer runs in Integer).
 
-Resource note (2026-12-31, updated): the elaboration OOM/timeout that kept
-the tail (DyadicCutApproximation, the labour model, the Delay-based
-first-shortage search) out of the 4 GB / 10-minute budget was caused by
-postponed metas: the erased PropTruncation parameter and the Exists {A}
-implicit were never committed by the solver.  The 2026-12-31 sweep binds
-pt/A explicitly through the runtime chain (foodOutput / foodAvailable /
-foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
-/ economyNext), and the file now typechecks END TO END on Agda 2.9.0 with
-the termination checker ON (no --no-termination-check, no positivity
-bypass) inside the sandbox budget.  finiteSpineFromInteger -- an Integer
-countdown that failed the termination checker and duplicated
-replicateNat -- is replaced by the native replication.
+Resource note (2026-12-31): postponed metas in PropTruncation and Exists
+{A} caused the earlier elaboration OOM/timeout. The 2026-12-31 sweep bound
+pt/A through the runtime chain (foodOutput / foodAvailable / foodShortfall
+/ PeriodFlow / advanceEconomy / MalthusianModel.periodFlow / economyNext);
+that revision checked end-to-end with termination ON. The bespoke
+Integer countdown was removed because it duplicated list spines and
+failed termination. Runtime spines use the local Nat-native
+replicateNatRuntime bridge because v1.5 has no COMPILE mapping for
+Haskell.Data.List.replicateNat. The positive-time workforce proof uses an
+explicit predecessor transition followed by a generic fold-shift theorem.
 -}
 {-# OPTIONS
 --erasure
@@ -56,37 +54,20 @@ replicateNat -- is replaced by the native replication.
 
 module MalthusianLabourMonolith where
 
-open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; Int; Word; lengthNat; replicateNat)
+open import Haskell.Prelude public hiding (Double; Int; Word; _!!_; _!!ᴺ_)
+open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
-open import Haskell.Extra.Erase public
-open import Haskell.Extra.Sigma public
 open import Haskell.Extra.Nat public
+open import Haskell.Extra.Erase public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Law.Equality public
+
+
+-- Compile the local Nat-native replication bridge at its call sites.
+
 open import Haskell.Law.Extensionality public
-import Haskell.Prim
 
-{-# FOREIGN AGDA2HS
-import Data.List (genericLength, genericReplicate)
-
-lengthNat = genericLength
-replicateNat = genericReplicate
-#-}
-
-lengthNat : List a → Nat
-lengthNat [] = zero
-lengthNat (_ ∷ xs) = suc (lengthNat xs)
-
-{-# COMPILE AGDA2HS lengthNat existing #-}
-
-replicateNat : Nat → a → List a
-replicateNat zero _ = []
-replicateNat (suc n) x = x ∷ replicateNat n x
-
-{-# COMPILE AGDA2HS replicateNat existing #-}
 
 -- funext policy (2026-12-31, final): the project moved on to plain intensional
 -- MLTT globally.  (Historically: under --cubical=no-glue the agda2hs 1.5 library
@@ -120,17 +101,18 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Runtime finite spines use one Integer countdown helper and
-Prelude foldl; proof-only finite replication stays in erased evidence.
+exponent step. Runtime finite spines use replicateNatRuntime and Prelude.foldl.
+The workforce proof separates the first transition from the remaining finite
+spine, then uses list induction rather than a replication-successor lemma.
 -}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (n == zero) → n ≡ zero
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (n == zero)
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
@@ -139,20 +121,30 @@ natZeroDec n =
 
 {-# COMPILE AGDA2HS natZeroDec #-}
 
+-- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
+-- mapping. This Nat-native bridge uses erased predecessor evidence and no
+-- machine-Int conversion. The proof-only successor equation follows below.
+replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+  case predNat n nonzero of λ where
+    (predecessor ⟨ refl ⟩) →
+      x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
+
+{-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
+
+replicateNatRuntime : Nat → a → List a
+replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
+
+{-# COMPILE AGDA2HS replicateNatRuntime #-}
 
 
-{- 
-The carrier is TypeTopology's canonical lowest-terms dyad:
-an integer numerator over a power of two, with exponent zero or an odd
-numerator. The proof field is erased for Agda2HS; unlike an unnormalized
-pair, every inhabitant already has the TypeTopology normal form.
 
-Arithmetic normalizes each result by repeatedly halving an even numerator
-while decreasing its denominator exponent. Thus equality is ordinary
-equality of canonical carriers; no cross-multiplication equivalence relation
-is needed. Cross-multiplication remains only in the order comparison below.
--}
 
+
+-- TypeTopology's canonical dyadic carrier: integer numerator over a power
+-- of two, normalized by lowest-terms evidence. The evidence is erased by
+-- Agda2HS; runtime representation remains the pair payload.
 integerOdd : Integer → Bool
 integerOdd value = snd (divMod value 2) == 1
 
@@ -180,12 +172,9 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- A finite spine of the requested length. The bespoke Integer countdown
--- (finiteSpineFromInteger) needed --no-termination-check and duplicated
--- replicateNat; the native list replication replaces it
--- (2026-12-31 termination sweep).
+-- Shared finite Nat spine for dyadic exponent iteration.
 finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNat count tt
+finiteSpine count = replicateNatRuntime count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -198,12 +187,10 @@ pow2Natural count =
 integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
 
-@0 exFalso : ∀ {ℓ} {A : Type ℓ} → ⊥ → A
-exFalso ()
-
 @0 natNonzeroFromNotEqual :
-  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (n == zero)
-natNonzeroFromNotEqual {zero} nonzero = exFalso (nonzero refl)
+  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
+natNonzeroFromNotEqual {zero} nonzero =
+  magic (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
@@ -285,7 +272,6 @@ dyadicPositivePart value =
 {-# COMPILE AGDA2HS dyadicLessBool #-}
 {-# COMPILE AGDA2HS dyadicLessEqual #-}
 {-# COMPILE AGDA2HS dyadicPositivePart #-}
-
 {-# COMPILE AGDA2HS dyadicAdd #-}
 {-# COMPILE AGDA2HS dyadicNegate #-}
 {-# COMPILE AGDA2HS dyadicSubtract #-}
@@ -832,14 +818,9 @@ foodShortfall {pt} state frame precision =
       (subsistenceRequirement state)
       (foodAvailable {pt} state frame precision))
 
-natMonus : Nat → Nat → Nat
-natMonus n m = Haskell.Prim.monusNat n m
-
-{-# COMPILE AGDA2HS natMonus #-}
-
 eliteOverproduction : Economy → Nat
 eliteOverproduction state =
-  natMonus
+  monusNat
     (incumbentElites state + eliteAspirants state)
     (elitePositions state)
 
@@ -870,7 +851,7 @@ record PeriodFlow
       workers nextLabour + workforceExits
         ≡ workers (labour state) + workforceEntries
     @0 nextWorkersWithinPopulation :
-      IsTrue (workers nextLabour <= natMonus (population state + births) deaths)
+      IsTrue (workers nextLabour <= monusNat (population state + births) deaths)
 
     foodConsumption : DyadicRational
     nextFoodStock   : DyadicRational
@@ -907,7 +888,7 @@ populationAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
   (state : Economy) → PeriodFlow pt state frame precision → Nat
 populationAfter state flow =
-  natMonus (population state + births flow) (deaths flow)
+  monusNat (population state + births flow) (deaths flow)
 
 foodStockAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
@@ -923,7 +904,7 @@ eliteAspirantsAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
   (state : Economy) → PeriodFlow pt state frame precision → Nat
 eliteAspirantsAfter state flow =
-  natMonus (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
+  monusNat (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
 
 advanceEconomy :
   ∀ {@0 pt} →
@@ -1202,49 +1183,107 @@ finite state on demand. It does not assert convergence or eventual crisis.
   IsTrue (dyadicLessEqual (labourUsed account) (labourCapacity account))
 labourUseIsBounded account = usedWithinCapacity account
 
-economyAt : MalthusianModel → Economy → Nat → Economy
-economyAt model state periods =
+economyAtPositive : MalthusianModel → Economy → Nat → Economy
+economyAtPositive model state predecessor =
   foldl
     (λ previous _ → economyNext model previous)
-    state
-    (finiteSpine periods)
+    (economyNext model state)
+    (finiteSpine predecessor)
+
+{-# COMPILE AGDA2HS economyAtPositive #-}
+
+economyAtWithPred :
+  (model : MalthusianModel) →
+  (state : Economy) →
+  (periods predecessor : Nat) →
+  @0 (periods ≡ suc predecessor) →
+  Economy
+economyAtWithPred model state periods predecessor _ =
+  economyAtPositive model state predecessor
+
+{-# COMPILE AGDA2HS economyAtWithPred #-}
+
+economyAtWith :
+  (model : MalthusianModel) →
+  (state : Economy) →
+  (periods : Nat) →
+  Dec (periods ≡ zero) →
+  Economy
+economyAtWith model state periods (True ⟨ refl ⟩) = state
+economyAtWith model state periods (False ⟨ nonzero ⟩) =
+  case predNat periods nonzero of λ where
+    (predecessor ⟨ equation ⟩) →
+      economyAtWithPred model state periods predecessor equation
+
+{-# COMPILE AGDA2HS economyAtWith #-}
+
+economyAt : MalthusianModel → Economy → Nat → Economy
+economyAt model state periods =
+  economyAtWith model state periods (natZeroDec periods)
 
 {-# COMPILE AGDA2HS economyAt #-}
 
-@0 foldlRepeatStep :
+-- Repeated application of a transition commutes with foldl over every
+-- finite tail spine.
+@0 foldlRepeatStepList :
   {A : Type} →
   (step : A → A) →
   (state : A) →
-  (periods : Nat) →
+  (spine : List ⊤) →
   foldl (λ previous (_ : ⊤) → step previous)
     (step state)
-    (replicateNat periods tt)
+    spine
   ≡
   step
     (foldl (λ previous (_ : ⊤) → step previous)
       state
-      (replicateNat periods tt))
-foldlRepeatStep step state zero = refl
-foldlRepeatStep step state (suc periods) =
-  foldlRepeatStep step (step state) periods
+      spine)
+foldlRepeatStepList step state [] = refl
+foldlRepeatStepList step state (_ ∷ spine) =
+  foldlRepeatStepList step (step state) spine
 
-@0 economyAtNext :
-  (model : MalthusianModel) (initial : Economy) (period : Nat) →
-  economyAt model initial (suc period) ≡
-    economyNext model (economyAt model initial period)
-economyAtNext model initial period =
-  foldlRepeatStep (economyNext model) initial period
+-- Positive-time evolution is one explicit transition followed by a fold;
+-- the list theorem transfers that first transition to the final state.
+@0 workersBoundedPositive :
+  (model : MalthusianModel) →
+  (initial : Economy) →
+  (periods : Nat) →
+  IsTrue
+    (workers (labour (economyAtPositive model initial periods))
+      <= population (economyAtPositive model initial periods))
+workersBoundedPositive model initial periods
+  rewrite foldlRepeatStepList
+    (economyNext model) initial (finiteSpine periods) =
+  let state =
+        foldl (λ previous (_ : ⊤) → economyNext model previous)
+          initial (finiteSpine periods)
+      frame = realFrame model (realParameters model) state
+  in nextWorkersWithinPopulation (periodFlow model state frame)
+
+@0 workersBoundedAtPositiveTimeWith :
+  (model : MalthusianModel) →
+  (initial : Economy) →
+  (n : Nat) →
+  (decision : Dec (suc n ≡ zero)) →
+  IsTrue
+    (workers
+      (labour (economyAtWith model initial (suc n) decision))
+      <= population (economyAtWith model initial (suc n) decision))
+workersBoundedAtPositiveTimeWith model initial n decision
+  with decision
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ refl ⟩ =
+  workersBoundedPositive model initial predecessor
 
 @0 workersBoundedAtPositiveTime :
   ∀ model initial n →
   IsTrue
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
-workersBoundedAtPositiveTime model initial n
-  rewrite economyAtNext model initial n =
-  let state = economyAt model initial n
-      frame = realFrame model (realParameters model) state
-  in nextWorkersWithinPopulation (periodFlow model state frame)
+workersBoundedAtPositiveTime model initial n =
+  workersBoundedAtPositiveTimeWith
+    model initial n (natZeroDec (suc n))
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
