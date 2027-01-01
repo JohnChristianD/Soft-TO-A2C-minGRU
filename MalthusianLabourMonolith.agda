@@ -172,35 +172,9 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- Positive spines carry an erased nonempty witness. Their tail reuses
--- the shared Nat-native replication bridge.
-record PositiveSpine : Type where
-  constructor MkPositiveSpine
-  field
-    positiveSpineList : List ⊤
-    @0 positiveSpineNonEmpty : NonEmpty positiveSpineList
-
-open PositiveSpine public
-
-positiveSpineData :
-  (count : Nat) →
-  @0 (count ≡ zero → ⊥) →
-  PositiveSpine
-positiveSpineData count nonzero =
-  case predNat count nonzero of λ where
-    (predecessor ⟨ refl ⟩) →
-      MkPositiveSpine
-        (tt ∷ replicateNatRuntime predecessor tt)
-        itsNonEmpty
-
-{-# COMPILE AGDA2HS positiveSpineData #-}
-
+-- Shared finite Nat spine for dyadic exponent iteration.
 finiteSpine : Nat → List ⊤
-finiteSpine count =
-  case natZeroDec count of λ where
-    (True ⟨ refl ⟩) → []
-    (False ⟨ nonzero ⟩) →
-      positiveSpineList (positiveSpineData count nonzero)
+finiteSpine count = replicateNatRuntime count tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1209,12 +1183,23 @@ finite state on demand. It does not assert convergence or eventual crisis.
   IsTrue (dyadicLessEqual (labourUsed account) (labourCapacity account))
 labourUseIsBounded account = usedWithinCapacity account
 
-economyAt : MalthusianModel → Economy → Nat → Economy
-economyAt model state periods =
+economyAtPositive : MalthusianModel → Economy → Nat → Economy
+economyAtPositive model state predecessor =
   foldl
     (λ previous _ → economyNext model previous)
-    state
-    (finiteSpine periods)
+    (economyNext model state)
+    (finiteSpine predecessor)
+
+{-# COMPILE AGDA2HS economyAtPositive #-}
+
+economyAt : MalthusianModel → Economy → Nat → Economy
+economyAt model state periods =
+  case natZeroDec periods of λ where
+    (True ⟨ refl ⟩) → state
+    (False ⟨ nonzero ⟩) →
+      case predNat periods nonzero of λ where
+        (predecessor ⟨ refl ⟩) →
+          economyAtPositive model state predecessor
 
 {-# COMPILE AGDA2HS economyAt #-}
 
@@ -1268,12 +1253,12 @@ workersBoundedForNonEmptySpine model initial (_ ∷ spine) _
 workersBoundedAtPositiveTime model initial n
   with natZeroDec (suc n)
 ... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ =
-  let spine = positiveSpineData (suc n) nonzero
-  in workersBoundedForNonEmptySpine
-       model initial
-       (positiveSpineList spine)
-       (positiveSpineNonEmpty spine)
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ refl ⟩ =
+  workersBoundedForNonEmptySpine
+    model initial
+    (tt ∷ finiteSpine predecessor)
+    itsNonEmpty
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
