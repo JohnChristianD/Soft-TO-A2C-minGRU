@@ -124,42 +124,21 @@ natZeroDec n =
 -- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
 -- mapping. This Nat-native bridge uses erased predecessor evidence and no
 -- machine-Int conversion. The proof-only successor equation follows below.
-mutual
-  replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
-  replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
-  replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
-    case predNat n nonzero of λ where
-      (predecessor ⟨ equation ⟩) →
-        replicateNatRuntimeWithPred predecessor equation x
-
-  replicateNatRuntimeWithPred :
-    {n : Nat} → (predecessor : Nat) →
-    @0 (n ≡ suc predecessor) → a → List a
-  replicateNatRuntimeWithPred predecessor _ x =
-    x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
+replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+  case predNat n nonzero of λ where
+    (predecessor ⟨ refl ⟩) →
+      x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
-{-# COMPILE AGDA2HS replicateNatRuntimeWithPred #-}
 
 replicateNatRuntime : Nat → a → List a
 replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 
 {-# COMPILE AGDA2HS replicateNatRuntime #-}
 
--- Injectivity of Nat successor; proof-only, not a runtime helper.
-@0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
-natSucInjective refl = refl
 
--- Erased successor equation: runtime and proof share the same
--- predecessor-pair worker, so the witnessed predecessor reduces directly.
-@0 replicateNatRuntimeSuc :
-  (n : Nat) (x : ⊤) →
-  replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeSuc n x with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
-...   | predecessor ⟨ equation ⟩
-  rewrite sym (natSucInjective equation) = refl
 
 
 
@@ -1213,6 +1192,23 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
+@0 foldlRepeatStepList :
+  {A : Type} →
+  (step : A → A) →
+  (state : A) →
+  (spine : List ⊤) →
+  foldl (λ previous (_ : ⊤) → step previous)
+    (step state)
+    spine
+  ≡
+  step
+    (foldl (λ previous (_ : ⊤) → step previous)
+      state
+      spine)
+foldlRepeatStepList step state [] = refl
+foldlRepeatStepList step state (_ ∷ spine) =
+  foldlRepeatStepList step (step state) spine
+
 @0 foldlRepeatStep :
   {A : Type} →
   (step : A → A) →
@@ -1226,10 +1222,8 @@ economyAt model state periods =
     (foldl (λ previous (_ : ⊤) → step previous)
       state
       (replicateNatRuntime periods tt))
-foldlRepeatStep step state zero = refl
-foldlRepeatStep step state (suc periods)
-  rewrite replicateNatRuntimeSuc periods tt =
-    foldlRepeatStep step (step state) periods
+foldlRepeatStep step state periods =
+  foldlRepeatStepList step state (replicateNatRuntime periods tt)
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
