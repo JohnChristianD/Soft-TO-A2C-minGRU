@@ -33,9 +33,9 @@
 -- executable -- the runtime -- and keeps Int and Word, as does the other
 -- runtime Agda2HS module, PF2eAStarSim.  Every proof-only file hides them
 -- and runs its proof layer in Integer (arbitrary precision rather than
--- fixed-bit).  That is the single surgical desync of the runtime modules
--- from the proof files; everything else (the flag union, the remaining
--- import union) is synced.
+-- fixed-bit). Import sets are kept module-local: each monolith opens only
+-- the public Agda2HS modules it actually consumes, while shared options and
+-- runtime representation policy remain aligned.
 -- Resource note (2026-12-31, updated): the 2026-12-31 QTT refactor fixed
 -- the audit's FALSE rejection of networkShapeValid -- the actual cause was
 -- unquoted 'unknown' Term placeholders in non-visible (hidden/instance)
@@ -86,7 +86,7 @@ open import Haskell.Extra.Dec public
 open import Haskell.Prim public
 
 
--- Compile the library's structural Nat replication at this module's call sites.
+-- Compile the local Nat-native replication bridge at its call sites.
 
 
 module Refl = Agda.Builtin.Reflection
