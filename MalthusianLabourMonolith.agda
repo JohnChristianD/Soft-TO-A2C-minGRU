@@ -172,35 +172,19 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- Positive spines expose their leading transition together with an
--- erased nonempty witness; the tail reuses the shared Nat replication bridge.
-record PositiveSpine : Type where
-  constructor MkPositiveSpine
-  field
-    positiveSpineList : List ⊤
-    @0 positiveSpineNonEmpty : NonEmpty positiveSpineList
-
-open PositiveSpine public
-
-positiveSpine :
-  (count : Nat) →
-  @0 (count ≡ zero → ⊥) →
-  PositiveSpine
-positiveSpine count nonzero =
+-- The Nat decision is explicit so runtime code and erased proofs share
+-- exactly one predecessor witness. The tail uses the common Nat bridge.
+finiteSpineWith : (count : Nat) → Dec (count ≡ zero) → List ⊤
+finiteSpineWith count (True ⟨ refl ⟩) = []
+finiteSpineWith count (False ⟨ nonzero ⟩) =
   case predNat count nonzero of λ where
     (predecessor ⟨ refl ⟩) →
-      MkPositiveSpine
-        (tt ∷ replicateNatRuntime predecessor tt)
-        itsNonEmpty
+      tt ∷ replicateNatRuntime predecessor tt
 
-{-# COMPILE AGDA2HS positiveSpine #-}
+{-# COMPILE AGDA2HS finiteSpineWith #-}
 
 finiteSpine : Nat → List ⊤
-finiteSpine count =
-  case natZeroDec count of λ where
-    (True ⟨ refl ⟩) → []
-    (False ⟨ nonzero ⟩) →
-      positiveSpineList (positiveSpine count nonzero)
+finiteSpine count = finiteSpineWith count (natZeroDec count)
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1268,12 +1252,12 @@ workersBoundedForNonEmptySpine model initial (_ ∷ spine) _
 workersBoundedAtPositiveTime model initial n
   with natZeroDec (suc n)
 ... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ =
-  let spine = positiveSpine (suc n) nonzero
-  in workersBoundedForNonEmptySpine
-       model initial
-       (positiveSpineList spine)
-       (positiveSpineNonEmpty spine)
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ refl ⟩ =
+  workersBoundedForNonEmptySpine
+    model initial
+    (tt ∷ replicateNatRuntime predecessor tt)
+    itsNonEmpty
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
