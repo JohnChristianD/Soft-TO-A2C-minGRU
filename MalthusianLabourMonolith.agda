@@ -128,13 +128,14 @@ mutual
   replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
   replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
   replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
-    replicateNatRuntimeWithPred (predNat n nonzero) x
+    case predNat n nonzero of λ where
+      (predecessor ⟨ equation ⟩) →
+        replicateNatRuntimeWithPred predecessor equation x
 
   replicateNatRuntimeWithPred :
-    {n : Nat} →
-    ∃ Nat (λ predecessor → n ≡ suc predecessor) →
-    a → List a
-  replicateNatRuntimeWithPred (predecessor ⟨ refl ⟩) x =
+    {n : Nat} → (predecessor : Nat) →
+    @0 (n ≡ suc predecessor) → a → List a
+  replicateNatRuntimeWithPred predecessor _ x =
     x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
