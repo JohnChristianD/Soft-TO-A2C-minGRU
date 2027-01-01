@@ -1192,22 +1192,34 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
-@0 foldlRepeatStepList :
-  {A : Type} →
-  (step : A → A) →
-  (state : A) →
-  (spine : List ⊤) →
-  foldl (λ previous (_ : ⊤) → step previous)
-    (step state)
-    spine
-  ≡
-  step
-    (foldl (λ previous (_ : ⊤) → step previous)
-      state
-      spine)
-foldlRepeatStepList step state [] = refl
-foldlRepeatStepList step state (_ ∷ spine) =
-  foldlRepeatStepList step (step state) spine
+-- Successor injectivity is the only Nat equality fact needed here.
+@0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
+natSucInjective refl = refl
+
+-- The explicit-decision replication worker respects equality of its Nat
+-- index when both decisions are computed from that index.
+@0 replicateNatRuntimeWithCong :
+  {m n : Nat} →
+  m ≡ n →
+  (x : ⊤) →
+  replicateNatRuntimeWith m (natZeroDec m) x ≡
+  replicateNatRuntimeWith n (natZeroDec n) x
+replicateNatRuntimeWithCong {m = m} {n = .m} refl x = refl
+
+-- Erased successor equation for the Nat-native replication bridge.
+@0 replicateNatRuntimeSuc :
+  (n : Nat) (x : ⊤) →
+  replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
+replicateNatRuntimeSuc n x =
+  case natZeroDec (suc n) of λ where
+    (True ⟨ () ⟩)
+    (False ⟨ nonzero ⟩) →
+      case predNat (suc n) nonzero of λ where
+        (predecessor ⟨ equation ⟩) →
+          cong (x ∷_)
+            (replicateNatRuntimeWithCong
+              {m = predecessor} {n = n}
+              (sym (natSucInjective equation)) x)
 
 @0 foldlRepeatStep :
   {A : Type} →
@@ -1222,8 +1234,10 @@ foldlRepeatStepList step state (_ ∷ spine) =
     (foldl (λ previous (_ : ⊤) → step previous)
       state
       (replicateNatRuntime periods tt))
-foldlRepeatStep step state periods =
-  foldlRepeatStepList step state (replicateNatRuntime periods tt)
+foldlRepeatStep step state zero = refl
+foldlRepeatStep step state (suc periods)
+  rewrite replicateNatRuntimeSuc periods tt =
+    foldlRepeatStep step (step state) periods
 
 @0 economyAtNext :
   (model : MalthusianModel) (initial : Economy) (period : Nat) →
