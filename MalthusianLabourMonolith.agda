@@ -172,9 +172,16 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- All finite-spine arithmetic shares the same Nat-native runtime recursor.
+-- All positive spines expose their leading transition directly;
+-- the remaining tail uses the shared Nat-native replication bridge.
 finiteSpine : Nat → List ⊤
-finiteSpine count = replicateNatRuntime count tt
+finiteSpine count =
+  case natZeroDec count of λ where
+    (True ⟨ refl ⟩) → []
+    (False ⟨ nonzero ⟩) →
+      case predNat count nonzero of λ where
+        (predecessor ⟨ refl ⟩) →
+          tt ∷ replicateNatRuntime predecessor tt
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1192,20 +1199,8 @@ economyAt model state periods =
 
 {-# COMPILE AGDA2HS economyAt #-}
 
--- Any positive Nat spine starts with one transition. The erased proof
--- follows the same zero/predecessor split as the runtime replication worker.
-@0 replicateNatRuntimeNonEmpty :
-  (periods : Nat) →
-  NonEmpty (replicateNatRuntime (suc periods) tt)
-replicateNatRuntimeNonEmpty periods =
-  case natZeroDec (suc periods) of λ where
-    (True ⟨ () ⟩)
-    (False ⟨ nonzero ⟩) →
-      case predNat (suc periods) nonzero of λ where
-        (predecessor ⟨ refl ⟩) → itsNonEmpty
-
 -- Repeated application of a transition commutes with foldl over every
--- finite spine, independently of how that spine was constructed.
+-- finite tail spine.
 @0 foldlRepeatStepList :
   {A : Type} →
   (step : A → A) →
@@ -1223,7 +1218,7 @@ foldlRepeatStepList step state [] = refl
 foldlRepeatStepList step state (_ ∷ spine) =
   foldlRepeatStepList step (step state) spine
 
--- Every nonempty transition spine ends in a state obtained by one step.
+-- A nonempty transition spine has a predecessor state after its head.
 @0 workersBoundedForNonEmptySpine :
   (model : MalthusianModel) →
   (initial : Economy) →
@@ -1238,10 +1233,11 @@ foldlRepeatStepList step state (_ ∷ spine) =
       population
         (foldl (λ previous (_ : ⊤) → economyNext model previous)
           initial spine))
-workersBoundedForNonEmptySpine model initial ( _ ∷ spine) _ 
+workersBoundedForNonEmptySpine model initial (_ ∷ spine) _
   rewrite foldlRepeatStepList (economyNext model) initial spine =
-  let state = foldl (λ previous (_ : ⊤) → economyNext model previous)
-        initial spine
+  let state =
+        foldl (λ previous (_ : ⊤) → economyNext model previous)
+          initial spine
       frame = realFrame model (realParameters model) state
   in nextWorkersWithinPopulation (periodFlow model state frame)
 
@@ -1250,10 +1246,14 @@ workersBoundedForNonEmptySpine model initial ( _ ∷ spine) _
   IsTrue
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
-workersBoundedAtPositiveTime model initial n =
+workersBoundedAtPositiveTime model initial n
+  with natZeroDec (suc n)
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ refl ⟩ =
   workersBoundedForNonEmptySpine
-    model initial (finiteSpine (suc n))
-    (replicateNatRuntimeNonEmpty n)
+    model initial (tt ∷ replicateNatRuntime predecessor tt)
+    itsNonEmpty
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
