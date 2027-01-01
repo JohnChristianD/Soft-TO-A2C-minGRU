@@ -45,8 +45,8 @@ the termination checker ON (no --no-termination-check, no positivity
 bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
 Integer countdown failed termination and duplicated list-spine construction.
 Runtime spines use the minimal local replicateNatRuntime bridge because
-v1.5's imported Haskell.Data.List.replicateNat has no COMPILE mapping. The
-bridge uses erased predNat evidence and needs no separate successor proof.
+v1.5's imported Haskell.Data.List.replicateNat has no COMPILE mapping. Its
+erased predNat witness supports a separate proof-only successor equation.
 -}
 {-# OPTIONS
 --erasure
@@ -126,8 +126,8 @@ natZeroDec n =
 {-# COMPILE AGDA2HS natZeroDec #-}
 
 -- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
--- mapping. This Nat-native bridge uses erased predecessor evidence; no
--- machine-Int conversion or separate successor proof is required.
+-- mapping. This Nat-native bridge uses erased predecessor evidence and no
+-- machine-Int conversion. The proof-only successor equation follows below.
 replicateNatRuntime : Nat → a → List a
 replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
 replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
@@ -163,8 +163,8 @@ natZeroDecCong refl = refl
   replicateNatRuntimeWith m dm x ≡ replicateNatRuntimeWith n dn x
 replicateNatRuntimeWithCong {m = m} {n = .m} refl d dn refl x = refl
 
--- Erased successor equation: consume predecessor witness in same case,
--- then transport recursive replication along successor injectivity.
+-- Erased successor equation: transport the predecessor recursion and its
+-- zero-decision witness along successor injectivity.
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
