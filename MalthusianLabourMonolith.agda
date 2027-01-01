@@ -154,10 +154,9 @@ natSucInjective refl = refl
   m ≡ n →
   (dm : Dec (m ≡ zero)) →
   (dn : Dec (n ≡ zero)) →
-  dm ≡ dn →
   (x : ⊤) →
   replicateNatRuntimeWith m dm x ≡ replicateNatRuntimeWith n dn x
-replicateNatRuntimeWithCong {m = m} {n = .m} refl d .d refl x = refl
+replicateNatRuntimeWithCong {m = m} {n = .m} refl d .d x = refl
 
 -- Erased successor equation: consume predecessor witness in same case,
 -- then transport recursive replication along successor injectivity.
@@ -172,10 +171,9 @@ replicateNatRuntimeSuc n x =
         (predecessor ⟨ equation ⟩) →
           cong (x ∷_)
             (replicateNatRuntimeWithCong
-              predecessor {n = n}
+              {m = predecessor} {n = n}
               (sym (natSucInjective equation))
-              (natZeroDec predecessor) (natZeroDec n)
-              (cong natZeroDec (sym (natSucInjective equation))) x)
+              (natZeroDec predecessor) (natZeroDec n) x)
 
 
 
