@@ -56,13 +56,11 @@ module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_)
 open import Haskell.Prim.Thunk public hiding (↑_)
-open import Haskell.Law.Equality public
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Erase public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Prim public
 
 
 -- Compile the local Nat-native replication bridge at its call sites.
@@ -107,12 +105,12 @@ natZeroDecCong and natSucInjective prove its erased successor equation.
 -}
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (Haskell.Prim.eqNat n zero) → n ≡ zero
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (Haskell.Prim.eqNat n zero)
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
@@ -188,9 +186,9 @@ integerOddDec : (value : Integer) → Dec (IsTrue (integerOdd value))
 integerOddDec value = iDecIsTrue
 
 @0 natNonzeroFromNotEqual :
-  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (Haskell.Prim.eqNat n zero)
+  ∀ {n} → (n ≡ zero → ⊥) → IsFalse (eqNat n zero)
 natNonzeroFromNotEqual {zero} nonzero =
-  Haskell.Prim.magic (nonzero refl)
+  magic (nonzero refl)
 natNonzeroFromNotEqual {suc n} _ = IsFalse.itsFalse
 
 {-# COMPILE AGDA2HS integerOddDec #-}
@@ -820,7 +818,7 @@ foodShortfall {pt} state frame precision =
 
 eliteOverproduction : Economy → Nat
 eliteOverproduction state =
-  Haskell.Prim.monusNat
+  monusNat
     (incumbentElites state + eliteAspirants state)
     (elitePositions state)
 
@@ -851,7 +849,7 @@ record PeriodFlow
       workers nextLabour + workforceExits
         ≡ workers (labour state) + workforceEntries
     @0 nextWorkersWithinPopulation :
-      IsTrue (workers nextLabour <= Haskell.Prim.monusNat (population state + births) deaths)
+      IsTrue (workers nextLabour <= monusNat (population state + births) deaths)
 
     foodConsumption : DyadicRational
     nextFoodStock   : DyadicRational
@@ -888,7 +886,7 @@ populationAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
   (state : Economy) → PeriodFlow pt state frame precision → Nat
 populationAfter state flow =
-  Haskell.Prim.monusNat (population state + births flow) (deaths flow)
+  monusNat (population state + births flow) (deaths flow)
 
 foodStockAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
@@ -904,7 +902,7 @@ eliteAspirantsAfter :
   ∀ {@0 pt} {frame : MalthusianRealFrame {pt}} {precision : Nat} →
   (state : Economy) → PeriodFlow pt state frame precision → Nat
 eliteAspirantsAfter state flow =
-  Haskell.Prim.monusNat (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
+  monusNat (eliteAspirants state + eliteAdmissions flow) (eliteExits flow)
 
 advanceEconomy :
   ∀ {@0 pt} →
