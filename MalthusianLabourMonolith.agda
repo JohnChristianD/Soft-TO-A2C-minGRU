@@ -172,16 +172,35 @@ denominatorPower = snd ∘ value
 
 {-# COMPILE AGDA2HS denominatorPower #-}
 
--- All positive spines expose their leading transition directly;
--- the remaining tail uses the shared Nat-native replication bridge.
-finiteSpine : Nat → List ⊤
-finiteSpine count =
+-- The spine and its erased nonempty decision share one construction.
+-- Only the list field survives Agda2HS extraction.
+@0 emptySpineIsNotNonEmpty : NonEmpty [] → ⊥
+emptySpineIsNotNonEmpty ()
+
+record FiniteSpineData : Type where
+  constructor MkFiniteSpineData
+  field
+    finiteSpineList : List ⊤
+    @0 finiteSpineNonEmpty : Dec (NonEmpty finiteSpineList)
+
+open FiniteSpineData public
+
+finiteSpineData : Nat → FiniteSpineData
+finiteSpineData count =
   case natZeroDec count of λ where
-    (True ⟨ refl ⟩) → []
+    (True ⟨ refl ⟩) →
+      MkFiniteSpineData [] (False ⟨ emptySpineIsNotNonEmpty ⟩)
     (False ⟨ nonzero ⟩) →
       case predNat count nonzero of λ where
         (predecessor ⟨ refl ⟩) →
-          tt ∷ replicateNatRuntime predecessor tt
+          MkFiniteSpineData
+            (tt ∷ replicateNatRuntime predecessor tt)
+            (True ⟨ itsNonEmpty ⟩)
+
+{-# COMPILE AGDA2HS finiteSpineData #-}
+
+finiteSpine : Nat → List ⊤
+finiteSpine count = finiteSpineList (finiteSpineData count)
 
 {-# COMPILE AGDA2HS finiteSpine #-}
 
@@ -1247,13 +1266,11 @@ workersBoundedForNonEmptySpine model initial (_ ∷ spine) _
     (workers (labour (economyAt model initial (suc n)))
       <= population (economyAt model initial (suc n)))
 workersBoundedAtPositiveTime model initial n
-  with natZeroDec (suc n)
-... | True ⟨ () ⟩
-... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
-...   | predecessor ⟨ refl ⟩ =
-  workersBoundedForNonEmptySpine
-    model initial (tt ∷ replicateNatRuntime predecessor tt)
-    itsNonEmpty
+  with finiteSpineData (suc n)
+... | MkFiniteSpineData spine (True ⟨ nonempty ⟩) =
+  workersBoundedForNonEmptySpine model initial spine nonempty
+... | MkFiniteSpineData [] (False ⟨ noNonEmpty ⟩) =
+  Haskell.Prim.magic (noNonEmpty itsNonEmpty)
 
 @0 malthusianHead :
   ∀ {@0 pt : PropTruncation} {@0 i} →
