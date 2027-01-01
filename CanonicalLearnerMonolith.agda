@@ -78,13 +78,11 @@
 module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
-open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_)
-open import Haskell.Prim.List public
+open import Haskell.Prelude public hiding (Double; replicateNat; _!!_; _!!ᴺ_)
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Prim public
 
 
 -- Compile the local Nat-native replication bridge at its call sites.
@@ -93,12 +91,12 @@ open import Haskell.Prim public
 module Refl = Agda.Builtin.Reflection
 
 @0 natZeroIsTrue :
-  ∀ {n} → IsTrue (Haskell.Prim.eqNat n zero) → n ≡ zero
+  ∀ {n} → IsTrue (eqNat n zero) → n ≡ zero
 natZeroIsTrue {zero} _ = refl
 natZeroIsTrue {suc n} ()
 
 @0 natZeroIsTrueFromEqual :
-  ∀ {n} → n ≡ zero → IsTrue (Haskell.Prim.eqNat n zero)
+  ∀ {n} → n ≡ zero → IsTrue (eqNat n zero)
 natZeroIsTrueFromEqual refl = IsTrue.itsTrue
 
 natZeroDec : (n : Nat) → Dec (n ≡ zero)
@@ -2118,12 +2116,12 @@ pufferEntityBackward params noise entityIndex winners outputGradient
   (MkPufferEntityCache input hiddenValues _) parameterGradient =
   case linearBackward params noise 96 16 zero hiddenValues
       (poolEntityGradient entityIndex winners outputGradient)
-      (listZerosFixed (foldl (λ count _ → count + 1) 0 hiddenValues)) parameterGradient of λ where
+      (listZerosFixed (lengthNat hiddenValues)) parameterGradient of λ where
     (hiddenGradient , secondGradient) →
       let reluGradient = reluBackward hiddenValues hiddenGradient
       in snd
         (linearBackward params noise zero 6 zero input reluGradient
-          (listZerosFixed (foldl (λ count _ → count + 1) 0 input)) secondGradient)
+          (listZerosFixed (lengthNat input)) secondGradient)
 
 pufferEntitiesBackward :
   List ParamState -> List Int -> Nat -> List Nat -> List Int ->
@@ -2144,7 +2142,7 @@ encoderBackward params shape noise (GenericEncoderCache observation)
   snd
     (linearBackward params noise zero (networkObservationDim shape) zero
       observation outputGradient
-      (listZerosFixed (foldl (λ count _ → count + 1) 0 observation)) parameterGradient)
+      (listZerosFixed (lengthNat observation)) parameterGradient)
 encoderBackward params _ noise
   (PufferEncoderCache entities winners) outputGradient parameterGradient =
   pufferEntitiesBackward params noise zero winners outputGradient entities
@@ -2181,7 +2179,7 @@ pufferEncoderCotangents params noise observation hiddenWidth feature =
     (_ , cache) →
       encoderBackward params shape noise cache
         (basisCotangent hiddenWidth feature)
-        (listZerosFixed (foldl (λ count _ → count + 1) 0 params))
+        (listZerosFixed (lengthNat params))
 
 {-# COMPILE AGDA2HS pufferEntityInputsFrom #-}
 {-# COMPILE AGDA2HS pufferEntityInputs #-}
@@ -2615,7 +2613,7 @@ minGruSequenceCotangentsAfterLastFrame params shape frameCaches output
     (linearBackward params noise (networkDecoderOffset shape)
       (networkHiddenDim shape) zero output outputGradient
       (listZerosFixed (networkHiddenDim shape))
-      (listZerosFixed (foldl (λ count _ → count + 1) 0 params)))
+      (listZerosFixed (lengthNat params)))
 
 minGruSequenceCotangentsAfterForward :
   List ParamState -> NetworkShape -> List MinGruFrame -> List Int ->
@@ -2684,7 +2682,7 @@ normalizePolicyProbs (first ∷ rest) =
   let raw = first ∷ rest
       total = first + (listSumFixed rest)
   in if total <= fixedZero
-     then fixedOne ∷ listZerosFixed (foldl (λ count _ → count + 1) 0 rest)
+     then fixedOne ∷ listZerosFixed (lengthNat rest)
      else
        let scaled = scalePolicyProbabilities total raw
            residual = fixedOne - (listSumFixed scaled)
@@ -3496,7 +3494,7 @@ stepModelNonterminal h
   (MkModel shape params history hasPending previousAction)
   key0 key1 episode stepIndex noiseSite observation reward =
   let expected = networkObservationDim shape
-      actual = foldl (λ count _ → count + 1) 0 observation
+      actual = lengthNat observation
   in if actual == expected then
        stepModelNonterminalAfterModel h key0 key1 episode stepIndex
          noiseSite observation reward shape params history
