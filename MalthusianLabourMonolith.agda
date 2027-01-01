@@ -55,6 +55,7 @@ the explicit successor equation proved below.
 module MalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_)
+open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
 open import Haskell.Extra.Nat public
