@@ -111,13 +111,23 @@ natZeroDec n =
 -- mapping. This Nat-native bridge uses erased predecessor evidence; no
 -- machine-Int conversion or separate successor proof is required.
 replicateNatRuntime : Nat → a → List a
-replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
-replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
-replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
-  case predNat n nonzero of λ where
-    (predecessor ⟨ refl ⟩) → x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
+
+mutual
+  replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+  replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+  replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+    replicateNatRuntimeWithPred nonzero (predNat n nonzero) x
+
+  replicateNatRuntimeWithPred :
+    {n : Nat} →
+    (nonzero : n ≡ zero → ⊥) →
+    ∃ Nat (λ predecessor → n ≡ suc predecessor) →
+    a → List a
+  replicateNatRuntimeWithPred nonzero (predecessor ⟨ refl ⟩) x =
+    x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
+{-# COMPILE AGDA2HS replicateNatRuntimeWithPred #-}
 
 replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
 
