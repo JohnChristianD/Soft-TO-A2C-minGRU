@@ -110,22 +110,14 @@ natZeroDec n =
 -- Agda2HS 1.5 exposes Haskell.Data.List.replicateNat without a COMPILE
 -- mapping. This Nat-native bridge uses erased predecessor evidence; no
 -- machine-Int conversion or separate successor proof is required.
-mutual
-  replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
-  replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
-  replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
-    case predNat n nonzero of λ where
-      (predecessor ⟨ equation ⟩) →
-        replicateNatRuntimeWithPred predecessor equation x
-
-  replicateNatRuntimeWithPred :
-    {n : Nat} → (predecessor : Nat) →
-    @0 (n ≡ suc predecessor) → a → List a
-  replicateNatRuntimeWithPred predecessor _ x =
-    x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
+replicateNatRuntimeWith : (n : Nat) → Dec (n ≡ zero) → a → List a
+replicateNatRuntimeWith n (True ⟨ refl ⟩) x = []
+replicateNatRuntimeWith n (False ⟨ nonzero ⟩) x =
+  case predNat n nonzero of λ where
+    (predecessor ⟨ refl ⟩) →
+      x ∷ replicateNatRuntimeWith predecessor (natZeroDec predecessor) x
 
 {-# COMPILE AGDA2HS replicateNatRuntimeWith #-}
-{-# COMPILE AGDA2HS replicateNatRuntimeWithPred #-}
 
 replicateNatRuntime : Nat → a → List a
 replicateNatRuntime n x = replicateNatRuntimeWith n (natZeroDec n) x
