@@ -39,10 +39,10 @@ pt/A through the runtime chain (foodOutput / foodAvailable / foodShortfall
 / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow / economyNext);
 that revision checked end-to-end with termination ON. The bespoke
 Integer countdown was removed because it duplicated list spines and
-failed termination. Current runtime spines use the minimal Nat-native
-replicateNatRuntime bridge: v1.5 has no COMPILE mapping for
-Haskell.Data.List.replicateNat. The erased predecessor witness supports
-the explicit successor equation proved below.
+failed termination. Runtime spines use the local Nat-native
+replicateNatRuntime bridge because v1.5 has no COMPILE mapping for
+Haskell.Data.List.replicateNat. The positive-time workforce proof uses an
+explicit predecessor transition followed by a generic fold-shift theorem.
 -}
 {-# OPTIONS
 --erasure
@@ -54,7 +54,7 @@ the explicit successor equation proved below.
 
 module MalthusianLabourMonolith where
 
-open import Haskell.Prelude public hiding (Double; _!!_; _!!ᴺ_)
+open import Haskell.Prelude public hiding (Double; Int; Word; _!!_; _!!ᴺ_)
 open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Delay public
@@ -101,8 +101,9 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 {-
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
-exponent step. Runtime finite spines use replicateNatRuntime and Prelude.foldl;
-natZeroDecCong and natSucInjective prove its erased successor equation.
+exponent step. Runtime finite spines use replicateNatRuntime and Prelude.foldl.
+The workforce proof separates the first transition from the remaining finite
+spine, then uses list induction rather than a replication-successor lemma.
 -}
 
 @0 natZeroIsTrue :
