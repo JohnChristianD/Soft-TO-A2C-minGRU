@@ -1196,30 +1196,16 @@ economyAt model state periods =
 @0 natSucInjective : ∀ {m n} → suc m ≡ suc n → m ≡ n
 natSucInjective refl = refl
 
--- The explicit-decision replication worker respects equality of its Nat
--- index when both decisions are computed from that index.
-@0 replicateNatRuntimeWithCong :
-  {m n : Nat} →
-  m ≡ n →
-  (x : ⊤) →
-  replicateNatRuntimeWith m (natZeroDec m) x ≡
-  replicateNatRuntimeWith n (natZeroDec n) x
-replicateNatRuntimeWithCong {m = m} {n = .m} refl x = refl
-
--- Erased successor equation for the Nat-native replication bridge.
+-- Erased successor equation: split the same Nat decision and predecessor
+-- pair used by the runtime worker, then rewrite the recursive index.
 @0 replicateNatRuntimeSuc :
   (n : Nat) (x : ⊤) →
   replicateNatRuntime (suc n) x ≡ x ∷ replicateNatRuntime n x
-replicateNatRuntimeSuc n x =
-  case natZeroDec (suc n) of λ where
-    (True ⟨ () ⟩)
-    (False ⟨ nonzero ⟩) →
-      case predNat (suc n) nonzero of λ where
-        (predecessor ⟨ equation ⟩) →
-          cong (x ∷_)
-            (replicateNatRuntimeWithCong
-              {m = predecessor} {n = n}
-              (sym (natSucInjective equation)) x)
+replicateNatRuntimeSuc n x with natZeroDec (suc n)
+... | True ⟨ () ⟩
+... | False ⟨ nonzero ⟩ with predNat (suc n) nonzero
+...   | predecessor ⟨ equation ⟩
+  rewrite sym (natSucInjective equation) = refl
 
 @0 foldlRepeatStep :
   {A : Type} →
