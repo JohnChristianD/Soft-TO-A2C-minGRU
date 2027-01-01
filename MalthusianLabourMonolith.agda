@@ -33,20 +33,16 @@ The cubical route (--cubical=no-glue) was dropped project-wide because the
 agda2hs 1.5 library itself fails under it (Num modality).  Int and Word are
 hidden in this file (proof layer runs in Integer).
 
-Resource note (2026-12-31, updated): the elaboration OOM/timeout that kept
-the tail (DyadicCutApproximation, the labour model, the Delay-based
-first-shortage search) out of the 4 GB / 10-minute budget was caused by
-postponed metas: the erased PropTruncation parameter and the Exists {A}
-implicit were never committed by the solver.  The 2026-12-31 sweep binds
-pt/A explicitly through the runtime chain (foodOutput / foodAvailable /
-foodShortfall / PeriodFlow / advanceEconomy / MalthusianModel.periodFlow
-/ economyNext), and the file now typechecks END TO END on Agda 2.9.0 with
-the termination checker ON (no --no-termination-check, no positivity
-bypass) inside the sandbox budget. The bespoke finiteSpineFromInteger
-Integer countdown failed termination and duplicated list-spine construction.
-Runtime spines use the minimal local replicateNatRuntime bridge because
-v1.5's imported Haskell.Data.List.replicateNat has no COMPILE mapping. Its
-erased predNat witness supports a separate proof-only successor equation.
+Resource note (2026-12-31): postponed metas in PropTruncation and Exists
+{A} caused the earlier elaboration OOM/timeout. The 2026-12-31 sweep bound
+pt/A through the runtime chain (foodOutput / foodAvailable / foodShortfall
+/ PeriodFlow / advanceEconomy / MalthusianModel.periodFlow / economyNext);
+that revision checked end-to-end with termination ON. The bespoke
+Integer countdown was removed because it duplicated list spines and
+failed termination. Current runtime spines use the minimal Nat-native
+replicateNatRuntime bridge: v1.5 has no COMPILE mapping for
+Haskell.Data.List.replicateNat. The erased predecessor witness supports
+the explicit successor equation proved below.
 -}
 {-# OPTIONS
 --erasure
@@ -69,7 +65,7 @@ open import Haskell.Extra.Refinement public
 open import Haskell.Prim public
 
 
--- Compile the library's structural Nat replication at this module's call sites.
+-- Compile the local Nat-native replication bridge at its call sites.
 
 open import Haskell.Law.Extensionality public
 
@@ -107,7 +103,7 @@ PropTruncation parameter, as in TypeTopology UF.Powerset and UF.PropTrunc.
 Agda2HS keeps runtime Nat representation abstract. The dyadic normalizer
 decides zero through Extra.Dec and uses Extra.Nat.predNat for each nonzero
 exponent step. Runtime finite spines use replicateNatRuntime and Prelude.foldl;
-its erased predecessor step keeps successor equations available to proofs.
+natZeroDecCong and natSucInjective prove its erased successor equation.
 -}
 
 @0 natZeroIsTrue :
