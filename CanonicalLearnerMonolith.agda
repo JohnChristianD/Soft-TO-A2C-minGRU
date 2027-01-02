@@ -101,6 +101,7 @@ lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
 lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
 {-# REWRITE lift-lower lower-lift #-}
 
+
 -- Compile the local Nat-native replication bridge at its call sites.
 
 
