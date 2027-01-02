@@ -2329,7 +2329,7 @@ rpoScaleCentered : Int -> Int
 rpoScaleCentered centered = centered + centered
 
 rpoActionNoiseFromRange :
-  Int → Int → Nat → Nat → Nat →
+  Int → Int → Nat → Nat → Nat → Nat →
   ∀ {@0 count : Nat} → NatRangeStream count → List Int
 rpoActionNoiseFromRange
   key0 key1 episode stepIndex site index NatRangeDone = []
