@@ -94,6 +94,7 @@ open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Agda.Builtin.Erased.Propext public
+open import Agda.Builtin.Equality.Rewrite public
 
 lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
 lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
