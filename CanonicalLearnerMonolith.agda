@@ -6,6 +6,7 @@
 --injective-type-constructors
 --no-eta-equality
 --rewriting
+--confluence-check
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -100,6 +101,9 @@ postulate
   rewF : (A : Set) → F A A ≡ S
   rewG : (A : Set → Set) (X Y : Set) → G A X Y ≡ F (A X) (A Y)
 {-# REWRITE rewF rewG #-}
+
+test : (A : Set → Set) → G A _ _
+test A x = {!!}
 
 -- Compile the local Nat-native replication bridge at its call sites.
 
