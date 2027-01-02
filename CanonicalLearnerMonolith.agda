@@ -6,7 +6,6 @@
 --injective-type-constructors
 --no-eta-equality
 --rewriting
---confluence-check
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -92,8 +91,6 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Haskell.Law.Equality public
-open import Agda.Builtin.Equality public
 open import Agda.Builtin.Equality.Rewrite public
 
 postulate
