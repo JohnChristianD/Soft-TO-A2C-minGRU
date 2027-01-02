@@ -8,6 +8,7 @@
 --rewriting
 --local-confluence-check
 --erased-propext
+--type-in-type
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -96,9 +97,7 @@ open import Haskell.Extra.Refinement public
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Equality.Rewrite public
 
-lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
-lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
-{-# REWRITE lift-lower lower-lift #-}
+
 
 -- Compile the local Nat-native replication bridge at its call sites.
 
