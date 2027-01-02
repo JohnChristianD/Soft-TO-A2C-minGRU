@@ -3859,8 +3859,8 @@ finishSparseInit shape h seed total retained
     (if sparseNetworkRetainedCount mask == retained
      then
        (let meanMask = sparseNetworkWeightBits mask
-             means = applySparseMask meanMask (networkMeanValues seed shape)
-             params = initialParamStates means
+            means = applySparseMask meanMask (networkMeanValues seed shape)
+            params = initialParamStates means
         in SparseInitReady
              (MkModel shape params [] False 0))
      else SparseInitMaskUnavailable total retained)
