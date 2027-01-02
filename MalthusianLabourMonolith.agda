@@ -1,4 +1,4 @@
-{-# OPTIONS --erasure --no-projection-like --prop --sized-types --no-fast-reduce --injective-type-constructors --cumulativity --rewriting --local-confluence-check --erased-propext #-}
+{-# OPTIONS --erasure --no-projection-like --prop --sized-types --no-fast-reduce --injective-type-constructors --rewriting --local-confluence-check --erased-propext #-}
 
 -- Single-file development: the schools of constructive mathematics and the Econlib
 -- ports, assembled so that every principle *assumed* here is mutually consistent.
