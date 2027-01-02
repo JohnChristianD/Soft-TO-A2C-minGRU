@@ -13,7 +13,7 @@
 -- --erased-propext (Agda.Builtin.Erased.Propext); the only other extra is the flag
 -- --import-sorts, which brings the sort names and nothing else.  The machine types
 -- Double, Int and Word are hidden.
-module Single.AllSchools where
+module SingleMalthusianLabourMonolith where
 
 open import Haskell.Prelude public hiding (Double; Int; Word)
 open import Haskell.Prim public
