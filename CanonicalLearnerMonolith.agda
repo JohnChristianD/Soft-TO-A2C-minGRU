@@ -93,6 +93,7 @@ open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Haskell.Law.Equality public
+open import Agda.Builtin.Equality public
 open import Agda.Builtin.Equality.Rewrite public
 
 postulate
