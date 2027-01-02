@@ -93,7 +93,6 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Agda.Builtin.Equality.Rewrite public
 open import Agda.Builtin.Erased.Propext public
 
 postulate
