@@ -93,16 +93,13 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Agda.Builtin.Equality.Rewrite public hiding (_=_)
+open import Agda.Builtin.Equality.Rewrite public
 open import Agda.Builtin.Erased.Propext public
 
 postulate
-  S : Set
-  F : Set → Set → Set
-  G : (Set → Set) → Set → Set → Set
-  rewF : (A : Set) → F A A ≡ S
-  rewG : (A : Set → Set) (X Y : Set) → G A X Y ≡ F (A X) (A Y)
-{-# REWRITE rewF rewG #-}
+  lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
+  lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
+{-# REWRITE lift-lower lower-lift #-}
 
 test : (A : Set → Set) → G A _ _
 test A x = {!!}
