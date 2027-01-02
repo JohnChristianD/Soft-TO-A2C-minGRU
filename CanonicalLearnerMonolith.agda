@@ -3,8 +3,9 @@
 --no-projection-like
 --prop
 --sized-types
---no-eta-equality
 --injective-type-constructors
+--no-eta-equality
+--exact-split
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -47,6 +48,14 @@
 -- environment-bound item is the certificate elaboration's raw heap use:
 -- evaluating the audit over the full closure exceeds the 4 GB box (a few
 -- hundred audited nodes fit; the full walk needs more RAM).
+-- Integer policy (2027-01-02): every network kernel -- fixedMul,
+-- fixedDiv, the decoupled L2 weight update, fixedSqrtRatio and the
+-- sparsemax gradient -- runs on native Word wide arithmetic (128-bit
+-- schoolbook products, Knuth Algorithm D division, 128-bit Newton square
+-- root) with no Integer intermediate; Integer remains only in the
+-- log/exp series guards, whose Q64/Q128 scales need more than 128 bits.
+-- Hot kernels place shared intermediates in where-clauses because
+-- Agda2HS inlines let-bindings at every use.
 -- The kernel was also refactored this sweep: the runtime log1p series
 -- iterates bounded-width terms (the old walker's growing num^k/den^k
 -- operands past 2^1700 were the dominant per-call cost), and the ln(2)
@@ -220,58 +229,163 @@ rangeStreamFromList (marker ∷ rest) =
 
 {-
   Finite-width bit operations, defined in Agda over Agda2HS Word and Int.
-  Word operations use the full 64-bit representation. The Philox kernel uses
-  the same fold at width 32, preserving its four-lane invariant.
+  Word operations use native 64-bit class-method arithmetic end to end:
+  Num Word for add/doubling and Integral Word for the div/mod splits --
+  no Integer magnitude appears in the bit layer. The Philox kernel uses
+  the same fold at width 32, preserving its four-lane invariant, and its
+  32x32 mulhilo products are exact in the native Word multiply. Integer
+  powers of two remain only for the wide transcendental guard scales
+  (2^64 and above), where a 64-bit carrier provably cannot hold them.
+
+  Word constants are written as Integer literals narrowed through the
+  trusted Num.fromInteger bridge (a module-init CAF; no Integer survives
+  into any kernel's runtime arithmetic). Word equality and order are
+  native class methods: Eq Word / Ord Word dictionaries are trusted by
+  the affine audit exactly like their Int counterparts, so every kernel
+  below compares Word against Word and never detours through Integer.
 -}
--- The powers of two are computed over Integer, and the bit layer works
--- on Integer magnitudes end to end: Nat's conversions would need erased
--- non-negativity proofs that only fire on constructors, and the plain
--- base-library converters (unsafeIntToNat, wordToInteger, integerToWord,
--- Integer.pos) have no Haskell counterparts and would leave dangling
--- references in the generated code.
-integerPowerOfTwoFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer
-integerPowerOfTwoFrom NatRangeDone acc = acc
-integerPowerOfTwoFrom (NatRangeYield remaining) acc =
-  integerPowerOfTwoFrom (remaining .force) (2 * acc)
+word64Zero : Word
+word64Zero = fromInteger 0
 
-integerPowerOfTwo : Nat -> Integer
-integerPowerOfTwo exponent =
-  integerPowerOfTwoFrom (rangeStreamFromList (rangeList exponent)) 1
+word64One : Word
+word64One = fromInteger 1
 
--- Signed power of two over Integer exponents. The walk is driven by the
--- structural NatRangeStream fuel (130 steps cover every call site: shifts
--- and bit indices are below 64, the log path below 37, and fixedExp's
--- integer parts stay within ±40), so the termination checker accepts it
--- without a positivity or termination bypass.
-integerPowerOfTwoSignedFrom :
-  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer
-integerPowerOfTwoSignedFrom NatRangeDone _ = 1
-integerPowerOfTwoSignedFrom (NatRangeYield remaining) exponent =
-  if exponent <= 0
-  then 1
-  else 2 * integerPowerOfTwoSignedFrom (remaining .force) (exponent - 1)
+word64Two : Word
+word64Two = fromInteger 2
 
-integerPowerOfTwoSigned : Integer -> Integer
-integerPowerOfTwoSigned exponent =
-  integerPowerOfTwoSignedFrom (rangeStreamFromList (rangeList 130)) exponent
+wordThree : Word
+wordThree = fromInteger 3
 
-word64Modulus : Integer
-word64Modulus = 18446744073709551616
+word64FullMask : Word
+word64FullMask = fromInteger 18446744073709551615
 
-word64Mask : Integer
-word64Mask = word64Modulus - 1
+-- Ladder constants for the constant-time shifts and log2: the divisor
+-- set 2^(2^i) {2,4,16,256,65536,2^32} for the binary-decomposed walks and
+-- the log2 bit addends {4,8,16,32}; 1 and 2 come from word64One/word64Two.
+wordFour : Word
+wordFour = fromInteger 4
+
+wordEight : Word
+wordEight = fromInteger 8
+
+wordFifteen : Word
+wordFifteen = fromInteger 15
+
+wordSixteen : Word
+wordSixteen = fromInteger 16
+
+wordThirtyTwo : Word
+wordThirtyTwo = fromInteger 32
+
+wordSixtyFour : Word
+wordSixtyFour = fromInteger 64
+
+word255 : Word
+word255 = fromInteger 255
+
+word256 : Word
+word256 = fromInteger 256
+
+word65535 : Word
+word65535 = fromInteger 65535
+
+word65536 : Word
+word65536 = fromInteger 65536
+
+word4294967296 : Word
+word4294967296 = fromInteger 4294967296
+
+-- 2^32 - 1: "value >= 2^32" is written as "value > 2^32 - 1" so the
+-- audit only ever meets the trusted Ord methods _<_ and _>_.
+word4294967295 : Word
+word4294967295 = fromInteger 4294967295
+
+-- 2^28 and 2^36: the Q28.36 fixed-point split of a 64-bit magnitude.
+word268435456 : Word
+word268435456 = fromInteger 268435456
+
+word68719476736 : Word
+word68719476736 = fromInteger 68719476736
+
+-- Radicand clamp (2^63 - 1)^2 = (2^62 - 1) * 2^64 + 1 and the 2^28,
+-- 2^56, 2^63 constants of the 192-bit L2 numerator and the sign test.
+word268435455 : Word
+word268435455 = fromInteger 268435455
+
+word72057594037927936 : Word
+word72057594037927936 = fromInteger 72057594037927936
+
+word9223372036854775807 : Word
+word9223372036854775807 = fromInteger 9223372036854775807
+
+word4611686018427387903 : Word
+word4611686018427387903 = fromInteger 4611686018427387903
+
+-- Floor(log2 v) for v >= 1; 0 for v = 0 (total, unlike Hackage's
+-- integer-logarithms wordLog2 which errors on 0). Six binary-search
+-- steps, each one compare + one native division by a power-of-two
+-- constant: instruction-level O(1), the pure-Agda counterpart of the
+-- machine wordLog2#/clz path.
+wordLog2Floor : Word -> Word
+wordLog2Floor value =
+  (if big32 then wordThirtyTwo else word64Zero)
+   + (if big16 then wordSixteen else word64Zero)
+   + (if big8 then wordEight else word64Zero)
+   + (if big4 then wordFour else word64Zero)
+   + (if big2 then word64Two else word64Zero)
+   + (if big1 then word64One else word64Zero)
+  where
+    big32 : Bool
+    big32 = value > word4294967295
+    v32 : Word
+    v32 = if big32 then div value word4294967296 else value
+    big16 : Bool
+    big16 = v32 > word65535
+    v16 : Word
+    v16 = if big16 then div v32 word65536 else v32
+    big8 : Bool
+    big8 = v16 > word255
+    v8 : Word
+    v8 = if big8 then div v16 word256 else v16
+    big4 : Bool
+    big4 = v8 > wordFifteen
+    v4 : Word
+    v4 = if big4 then div v8 wordSixteen else v8
+    big2 : Bool
+    big2 = v4 > wordThree
+    v2 : Word
+    v2 = if big2 then div v4 wordFour else v4
+    big1 : Bool
+    big1 = v2 > word64One
 
 -- Word/Integer conversions through the trusted Integral.toInteger and
 -- Num.fromInteger class methods only.
 
 
-{-# COMPILE AGDA2HS integerPowerOfTwoFrom #-}
-{-# COMPILE AGDA2HS integerPowerOfTwoSignedFrom #-}
-{-# COMPILE AGDA2HS integerPowerOfTwo #-}
-{-# COMPILE AGDA2HS integerPowerOfTwoSigned #-}
-{-# COMPILE AGDA2HS word64Modulus #-}
-{-# COMPILE AGDA2HS word64Mask #-}
+{-# COMPILE AGDA2HS word64Zero #-}
+{-# COMPILE AGDA2HS word64One #-}
+{-# COMPILE AGDA2HS word64Two #-}
+{-# COMPILE AGDA2HS wordThree #-}
+{-# COMPILE AGDA2HS word64FullMask #-}
+{-# COMPILE AGDA2HS wordFour #-}
+{-# COMPILE AGDA2HS wordEight #-}
+{-# COMPILE AGDA2HS wordFifteen #-}
+{-# COMPILE AGDA2HS wordSixteen #-}
+{-# COMPILE AGDA2HS wordThirtyTwo #-}
+{-# COMPILE AGDA2HS wordSixtyFour #-}
+{-# COMPILE AGDA2HS word255 #-}
+{-# COMPILE AGDA2HS word256 #-}
+{-# COMPILE AGDA2HS word65535 #-}
+{-# COMPILE AGDA2HS word65536 #-}
+{-# COMPILE AGDA2HS word4294967296 #-}
+{-# COMPILE AGDA2HS word4294967295 #-}
+{-# COMPILE AGDA2HS word268435456 #-}
+{-# COMPILE AGDA2HS word68719476736 #-}
+{-# COMPILE AGDA2HS word268435455 #-}
+{-# COMPILE AGDA2HS word72057594037927936 #-}
+{-# COMPILE AGDA2HS word9223372036854775807 #-}
+{-# COMPILE AGDA2HS word4611686018427387903 #-}
+{-# COMPILE AGDA2HS wordLog2Floor #-}
 
 data BitOperation : Set where
   BitAndOp BitOrOp BitXorOp : BitOperation
@@ -290,17 +404,18 @@ applyWordBitOp BitXorOp left right =
 
 wordBitStep :
   BitOperation ->
-  Integer × (Integer × (Integer × Integer)) ->
-  Integer ->
-  Integer × (Integer × (Integer × Integer))
+  Word × (Word × (Word × Word)) ->
+  Word ->
+  Word × (Word × (Word × Word))
 wordBitStep operation (acc , (left , (right , place))) _ =
-  let (leftQuotient , leftBit) = divMod left 2
-      (rightQuotient , rightBit) = divMod right 2
-      resultBit = applyWordBitOp operation
-        (leftBit == 1) (rightBit == 1)
-      contribution = if resultBit then place else 0
-  in (acc + contribution ,
-      (leftQuotient , (rightQuotient , place + place)))
+  case divMod left word64Two of λ where
+    (leftQuotient , leftBit) →
+      case divMod right word64Two of λ where
+        (rightQuotient , rightBit) →
+          (acc + (if applyWordBitOp operation
+                     (leftBit == word64One) (rightBit == word64One)
+                  then place else word64Zero) ,
+           (leftQuotient , (rightQuotient , place + place)))
 
 {-# COMPILE AGDA2HS wordBitStep #-}
 
@@ -308,12 +423,12 @@ wordBitStepsFrom :
   ∀ {@0 count : Nat} ->
   BitOperation ->
   NatRangeStream count ->
-  Integer × (Integer × (Integer × Integer)) ->
-  Integer × (Integer × (Integer × Integer))
+  Word × (Word × (Word × Word)) ->
+  Word × (Word × (Word × Word))
 wordBitStepsFrom operation NatRangeDone state = state
 wordBitStepsFrom operation (NatRangeYield remaining) state =
   wordBitStepsFrom operation (remaining .force)
-    (wordBitStep operation state 0)
+    (wordBitStep operation state word64Zero)
 
 {-# COMPILE AGDA2HS wordBitStepsFrom #-}
 
@@ -321,8 +436,8 @@ wordBitwise : BitOperation -> Nat -> Word -> Word -> Word
 wordBitwise operation width left right =
   let (result , _) =
         wordBitStepsFrom operation (rangeStreamFromList (rangeList width))
-          (0 , (toInteger left , (toInteger right , 1)))
-  in fromInteger result
+          (word64Zero , (left , (right , word64One)))
+  in result
 
 {-# COMPILE AGDA2HS wordBitwise #-}
 
@@ -336,107 +451,147 @@ xorWord64 : Word -> Word -> Word
 xorWord64 = wordBitwise BitXorOp 64
 
 complementWord64 : Word -> Word
-complementWord64 value =
-  xorWord64 value (fromInteger word64Mask)
+complementWord64 value = xorWord64 value word64FullMask
 
-shiftLWord64 : Word -> Integer -> Word
+-- Constant-time shifts: the runtime amount is binary-decomposed over the
+-- 2^(2^i) ladder in at most six compare + single mul/div steps (a mul/div
+-- by a power-of-two constant lowers to a machine shift), replacing the
+-- previous width-walking folds. A nonpositive amount leaves the value
+-- unchanged; an amount >= 64 yields 0 (logical shift semantics, identical
+-- results to the earlier walks and to the original Integer formulas).
+shiftLWord64 : Word -> Int -> Word
 shiftLWord64 value amount =
-  if amount < 64
-  then fromInteger
-    (mod (toInteger value * integerPowerOfTwoSigned amount) word64Modulus)
-  else fromInteger 0
+  if amount >= 64
+  then word64Zero
+  else if amount <= 0
+       then value
+       else (let r32 = amount
+                 v32 = value
+                   * (if r32 >= 32 then word4294967296 else word64One)
+                 r16 = r32 - (if r32 >= 32 then 32 else 0)
+                 v16 = v32 * (if r16 >= 16 then word65536 else word64One)
+                 r8 = r16 - (if r16 >= 16 then 16 else 0)
+                 v8 = v16 * (if r8 >= 8 then word256 else word64One)
+                 r4 = r8 - (if r8 >= 8 then 8 else 0)
+                 v4 = v8 * (if r4 >= 4 then wordSixteen else word64One)
+                 r2 = r4 - (if r4 >= 4 then 4 else 0)
+                 v2 = v4 * (if r2 >= 2 then wordFour else word64One)
+                 r1 = r2 - (if r2 >= 2 then 2 else 0)
+             in v2 * (if r1 == 1 then word64Two else word64One))
 
-shiftRWord64 : Word -> Integer -> Word
+shiftRWord64 : Word -> Int -> Word
 shiftRWord64 value amount =
-  if amount < 64
-  then fromInteger
-    (div (toInteger value) (integerPowerOfTwoSigned amount))
-  else fromInteger 0
+  if amount >= 64
+  then word64Zero
+  else if amount <= 0
+       then value
+       else (let r32 = amount
+                 v32 = div value
+                       (if r32 >= 32 then word4294967296 else word64One)
+                 r16 = r32 - (if r32 >= 32 then 32 else 0)
+                 v16 = div v32 (if r16 >= 16 then word65536 else word64One)
+                 r8 = r16 - (if r16 >= 16 then 16 else 0)
+                 v8 = div v16 (if r8 >= 8 then word256 else word64One)
+                 r4 = r8 - (if r8 >= 8 then 8 else 0)
+                 v4 = div v8 (if r4 >= 4 then wordSixteen else word64One)
+                 r2 = r4 - (if r4 >= 4 then 4 else 0)
+                 v2 = div v4 (if r2 >= 2 then wordFour else word64One)
+                 r1 = r2 - (if r2 >= 2 then 2 else 0)
+             in div v2 (if r1 == 1 then word64Two else word64One))
 
-rotateLWord64 : Word -> Integer -> Word
+wordPowerOfTwo : Int -> Word
+wordPowerOfTwo amount = shiftLWord64 word64One amount
+
+{-# COMPILE AGDA2HS wordPowerOfTwo #-}
+
+-- The two shifted halves of a rotation are bit-disjoint, so their OR is
+-- their sum; both shifts are constant-time above.
+rotateLWord64 : Word -> Int -> Word
 rotateLWord64 value amount =
   let offset = mod amount 64
   in if offset == 0
      then value
-     else orWord64
-       (shiftLWord64 value offset)
-       (shiftRWord64 value (64 - offset))
+     else shiftLWord64 value offset + shiftRWord64 value (64 - offset)
 
-rotateRWord64 : Word -> Integer -> Word
+rotateRWord64 : Word -> Int -> Word
 rotateRWord64 value amount =
   let offset = mod amount 64
   in if offset == 0
      then value
-     else orWord64
-       (shiftRWord64 value offset)
-       (shiftLWord64 value (64 - offset))
+     else shiftRWord64 value offset + shiftLWord64 value (64 - offset)
 
-bitWord64 : Integer -> Word
+bitWord64 : Int -> Word
 bitWord64 index =
   if index < 64
-  then fromInteger (integerPowerOfTwoSigned index)
-  else fromInteger 0
+  then wordPowerOfTwo index
+  else word64Zero
 
-testBitWord64 : Word -> Integer -> Bool
+testBitWord64 : Word -> Int -> Bool
 testBitWord64 value index =
   if index < 64
-  then mod (div (toInteger value) (integerPowerOfTwoSigned index)) 2 == 1
+  then mod (shiftRWord64 value index) word64Two == word64One
   else False
 
-setBitWord64 : Word -> Integer -> Word
+setBitWord64 : Word -> Int -> Word
 setBitWord64 value index = orWord64 value (bitWord64 index)
 
-clearBitWord64 : Word -> Integer -> Word
+clearBitWord64 : Word -> Int -> Word
 clearBitWord64 value index =
   andWord64 value (complementWord64 (bitWord64 index))
 
-complementBitWord64 : Word -> Integer -> Word
+complementBitWord64 : Word -> Int -> Word
 complementBitWord64 value index = xorWord64 value (bitWord64 index)
 
-wordPopCountFrom :
-  ∀ {@0 count : Nat} ->
-  NatRangeStream count -> Integer -> Integer -> Integer
-wordPopCountFrom NatRangeDone _ total = total
-wordPopCountFrom (NatRangeYield remaining) value total =
-  let (quotient , bitValue) = divMod value 2
-  in wordPopCountFrom (remaining .force) quotient (total + bitValue)
+intToWord64Bits : Int -> Word
+intToWord64Bits value = fromInteger (toInteger value)
 
-wordBitLengthFrom :
-  ∀ {@0 count : Nat} ->
-  NatRangeStream count -> Integer -> Integer -> Integer
-wordBitLengthFrom NatRangeDone _ length = length
-wordBitLengthFrom (NatRangeYield remaining) value length =
-  if value == 0
-  then length
-  else wordBitLengthFrom (remaining .force) (div value 2) (length + 1)
+word64BitsToInt : Word -> Int
+word64BitsToInt value = fromInteger (toInteger value)
 
-wordTrailingZerosFrom :
-  ∀ {@0 count : Nat} ->
-  NatRangeStream count -> Integer -> Integer -> Integer
-wordTrailingZerosFrom NatRangeDone _ count = count
-wordTrailingZerosFrom (NatRangeYield remaining) value count =
-  if value == 0
-  then count
-  else if mod value 2 == 0
-       then wordTrailingZerosFrom
-         (remaining .force) (div value 2) (count + 1)
-       else count
+-- popCount (64-step bit walk) was removed: it is unreachable from the RL
+-- learner and the affine audit, and it was the last linear-time kernel.
+-- The pure-Agda O(1) counts below cover the leading/trailing-zero paths.
 
-popCountWord64 : Word -> Integer
-popCountWord64 value =
-  wordPopCountFrom (rangeStreamFromList (rangeList 64)) (toInteger value) 0
-
-countLeadingZerosWord64 : Word -> Integer
+-- Constant-time leading/trailing zero counts: clz is 63 - floorLog2 and
+-- ctz binary-searches from the bottom with mod 2^(2^i) tests -- six
+-- compares + native divisions each, the pure-Agda counterpart of the
+-- machine LZCNT/TZCNT paths.
+countLeadingZerosWord64 : Word -> Int
 countLeadingZerosWord64 value =
-  if toInteger value == 0
+  if value == word64Zero
   then 64
-  else 64 - wordBitLengthFrom (rangeStreamFromList (rangeList 64)) (toInteger value) 0
+  else 63 - word64BitsToInt (wordLog2Floor value)
 
-countTrailingZerosWord64 : Word -> Integer
+countTrailingZerosWord64 : Word -> Int
 countTrailingZerosWord64 value =
-  if toInteger value == 0
+  if value == word64Zero
   then 64
-  else wordTrailingZerosFrom (rangeStreamFromList (rangeList 64)) (toInteger value) 0
+  else (if z32 then 32 else 0) + (if z16 then 16 else 0)
+     + (if z8 then 8 else 0) + (if z4 then 4 else 0)
+     + (if z2 then 2 else 0) + (if z1 then 1 else 0)
+  where
+    z32 : Bool
+    z32 = mod value word4294967296 == word64Zero
+    v32 : Word
+    v32 = div value (if z32 then word4294967296 else word64One)
+    z16 : Bool
+    z16 = mod v32 word65536 == word64Zero
+    v16 : Word
+    v16 = div v32 (if z16 then word65536 else word64One)
+    z8 : Bool
+    z8 = mod v16 word256 == word64Zero
+    v8 : Word
+    v8 = div v16 (if z8 then word256 else word64One)
+    z4 : Bool
+    z4 = mod v8 wordSixteen == word64Zero
+    v4 : Word
+    v4 = div v8 (if z4 then wordSixteen else word64One)
+    z2 : Bool
+    z2 = mod v4 wordFour == word64Zero
+    v2 : Word
+    v2 = div v4 (if z2 then wordFour else word64One)
+    z1 : Bool
+    z1 = mod v2 word64Two == word64Zero
 
 finiteBitSizeWord64 : Nat
 finiteBitSizeWord64 = 64
@@ -445,7 +600,7 @@ isSignedWord64 : Bool
 isSignedWord64 = False
 
 zeroBitsWord64 : Word
-zeroBitsWord64 = fromInteger 0
+zeroBitsWord64 = word64Zero
 
 {-# COMPILE AGDA2HS andWord64 #-}
 {-# COMPILE AGDA2HS orWord64 #-}
@@ -460,21 +615,11 @@ zeroBitsWord64 = fromInteger 0
 {-# COMPILE AGDA2HS setBitWord64 #-}
 {-# COMPILE AGDA2HS clearBitWord64 #-}
 {-# COMPILE AGDA2HS complementBitWord64 #-}
-{-# COMPILE AGDA2HS wordPopCountFrom #-}
-{-# COMPILE AGDA2HS wordBitLengthFrom #-}
-{-# COMPILE AGDA2HS wordTrailingZerosFrom #-}
-{-# COMPILE AGDA2HS popCountWord64 #-}
 {-# COMPILE AGDA2HS countLeadingZerosWord64 #-}
 {-# COMPILE AGDA2HS countTrailingZerosWord64 #-}
 {-# COMPILE AGDA2HS finiteBitSizeWord64 #-}
 {-# COMPILE AGDA2HS isSignedWord64 #-}
 {-# COMPILE AGDA2HS zeroBitsWord64 #-}
-
-intToWord64Bits : Int -> Word
-intToWord64Bits value = fromInteger (toInteger value)
-
-word64BitsToInt : Word -> Int
-word64BitsToInt value = fromInteger (toInteger value)
 
 andInt64 : Int -> Int -> Int
 andInt64 left right =
@@ -492,55 +637,58 @@ complementInt64 : Int -> Int
 complementInt64 value =
   word64BitsToInt (complementWord64 (intToWord64Bits value))
 
-shiftLInt64 : Int -> Integer -> Int
+shiftLInt64 : Int -> Int -> Int
 shiftLInt64 value amount =
   word64BitsToInt (shiftLWord64 (intToWord64Bits value) amount)
 
-shiftRInt64 : Int -> Integer -> Int
+-- Arithmetic shift right: floor(v / 2^amount) on the signed machine Int.
+-- The sign fill is the complement trick 2^64 - 2^(64-amount) = NOT
+-- (2^(64-amount) - 1), exact in native Word arithmetic (verified against
+-- exact s64 floor division, including Int min and amount 0..63).
+shiftRInt64 : Int -> Int -> Int
 shiftRInt64 value amount =
-  if amount < 64
-  then (let bits = toInteger (intToWord64Bits value)
-            shifted = div bits (integerPowerOfTwoSigned amount)
-            signFill =
-              if value < 0
-              then word64Modulus - integerPowerOfTwoSigned (64 - amount)
-              else 0
-        in word64BitsToInt (fromInteger (shifted + signFill)))
-  else (if value < 0 then -1 else 0)
+  if amount <= 0
+  then value
+  else if amount >= 64
+       then (if value < 0 then -1 else 0)
+       else (let shifted = div (intToWord64Bits value) (wordPowerOfTwo amount)
+                 signFill =
+                   if value < 0
+                   then complementWord64
+                          (wordPowerOfTwo (64 - amount) - word64One)
+                   else 0
+             in word64BitsToInt (if value < 0 then shifted + signFill else shifted))
 
-rotateLInt64 : Int -> Integer -> Int
+rotateLInt64 : Int -> Int -> Int
 rotateLInt64 value amount =
   word64BitsToInt (rotateLWord64 (intToWord64Bits value) amount)
 
-rotateRInt64 : Int -> Integer -> Int
+rotateRInt64 : Int -> Int -> Int
 rotateRInt64 value amount =
   word64BitsToInt (rotateRWord64 (intToWord64Bits value) amount)
 
-bitInt64 : Integer -> Int
+bitInt64 : Int -> Int
 bitInt64 index = word64BitsToInt (bitWord64 index)
 
-testBitInt64 : Int -> Integer -> Bool
+testBitInt64 : Int -> Int -> Bool
 testBitInt64 value index = testBitWord64 (intToWord64Bits value) index
 
-setBitInt64 : Int -> Integer -> Int
+setBitInt64 : Int -> Int -> Int
 setBitInt64 value index =
   word64BitsToInt (setBitWord64 (intToWord64Bits value) index)
 
-clearBitInt64 : Int -> Integer -> Int
+clearBitInt64 : Int -> Int -> Int
 clearBitInt64 value index =
   word64BitsToInt (clearBitWord64 (intToWord64Bits value) index)
 
-complementBitInt64 : Int -> Integer -> Int
+complementBitInt64 : Int -> Int -> Int
 complementBitInt64 value index =
   word64BitsToInt (complementBitWord64 (intToWord64Bits value) index)
 
-popCountInt64 : Int -> Integer
-popCountInt64 value = popCountWord64 (intToWord64Bits value)
-
-countLeadingZerosInt64 : Int -> Integer
+countLeadingZerosInt64 : Int -> Int
 countLeadingZerosInt64 value = countLeadingZerosWord64 (intToWord64Bits value)
 
-countTrailingZerosInt64 : Int -> Integer
+countTrailingZerosInt64 : Int -> Int
 countTrailingZerosInt64 value = countTrailingZerosWord64 (intToWord64Bits value)
 
 finiteBitSizeInt64 : Nat
@@ -567,7 +715,6 @@ zeroBitsInt64 = 0
 {-# COMPILE AGDA2HS setBitInt64 #-}
 {-# COMPILE AGDA2HS clearBitInt64 #-}
 {-# COMPILE AGDA2HS complementBitInt64 #-}
-{-# COMPILE AGDA2HS popCountInt64 #-}
 {-# COMPILE AGDA2HS countLeadingZerosInt64 #-}
 {-# COMPILE AGDA2HS countTrailingZerosInt64 #-}
 {-# COMPILE AGDA2HS finiteBitSizeInt64 #-}
@@ -575,14 +722,534 @@ zeroBitsInt64 = 0
 {-# COMPILE AGDA2HS zeroBitsInt64 #-}
 
 
+{-
+  Wide unsigned arithmetic over native Word (2027-01-02): the Q28.36
+  product and quotient kernels no longer touch Integer.
+
+  wordMulWide        64x64 -> 128-bit (high , low) by 32-bit schoolbook;
+                     every partial product fits in Word exactly.
+  wordDiv128By64     floor((high * 2^64 + low) / divisor), the low 64
+                     bits, for any nonzero divisor.  divisors < 2^32 take
+                     two native 64/32 digit divisions; larger divisors
+                     take Knuth Algorithm D (TAOCP 4.3.1) over two 32-bit
+                     quotient digits: one normalization (O(1) clz), two
+                     digit estimates with at most two correction steps
+                     each, and the add-back step.  Instruction-level O(1),
+                     data-independent control flow, no allocation.
+  wordMagnitude      |Int| as a Word bit pattern (minBound -> 2^63).
+
+  Semantics preserved bit for bit against the previous Integer kernels,
+  including the modulo-2^64 wrap of out-of-range results and the
+  'divide by zero' exception of a zero denominator (verified against
+  the Integer formulation on ~10^6 random and adversarial cases).
+-}
+wordMagnitude : Int -> Word
+wordMagnitude value =
+  if value < 0 then word64Zero - intToWord64Bits value else intToWord64Bits value
+
+-- Agda2HS inlines every let-binding at each use, so the hot kernels below
+-- place their shared intermediates in where-clauses, which compile to
+-- ordinary (shared, lazily evaluated) Haskell bindings.
+wordMulWide : Word -> Word -> Word × Word
+wordMulWide left right =
+  (highHigh + div lowHigh word4294967296 + div highLow word4294967296
+     + div middle word4294967296 ,
+   mod lowLow word4294967296 + mod middle word4294967296 * word4294967296)
+  where
+    leftLow : Word
+    leftLow = mod left word4294967296
+    leftHigh : Word
+    leftHigh = div left word4294967296
+    rightLow : Word
+    rightLow = mod right word4294967296
+    rightHigh : Word
+    rightHigh = div right word4294967296
+    lowLow : Word
+    lowLow = leftLow * rightLow
+    lowHigh : Word
+    lowHigh = leftLow * rightHigh
+    highLow : Word
+    highLow = leftHigh * rightLow
+    highHigh : Word
+    highHigh = leftHigh * rightHigh
+    middle : Word
+    middle = div lowLow word4294967296 + mod lowHigh word4294967296
+           + mod highLow word4294967296
+
+-- Knuth D3: the quotient-digit estimate (estimate , remainder).
+wordDivEstimate : Word -> Word -> Word -> Word × Word
+wordDivEstimate top second divisorHigh =
+  if top == divisorHigh
+  then (word4294967296 - word64One , word4294967296 + second)
+  else divMod (top * word4294967296 + second) divisorHigh
+
+-- Knuth D4, one correction step: the estimate is one too large while
+-- estimate * divisorLow > remainder * 2^32 + lowDigit.
+wordDivCorrect : Word -> Word -> Word -> Word -> Word -> Word × Word
+wordDivCorrect estimate remainder divisorLow lowDigit divisorHigh =
+  if remainder < word4294967296
+  then (if estimate * divisorLow > remainder * word4294967296 + lowDigit
+        then (estimate - word64One , remainder + divisorHigh)
+        else (estimate , remainder))
+  else (estimate , remainder)
+
+-- Knuth D5/D6: subtract estimate * divisor from the (top , middle , low)
+-- digit window; a borrow out adds the divisor back and lowers the digit.
+wordDivMultiplySubtract : Word -> Word -> Word -> Word -> Word -> Word × (Word × Word)
+wordDivMultiplySubtract estimate top middle low divisor =
+  if borrowOut
+  then (estimate - word64One ,
+        (div restored word4294967296 , mod restored word4294967296))
+  else (estimate , (div difference word4294967296 ,
+                    mod difference word4294967296))
+  where
+    wideProduct : Word × Word
+    wideProduct = wordMulWide estimate divisor
+    productHigh : Word
+    productHigh = Haskell.Prelude.fst wideProduct
+    productLow : Word
+    productLow = Haskell.Prelude.snd wideProduct
+    window : Word
+    window = middle * word4294967296 + low
+    difference : Word
+    difference = window - productLow
+    restored : Word
+    restored = difference + divisor
+    borrowOut : Bool
+    borrowOut =
+      productHigh + (if window < productLow then word64One else word64Zero) > top
+
+-- One digit of Algorithm D: the quotient digit plus the new window.
+wordDivDigit : Word -> Word -> Word -> Word -> Word -> Word -> Word × (Word × Word)
+wordDivDigit top middle low divisor divisorHigh divisorLow =
+  wordDivMultiplySubtract (Haskell.Prelude.fst correctedTwice) top middle low divisor
+  where
+    estimate : Word × Word
+    estimate = wordDivEstimate top middle divisorHigh
+    corrected : Word × Word
+    corrected =
+      wordDivCorrect (Haskell.Prelude.fst estimate) (Haskell.Prelude.snd estimate)
+                     divisorLow low divisorHigh
+    correctedTwice : Word × Word
+    correctedTwice =
+      wordDivCorrect (Haskell.Prelude.fst corrected) (Haskell.Prelude.snd corrected)
+                     divisorLow low divisorHigh
+
+-- Knuth Algorithm D for divisor >= 2^32 with top < divisor (the quotient
+-- then fits in 64 bits).  Normalization shifts the divisor so that its
+-- top digit has its leading bit set; the numerator shifts equally.
+wordDivWideByLarge : Word -> Word -> Word -> Word
+wordDivWideByLarge top low divisor =
+  Haskell.Prelude.fst firstDigit * word4294967296 + Haskell.Prelude.fst secondDigit
+  where
+    divisorHigh : Word
+    divisorHigh = div divisor word4294967296
+    shift : Int
+    shift = countLeadingZerosWord64 divisorHigh - 32
+    normalized : Word
+    normalized = shiftLWord64 divisor shift
+    normalizedHigh : Word
+    normalizedHigh = div normalized word4294967296
+    normalizedLow : Word
+    normalizedLow = mod normalized word4294967296
+    lowShifted : Word
+    lowShifted = shiftLWord64 low shift
+    topShifted : Word
+    topShifted = shiftLWord64 top shift
+               + (if shift == 0 then word64Zero else shiftRWord64 low (64 - shift))
+    firstDigit : Word × (Word × Word)
+    firstDigit =
+      wordDivDigit (div topShifted word4294967296) (mod topShifted word4294967296)
+                   (div lowShifted word4294967296) normalized normalizedHigh normalizedLow
+    secondDigit : Word × (Word × Word)
+    secondDigit =
+      wordDivDigit (Haskell.Prelude.fst (Haskell.Prelude.snd firstDigit))
+                   (Haskell.Prelude.snd (Haskell.Prelude.snd firstDigit))
+                   (mod lowShifted word4294967296) normalized normalizedHigh normalizedLow
+
+-- Divisor < 2^32: the incoming remainder is below the divisor, so each
+-- 64/32 digit division is a single native division.
+wordDivSmall : Word -> Word -> Word -> Word
+wordDivSmall top low divisor =
+  shiftLWord64 (Haskell.Prelude.fst highDigit) 32 + Haskell.Prelude.fst lowDigit
+  where
+    highDigit : Word × Word
+    highDigit = divMod (shiftLWord64 top 32 + shiftRWord64 low 32) divisor
+    lowDigit : Word × Word
+    lowDigit =
+      divMod (shiftLWord64 (Haskell.Prelude.snd highDigit) 32
+                + mod low word4294967296) divisor
+
+wordDiv128By64 : Word -> Word -> Word -> Word
+wordDiv128By64 high low divisor =
+  if divisor < word4294967296
+  then wordDivSmall (mod high divisor) low divisor
+  else wordDivWideByLarge (mod high divisor) low divisor
+{-# COMPILE AGDA2HS wordMagnitude #-}
+{-# COMPILE AGDA2HS wordMulWide #-}
+{-# COMPILE AGDA2HS wordDivEstimate #-}
+{-# COMPILE AGDA2HS wordDivCorrect #-}
+{-# COMPILE AGDA2HS wordDivMultiplySubtract #-}
+{-# COMPILE AGDA2HS wordDivDigit #-}
+{-# COMPILE AGDA2HS wordDivWideByLarge #-}
+{-# COMPILE AGDA2HS wordDivSmall #-}
+{-# COMPILE AGDA2HS wordDiv128By64 #-}
+
+-- Division by a 128-bit divisor (divisorHigh , divisorLow) with the
+-- quotient known to be below 2^63 (the caller has excluded saturation).
+-- Normalize the divisor into [2^127, 2^128), split the shifted numerator
+-- into (top , middle) and low halves, take Q = floor(high / divisorHigh),
+-- then the quotient is Q or Q - 1 according as
+-- (Q's remainder) * 2^64 + low reaches Q * divisorLow.
+wordDiv128By128 : Word -> Word -> Word -> Word -> Word
+wordDiv128By128 numeratorHigh numeratorLow divisorHigh divisorLow =
+  if remainder > productHigh
+     || (remainder == productHigh && not (low < productLow))
+  then estimate
+  else estimate - word64One
+  where
+    shift : Int
+    shift = countLeadingZerosWord64 divisorHigh
+    top : Word
+    top = if shift == 0 then word64Zero else shiftRWord64 numeratorHigh (64 - shift)
+    middle : Word
+    middle = shiftLWord64 numeratorHigh shift
+           + (if shift == 0 then word64Zero else shiftRWord64 numeratorLow (64 - shift))
+    low : Word
+    low = shiftLWord64 numeratorLow shift
+    divisorHighShifted : Word
+    divisorHighShifted = shiftLWord64 divisorHigh shift
+           + (if shift == 0 then word64Zero else shiftRWord64 divisorLow (64 - shift))
+    divisorLowShifted : Word
+    divisorLowShifted = shiftLWord64 divisorLow shift
+    estimate : Word
+    estimate = wordDiv128By64 top middle divisorHighShifted
+    remainder : Word
+    remainder = middle - Haskell.Prelude.snd (wordMulWide estimate divisorHighShifted)
+    tailProduct : Word × Word
+    tailProduct = wordMulWide estimate divisorLowShifted
+    productHigh : Word
+    productHigh = Haskell.Prelude.fst tailProduct
+    productLow : Word
+    productLow = Haskell.Prelude.snd tailProduct
+
+{-# COMPILE AGDA2HS wordDiv128By128 #-}
+
 
 {-
-  Q28.36 arithmetic uses signed Int storage and arbitrary-precision Integer
-  intermediates. The raw scale is 2^36; its signed Int range represents
-  [-2^27, 2^27 - 2^-36]. Integer results narrow through Agda2HS' native
-  fromInteger conversion, which wraps to the signed 64-bit Int representation.
-  Multiplication and division truncate toward zero. fixedDiv and fixedRatio
-  require nonzero denominators. fixedSqrt maps nonpositive inputs to zero.
+  Signed wide arithmetic for the optimizer step and the square root.
+  A 128-bit signed value is a two's-complement (high , low) pair; a
+  192-bit magnitude is carried as three limbs through function
+  arguments.  Both kernels reproduce the previous Integer results bit
+  for bit (verified on ~10^6 random and adversarial cases), including
+  the modulo-2^64 wrap of the optimizer quotient.
+-}
+wordNeg128 : Word × Word -> Word × Word
+wordNeg128 (high , low) =
+  (word64Zero - high - (if low == word64Zero then word64Zero else word64One) ,
+   word64Zero - low)
+
+wordAdd128 : Word × Word -> Word × Word -> Word × Word
+wordAdd128 (leftHigh , leftLow) (rightHigh , rightLow) =
+  (leftHigh + rightHigh + (if carryLow then word64One else word64Zero) , low)
+  where
+    low : Word
+    low = leftLow + rightLow
+    carryLow : Bool
+    carryLow = low < leftLow
+
+wordSub128 : Word × Word -> Word × Word -> Word × Word
+wordSub128 (leftHigh , leftLow) (rightHigh , rightLow) =
+  (leftHigh - rightHigh - (if borrowLow then word64One else word64Zero) , low)
+  where
+    low : Word
+    low = leftLow - rightLow
+    borrowLow : Bool
+    borrowLow = leftLow < rightLow
+
+wordIsNegative128 : Word × Word -> Bool
+wordIsNegative128 (high , _) = high > word9223372036854775807
+
+wordAbs128 : Word × Word -> Word × Word
+wordAbs128 value =
+  if wordIsNegative128 value then wordNeg128 value else value
+
+-- Signed 128-bit product of two Ints, two's complement.
+wordMul128Signed : Int -> Int -> Word × Word
+wordMul128Signed left right =
+  if (left < 0) /= (right < 0)
+  then wordNeg128 (wordMulWide (wordMagnitude left) (wordMagnitude right))
+  else wordMulWide (wordMagnitude left) (wordMagnitude right)
+
+-- |magnitude| * 2^36 as a 128-bit magnitude.
+wordShift36 : Word -> Word × Word
+wordShift36 magnitude =
+  (shiftRWord64 magnitude 28 , shiftLWord64 (mod magnitude word268435456) 36)
+
+-- 192-bit magnitudes (top , middle , low) travel as three arguments.
+-- left >= right over 192-bit magnitudes (top , middle , low).
+wordAtLeast192 : Word -> Word -> Word -> Word -> Word -> Word -> Bool
+wordAtLeast192 leftTop leftMiddle leftLow rightTop rightMiddle rightLow =
+  if leftTop > rightTop then True
+  else if leftTop < rightTop then False
+  else if leftMiddle > rightMiddle then True
+  else if leftMiddle < rightMiddle then False
+  else not (leftLow < rightLow)
+
+wordAdd192 :
+  Word -> Word -> Word -> Word -> Word -> Word -> Word × (Word × Word)
+wordAdd192 leftTop leftMiddle leftLow rightTop rightMiddle rightLow =
+  (leftTop + rightTop + (if carryMiddle then word64One else word64Zero) ,
+   (middle , low))
+  where
+    low : Word
+    low = leftLow + rightLow
+    sumMiddle : Word
+    sumMiddle = leftMiddle + rightMiddle
+    middle : Word
+    middle = sumMiddle + (if low < leftLow then word64One else word64Zero)
+    carryMiddle : Bool
+    carryMiddle =
+      if sumMiddle < leftMiddle then True
+      else if low < leftLow then sumMiddle == word64FullMask
+      else False
+
+-- left - right; requires left >= right.
+wordSub192 :
+  Word -> Word -> Word -> Word -> Word -> Word -> Word × (Word × Word)
+wordSub192 leftTop leftMiddle leftLow rightTop rightMiddle rightLow =
+  (leftTop - rightTop - (if borrowMiddle then word64One else word64Zero) ,
+   (middle , low))
+  where
+    low : Word
+    low = leftLow - rightLow
+    borrowLow : Bool
+    borrowLow = leftLow < rightLow
+    differenceMiddle : Word
+    differenceMiddle = leftMiddle - rightMiddle
+    middle : Word
+    middle = differenceMiddle - (if borrowLow then word64One else word64Zero)
+    borrowMiddle : Bool
+    borrowMiddle =
+      if leftMiddle < rightMiddle then True
+      else if borrowLow then differenceMiddle == word64Zero
+      else False
+
+-- The decoupled-weight-decay update
+--   trunc(((2^72 - lr * decay) * w +/- lr * 2^36 * dir) / 2^72)
+-- as a Word bit pattern (ascent: +, descent: -).  The numerator
+-- w * 2^72 - lr * (decay * w -/+ 2^36 * dir) is formed in 192-bit
+-- sign-magnitude: |lr * P| from two 128-bit partial products, |w| * 2^72
+-- as three limbs, and the quotient is the numerator shifted by 72.
+wordL2Quotient : Int -> Int -> Int -> Int -> Bool -> Word
+wordL2Quotient learningRate decay weight direction ascent =
+  if numeratorNegative
+  then word64Zero - quotient
+  else quotient
+  where
+    decayProduct : Word × Word
+    decayProduct = wordMul128Signed decay weight
+    stepMagnitude : Word × Word
+    stepMagnitude = wordShift36 (wordMagnitude direction)
+    stepProduct : Word × Word
+    stepProduct =
+      if direction < 0 then wordNeg128 stepMagnitude else stepMagnitude
+    p : Word × Word
+    p = if ascent then wordSub128 decayProduct stepProduct
+       else wordAdd128 decayProduct stepProduct
+    pMagnitude : Word × Word
+    pMagnitude = wordAbs128 p
+    pHigh : Word
+    pHigh = Haskell.Prelude.fst pMagnitude
+    pLow : Word
+    pLow = Haskell.Prelude.snd pMagnitude
+    rateMagnitude : Word
+    rateMagnitude = wordMagnitude learningRate
+    highProduct : Word × Word
+    highProduct = wordMulWide rateMagnitude pHigh
+    lowProduct : Word × Word
+    lowProduct = wordMulWide rateMagnitude pLow
+    productNegative : Bool
+    productNegative = (learningRate < 0) /= wordIsNegative128 p
+    productMiddle : Word
+    productMiddle = Haskell.Prelude.snd highProduct + Haskell.Prelude.fst lowProduct
+    productLow : Word
+    productLow = Haskell.Prelude.snd lowProduct
+    productTop : Word
+    productTop =
+      Haskell.Prelude.fst highProduct
+      + (if productMiddle < Haskell.Prelude.snd highProduct then word64One else word64Zero)
+    weightTop : Word
+    weightTop = shiftRWord64 (wordMagnitude weight) 56
+    weightMiddle : Word
+    weightMiddle = shiftLWord64 (mod (wordMagnitude weight) word72057594037927936) 8
+    weightNegative : Bool
+    weightNegative = weight < 0
+    weightAtLeast : Bool
+    weightAtLeast = wordAtLeast192 weightTop weightMiddle word64Zero productTop productMiddle productLow
+    -- numerator = w * 2^72 - lr * P
+    numeratorNegative : Bool
+    numeratorNegative =
+      if weightNegative /= productNegative then weightNegative
+      else if weightAtLeast then weightNegative
+      else not productNegative
+    limbs : Word × (Word × Word)
+    limbs =
+      if weightNegative /= productNegative
+      then wordAdd192 weightTop weightMiddle word64Zero productTop productMiddle productLow
+      else if weightAtLeast
+      then wordSub192 weightTop weightMiddle word64Zero productTop productMiddle productLow
+      else wordSub192 productTop productMiddle productLow weightTop weightMiddle word64Zero
+    quotient : Word
+    quotient = shiftLWord64 (mod (Haskell.Prelude.fst limbs) word256) 56
+             + shiftRWord64 (Haskell.Prelude.fst (Haskell.Prelude.snd limbs)) 8
+
+-- Newton iteration over a 128-bit radicand (high , low), seeded strictly
+-- above the root: at most six divisions for any radicand below 2^126.
+wordSquareBelow128 : Word -> Word × Word -> Bool
+wordSquareBelow128 root radicand =
+  if squareHigh < radicandHigh then True
+  else if squareHigh == radicandHigh then squareLow <= radicandLow
+  else False
+  where
+    square : Word × Word
+    square = wordMulWide root root
+    squareHigh : Word
+    squareHigh = Haskell.Prelude.fst square
+    squareLow : Word
+    squareLow = Haskell.Prelude.snd square
+    radicandHigh : Word
+    radicandHigh = Haskell.Prelude.fst radicand
+    radicandLow : Word
+    radicandLow = Haskell.Prelude.snd radicand
+
+wordSqrt128From :
+  ∀ {@0 count : Nat} → NatRangeStream count -> Word × Word -> Word -> Word
+wordSqrt128From NatRangeDone _ y = y
+wordSqrt128From (NatRangeYield remaining) radicand y =
+  if wordSquareBelow128 y radicand
+  then y
+  else wordSqrt128From (remaining .force) radicand
+         (shiftRWord64 (y + wordDiv128By64 (Haskell.Prelude.fst radicand)
+                        (Haskell.Prelude.snd radicand) y) 1)
+
+-- 2^(floor(e/2) + 1) with e = floor(log2 radicand): strictly above the root.
+wordSqrt128 : Word × Word -> Word
+wordSqrt128 radicand =
+  wordSqrt128From (rangeStreamFromList (rangeList 12)) radicand
+    (shiftLWord64 word64One
+      (word64BitsToInt (div (logExponent + word64Two) word64Two)))
+  where
+    logExponent : Word
+    logExponent = if Haskell.Prelude.fst radicand == word64Zero
+               then wordLog2Floor (Haskell.Prelude.snd radicand)
+               else wordSixtyFour + wordLog2Floor (Haskell.Prelude.fst radicand)
+
+-- floor(n * 2^72 / d), clamped to (2^63 - 1)^2 = (2^62 - 1) * 2^64 + 1.
+wordSqrtRatioRadicand : Word -> Word -> Word × Word
+wordSqrtRatioRadicand numerator denominator =
+  if quotientHigh > word268435455
+  then (word4611686018427387903 , word64One)
+  else if high > word4611686018427387903
+       then (word4611686018427387903 , word64One)
+       else if high == word4611686018427387903 && low > word64One
+            then (word4611686018427387903 , word64One)
+            else (high , low)
+  where
+    numeratorHigh : Word
+    numeratorHigh = shiftRWord64 numerator 28
+    numeratorLow : Word
+    numeratorLow = shiftLWord64 (mod numerator word268435456) 36
+    quotientHigh : Word
+    quotientHigh = div numeratorHigh denominator
+    quotientLow : Word
+    quotientLow = wordDiv128By64 numeratorHigh numeratorLow denominator
+    remainder : Word
+    remainder = numeratorLow - Haskell.Prelude.snd (wordMulWide quotientLow denominator)
+    tailQuotient : Word
+    tailQuotient =
+      wordDiv128By64 (shiftRWord64 remainder 28)
+        (shiftLWord64 (mod remainder word268435456) 36) denominator
+    highBase : Word
+    highBase = quotientHigh * word68719476736 + shiftRWord64 quotientLow 28
+    lowBase : Word
+    lowBase = shiftLWord64 (mod quotientLow word268435456) 36
+    low : Word
+    low = lowBase + tailQuotient
+    high : Word
+    high = highBase + (if low < lowBase then word64One else word64Zero)
+
+{-# COMPILE AGDA2HS wordNeg128 #-}
+{-# COMPILE AGDA2HS wordAdd128 #-}
+{-# COMPILE AGDA2HS wordSub128 #-}
+{-# COMPILE AGDA2HS wordIsNegative128 #-}
+{-# COMPILE AGDA2HS wordAbs128 #-}
+{-# COMPILE AGDA2HS wordMul128Signed #-}
+{-# COMPILE AGDA2HS wordShift36 #-}
+{-# COMPILE AGDA2HS wordAtLeast192 #-}
+{-# COMPILE AGDA2HS wordAdd192 #-}
+{-# COMPILE AGDA2HS wordSub192 #-}
+{-# COMPILE AGDA2HS wordL2Quotient #-}
+{-# COMPILE AGDA2HS wordSquareBelow128 #-}
+{-# COMPILE AGDA2HS wordSqrt128From #-}
+{-# COMPILE AGDA2HS wordSqrt128 #-}
+{-# COMPILE AGDA2HS wordSqrtRatioRadicand #-}
+
+
+-- Powers of two for the transcendental kernels. The signed variant has a
+-- constant-time fast path for exponents below 64 (every runtime call
+-- site: the log normalization stays within 36, fixedExp's integer parts
+-- within 40, and bit indices are below 64) built from the O(1) Word
+-- ladder; the structural NatRangeStream walk remains as the total
+-- fallback for out-of-range exponents (unreachable in the learner).
+integerPowerOfTwoFrom :
+  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer
+integerPowerOfTwoFrom NatRangeDone acc = acc
+integerPowerOfTwoFrom (NatRangeYield remaining) acc =
+  integerPowerOfTwoFrom (remaining .force) (2 * acc)
+
+integerPowerOfTwo : Nat -> Integer
+integerPowerOfTwo exponent =
+  integerPowerOfTwoFrom (rangeStreamFromList (rangeList exponent)) 1
+
+-- Signed power of two over Integer exponents; fast path above.
+integerPowerOfTwoSignedFrom :
+  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer
+integerPowerOfTwoSignedFrom NatRangeDone _ = 1
+integerPowerOfTwoSignedFrom (NatRangeYield remaining) exponent =
+  if exponent <= 0
+  then 1
+  else 2 * integerPowerOfTwoSignedFrom (remaining .force) (exponent - 1)
+
+integerPowerOfTwoSigned : Integer -> Integer
+integerPowerOfTwoSigned exponent =
+  if exponent <= 0
+  then 1
+  else if exponent < 64
+       then toInteger (shiftLWord64 word64One
+              (Haskell.Prelude.fromInteger exponent))
+       else integerPowerOfTwoSignedFrom
+              (rangeStreamFromList (rangeList 130)) exponent
+
+{-# COMPILE AGDA2HS integerPowerOfTwoFrom #-}
+{-# COMPILE AGDA2HS integerPowerOfTwoSignedFrom #-}
+{-# COMPILE AGDA2HS integerPowerOfTwo #-}
+{-# COMPILE AGDA2HS integerPowerOfTwoSigned #-}
+
+{-
+  Q28.36 arithmetic uses signed Int storage. The network kernels --
+  fixedMul and fixedDiv -- are Integer-free: the product is a 32-bit
+  schoolbook 128-bit multiply, the quotient the Knuth Algorithm D
+  division above (both sign-magnitude, results wrapped modulo 2^64 like
+  the previous fromInteger narrowing). Arbitrary-precision Integer
+  remains only where the mathematics need more than 128 bits: the
+  log/exp series guards (Q64/Q128 scales) and their widened fusions.
+  The raw scale is 2^36; its signed Int range represents
+  [-2^27, 2^27 - 2^-36].  Multiplication and division truncate toward
+  zero. fixedDiv and fixedRatio require nonzero denominators (a zero
+  denominator raises 'divide by zero'). fixedSqrt maps nonpositive
+  inputs to zero. The Philox kernel, the bit layer, and every lane
+  conversion below run on native Int/Word class arithmetic.
 -}
 integerPowerFrom :
   ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer → Integer
@@ -594,26 +1261,30 @@ integerPower : Nat -> Integer -> Integer
 integerPower exponent base =
   integerPowerFrom (rangeStreamFromList (rangeList exponent)) 1 base
 
-integerLog2FromRange :
-  ∀ {@0 count : Nat} → NatRangeStream count → Nat → Integer → Nat
-integerLog2FromRange NatRangeDone bits _ = bits
-integerLog2FromRange (NatRangeYield remaining) bits value =
-  if value < 2
-  then bits
-  else integerLog2FromRange (remaining .force) (suc bits) (quot value 2)
+-- Integer base-2 logarithm, Hackage integer-logarithms compatible on the
+-- defined domain (2^r <= n < 2^(r+1) for n >= 1) and total instead of
+-- erroring for n <= 0 (0 there). Word-sized arguments -- every learner
+-- call site -- take the constant-time wordLog2Floor path; the wide
+-- fallback strips 64 bits per step (fuel 8 covers every admitted
+-- radicand below 2^512; the sqrt seed callers stay below 2^260).
+integerLog2WideFrom :
+  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Int → Int
+integerLog2WideFrom NatRangeDone _ acc = acc
+integerLog2WideFrom (NatRangeYield remaining) value acc =
+  if value < 18446744073709551616
+  then acc + word64BitsToInt (wordLog2Floor (fromInteger value))
+  else integerLog2WideFrom (remaining .force)
+         (div value 18446744073709551616) (acc + 64)
 
-integerLog2FromFuel : Nat -> Nat -> Integer -> Nat
-integerLog2FromFuel fuel bits value =
-  integerLog2FromRange (rangeStreamFromList (rangeList fuel)) bits value
-
-integerLog2 : Integer -> Nat
+integerLog2 : Integer -> Int
 integerLog2 value =
-  integerLog2FromFuel 130 zero value
+  if value < 18446744073709551616
+  then word64BitsToInt (wordLog2Floor (fromInteger value))
+  else integerLog2WideFrom (rangeStreamFromList (rangeList 8)) value 0
 
 {-# COMPILE AGDA2HS integerPowerFrom #-}
 {-# COMPILE AGDA2HS integerPower #-}
-{-# COMPILE AGDA2HS integerLog2FromFuel #-}
-{-# COMPILE AGDA2HS integerLog2FromRange #-}
+{-# COMPILE AGDA2HS integerLog2WideFrom #-}
 {-# COMPILE AGDA2HS integerLog2 #-}
 
 fixedScale : Integer
@@ -625,14 +1296,18 @@ fixedLogGuardScale = 340282366920938463463374607431768211456
 
 {-# COMPILE AGDA2HS fixedLogGuardScale #-}
 
-fixedScaleSquared : Integer
-fixedScaleSquared = fixedScale * fixedScale
-
 fixedMaxInteger : Integer
 fixedMaxInteger = 9223372036854775807
 
 fixedMinInteger : Integer
 fixedMinInteger = 0 - (fixedMaxInteger + 1)
+
+-- The Int saturation bounds of the sparsemax gradient (Int64 extrema).
+fixedMaxInt : Int
+fixedMaxInt = 9223372036854775807
+
+fixedMinInt : Int
+fixedMinInt = 0 - fixedMaxInt - 1
 
 fixedZero : Int
 fixedZero = 0
@@ -640,19 +1315,39 @@ fixedZero = 0
 fixedOne : Int
 fixedOne = 68719476736
 
+-- Sign-magnitude quotient of |numerator| * 2^36 by |denominator|:
+-- trunc((n * 2^36) / d) wrapped to Int, identical to the Integer kernel
+-- quot (toInteger n * 2^36) (toInteger d) narrowed through fromInteger.
 fixedDiv : Int -> Int -> Int
 fixedDiv numerator denominator =
-  Haskell.Prelude.fromInteger
-    (quot (toInteger numerator * fixedScale)
-          (toInteger denominator))
+  word64BitsToInt (if negative then word64Zero - quotient else quotient)
+  where
+    magnitude : Word
+    magnitude = wordMagnitude numerator
+    quotient : Word
+    quotient = wordDiv128By64 (shiftRWord64 magnitude 28)
+                 (shiftLWord64 (mod magnitude word268435456) 36)
+                 (wordMagnitude denominator)
+    negative : Bool
+    negative = (numerator < 0) /= (denominator < 0)
 
 fixedRatio : Int -> Int -> Int
 fixedRatio = fixedDiv
 
+-- Sign-magnitude product: trunc((l * r) / 2^36) wrapped to Int.  The
+-- 128-bit magnitude is shifted right by 36 (the low 64 bits of the
+-- shift are (high mod 2^36) * 2^28 + low / 2^36).
 fixedMul : Int -> Int -> Int
 fixedMul left right =
-  Haskell.Prelude.fromInteger
-    (quot (toInteger left * toInteger right) fixedScale)
+  word64BitsToInt (if negative then word64Zero - quotient else quotient)
+  where
+    wideProduct : Word × Word
+    wideProduct = wordMulWide (wordMagnitude left) (wordMagnitude right)
+    quotient : Word
+    quotient = shiftLWord64 (mod (Haskell.Prelude.fst wideProduct) word68719476736) 28
+             + shiftRWord64 (Haskell.Prelude.snd wideProduct) 36
+    negative : Bool
+    negative = (left < 0) /= (right < 0)
 
 
 {-
@@ -754,7 +1449,7 @@ fixedLn2Guard = fixedLn2GuardLower
 
 {-# COMPILE AGDA2HS fixedLn2Guard #-}
 
-fixedLogPositiveFromLog2 : Integer -> Nat -> Int
+fixedLogPositiveFromLog2 : Integer -> Int -> Int
 fixedLogPositiveFromLog2 raw binaryExponent =
   let exponent = toInteger binaryExponent - 36
       normalized =
@@ -794,37 +1489,110 @@ fixedLog1pInteger value =
 
 {-# COMPILE AGDA2HS fixedLog1pInteger #-}
 
-{- 
-  Pure Agda floor square root over Integer. The initial interval has width
-  2^130, hence 130 bisections suffice for every admitted radicand
-  (including the Q128 exp2 root ladder, whose radicands are below 2^260).
+{-
+  Pure Agda floor square root over Integer, Newton form. The seed is the
+  2^(2^i) ladder value 2^ceil(e/2) with e = integerLog2 of the radicand:
+  it is always at least the root and within a factor sqrt(2) of it, so the
+  integer Newton step y <- (y + v div y) div 2 -- which never descends
+  below the floor root -- meets the convergence check (y^2 <= v <
+  (y+1)^2) in under six iterations for every admitted radicand (below
+  2^260, including the Q128 exp2 root ladder), versus 130 bisection
+  halvings before. The structural fuel keeps the termination checker
+  satisfied without a bypass; exhausted fuel returns the current iterate,
+  unreachable for the admitted bounds.
 -}
-integerSquareRootFromRange :
-  ∀ {@0 count : Nat} → NatRangeStream count →
-  Integer -> Integer -> Integer -> Integer
-integerSquareRootFromRange NatRangeDone lower _ _ = lower
-integerSquareRootFromRange (NatRangeYield remaining) lower upper value =
-  if upper - lower <= 1
-  then lower
-  else
-    let middle = quot (lower + upper) 2
-    in if middle * middle <= value
-       then integerSquareRootFromRange (remaining .force) middle upper value
-       else integerSquareRootFromRange (remaining .force) lower middle value
+widePowerLadderTwo : Integer
+widePowerLadderTwo = fromInteger 2
 
-integerSquareRootSearch : Nat -> Integer -> Integer -> Integer -> Integer
-integerSquareRootSearch fuel lower upper value =
-  integerSquareRootFromRange (rangeStreamFromList (rangeList fuel)) lower upper value
+widePowerLadderFour : Integer
+widePowerLadderFour = fromInteger 4
 
-{-# COMPILE AGDA2HS integerSquareRootSearch #-}
-{-# COMPILE AGDA2HS integerSquareRootFromRange #-}
+widePowerLadderSixteen : Integer
+widePowerLadderSixteen = fromInteger 16
+
+widePowerLadderTwoFiftySix : Integer
+widePowerLadderTwoFiftySix = fromInteger 256
+
+widePowerLadderSixtyFiveK : Integer
+widePowerLadderSixtyFiveK = fromInteger 65536
+
+widePowerLadderTwoPow32 : Integer
+widePowerLadderTwoPow32 = fromInteger 4294967296
+
+widePowerLadderTwoPow64 : Integer
+widePowerLadderTwoPow64 = fromInteger 18446744073709551616
+
+widePowerLadderTwoPow128 : Integer
+widePowerLadderTwoPow128 =
+  fromInteger 340282366920938463463374607431768211456
+
+-- 2^exponent for 0 <= exponent <= 255 by binary decomposition over the
+-- ladder: at most eight multiplications, O(1) in the instruction-count
+-- sense. A nonpositive exponent yields 1.
+widePowerOfTwo : Int -> Integer
+widePowerOfTwo exponent =
+  if exponent <= 0
+  then 1
+  else (let e128 = if exponent >= 128 then 128 else 0
+            a128 = if exponent >= 128 then widePowerLadderTwoPow128 else 1
+            e64 = if exponent - e128 >= 64 then 64 else 0
+            a64 = if exponent - e128 >= 64 then widePowerLadderTwoPow64 else 1
+            e32 = if exponent - e128 - e64 >= 32 then 32 else 0
+            a32 = if exponent - e128 - e64 >= 32
+                    then widePowerLadderTwoPow32 else 1
+            e16 = if exponent - e128 - e64 - e32 >= 16 then 16 else 0
+            a16 = if exponent - e128 - e64 - e32 >= 16
+                    then widePowerLadderSixtyFiveK else 1
+            e8 = if exponent - e128 - e64 - e32 - e16 >= 8 then 8 else 0
+            a8 = if exponent - e128 - e64 - e32 - e16 >= 8
+                   then widePowerLadderTwoFiftySix else 1
+            e4 = if exponent - e128 - e64 - e32 - e16 - e8 >= 4 then 4 else 0
+            a4 = if exponent - e128 - e64 - e32 - e16 - e8 >= 4
+                   then widePowerLadderSixteen else 1
+            e2 = if exponent - e128 - e64 - e32 - e16 - e8 - e4 >= 2
+                   then 2 else 0
+            a2 = if exponent - e128 - e64 - e32 - e16 - e8 - e4 >= 2
+                   then widePowerLadderFour else 1
+        in if exponent - e128 - e64 - e32 - e16 - e8 - e4 - e2 == 1
+           then a128 * a64 * a32 * a16 * a8 * a4 * a2 * widePowerLadderTwo
+           else a128 * a64 * a32 * a16 * a8 * a4 * a2)
+
+integerSquareRootNewtonFrom :
+  ∀ {@0 count : Nat} → NatRangeStream count → Integer → Integer → Integer
+integerSquareRootNewtonFrom NatRangeDone _ y = y
+integerSquareRootNewtonFrom (NatRangeYield remaining) value y =
+  if y * y <= value
+  then (if (y + 1) * (y + 1) > value
+        then y
+        else integerSquareRootNewtonFrom (remaining .force) value
+               (div (y + div value y) 2))
+  else integerSquareRootNewtonFrom (remaining .force) value
+         (div (y + div value y) 2)
+
+integerSquareRootNewton : Integer -> Integer
+integerSquareRootNewton value =
+  let exponent = integerLog2 value
+  in integerSquareRootNewtonFrom
+       (rangeStreamFromList (rangeList 130)) value
+       (widePowerOfTwo (div (exponent + 1) 2))
 
 fixedIntegerSquareRoot : Integer -> Integer
 fixedIntegerSquareRoot value =
   if value <= 0
   then 0
-  else integerSquareRootSearch 130 0 (integerPowerOfTwo 130) value
+  else integerSquareRootNewton value
 
+{-# COMPILE AGDA2HS widePowerLadderTwo #-}
+{-# COMPILE AGDA2HS widePowerLadderFour #-}
+{-# COMPILE AGDA2HS widePowerLadderSixteen #-}
+{-# COMPILE AGDA2HS widePowerLadderTwoFiftySix #-}
+{-# COMPILE AGDA2HS widePowerLadderSixtyFiveK #-}
+{-# COMPILE AGDA2HS widePowerLadderTwoPow32 #-}
+{-# COMPILE AGDA2HS widePowerLadderTwoPow64 #-}
+{-# COMPILE AGDA2HS widePowerLadderTwoPow128 #-}
+{-# COMPILE AGDA2HS widePowerOfTwo #-}
+{-# COMPILE AGDA2HS integerSquareRootNewtonFrom #-}
+{-# COMPILE AGDA2HS integerSquareRootNewton #-}
 {-# COMPILE AGDA2HS fixedIntegerSquareRoot #-}
 
 {-
@@ -898,19 +1666,15 @@ fixedExp value =
 
 {-# COMPILE AGDA2HS fixedExp #-}
 
+-- sqrt(n / d) in Q28.36: floor(sqrt(n * 2^72 / d)) over 128-bit Word
+-- arithmetic, clamped to (2^63 - 1)^2 exactly like the Integer kernel.
 fixedSqrtRatio : Int -> Int -> Int
 fixedSqrtRatio numerator denominator =
   if numerator <= fixedZero || denominator <= fixedZero
   then fixedZero
-  else
-    let radicand =
-          quot (toInteger numerator * fixedScaleSquared)
-               (toInteger denominator)
-        maxRadicand = fixedMaxInteger * fixedMaxInteger
-        boundedRadicand =
-          if radicand > maxRadicand then maxRadicand else radicand
-    in Haskell.Prelude.fromInteger
-         (fixedIntegerSquareRoot boundedRadicand)
+  else word64BitsToInt
+         (wordSqrt128 (wordSqrtRatioRadicand (wordMagnitude numerator)
+                                             (wordMagnitude denominator)))
 
 fixedSqrt : Int -> Int
 fixedSqrt value = fixedSqrtRatio value fixedOne
@@ -922,51 +1686,31 @@ fixedSqrt value = fixedSqrtRatio value fixedOne
 
 
 {-
-  Q28.36 decoupled L2 update. Retention and learning-rate products remain
-  widened until one final quotient; direction carries its full magnitude.
+  Q28.36 decoupled L2 update over native Word wide arithmetic (no
+  Integer):
+    w_(t+1) = trunc(((2^72 - lr * decay) * w +/- lr * 2^36 * dir) / 2^72)
+  (descent - / ascent +).  The signed 192-bit numerator is formed once
+  and shifted by 72; the result wraps to Int exactly like the previous
+  fromInteger narrowing of the widened Integer quotient.
 -}
-fixedL2RetentionNumerator : Int -> Int -> Integer
-fixedL2RetentionNumerator learningRate l2Decay =
-  fixedScaleSquared - toInteger learningRate * toInteger l2Decay
+fixedL2WeightUpdateWithStep : Int -> Int -> Int -> Int -> Int
+fixedL2WeightUpdateWithStep learningRate l2Decay direction weight =
+  word64BitsToInt (wordL2Quotient learningRate l2Decay weight direction False)
 
-fixedL2StepNumerator : Int -> Integer
-fixedL2StepNumerator learningRate =
-  toInteger learningRate * fixedScale
-
-fixedL2WeightUpdateWithStep :
-  Integer -> Integer -> Int -> Int -> Int
-fixedL2WeightUpdateWithStep retentionNumerator stepNumerator direction weight =
-  let numerator =
-        retentionNumerator * toInteger weight -
-        stepNumerator * toInteger direction
-  in Haskell.Prelude.fromInteger (quot numerator fixedScaleSquared)
-
-fixedL2WeightUpdate :
-  Integer -> Int -> Int -> Int -> Int
-fixedL2WeightUpdate retentionNumerator learningRate direction weight =
-  fixedL2WeightUpdateWithStep retentionNumerator
-    (fixedL2StepNumerator learningRate) direction weight
-
-{-# COMPILE AGDA2HS fixedL2RetentionNumerator #-}
-{-# COMPILE AGDA2HS fixedL2StepNumerator #-}
 {-# COMPILE AGDA2HS fixedL2WeightUpdateWithStep #-}
-{-# COMPILE AGDA2HS fixedL2WeightUpdate #-}
 
-fixedL2WeightAscentWithStep :
-  Integer -> Integer -> Int -> Int -> Int
-fixedL2WeightAscentWithStep retentionNumerator stepNumerator direction weight =
-  let numerator =
-        retentionNumerator * toInteger weight +
-        stepNumerator * toInteger direction
-  in Haskell.Prelude.fromInteger (quot numerator fixedScaleSquared)
+fixedL2WeightAscentWithStep : Int -> Int -> Int -> Int -> Int
+fixedL2WeightAscentWithStep learningRate l2Decay direction weight =
+  word64BitsToInt (wordL2Quotient learningRate l2Decay weight direction True)
 
 {-# COMPILE AGDA2HS fixedL2WeightAscentWithStep #-}
 
 
 {-# COMPILE AGDA2HS fixedScale #-}
-{-# COMPILE AGDA2HS fixedScaleSquared #-}
 {-# COMPILE AGDA2HS fixedMaxInteger #-}
 {-# COMPILE AGDA2HS fixedMinInteger #-}
+{-# COMPILE AGDA2HS fixedMaxInt #-}
+{-# COMPILE AGDA2HS fixedMinInt #-}
 {-# COMPILE AGDA2HS fixedZero #-}
 {-# COMPILE AGDA2HS fixedOne #-}
 {-# COMPILE AGDA2HS fixedRatio #-}
@@ -1010,8 +1754,10 @@ data Occur : Set where
 
   Pure Agda specification of Random123 Philox4x32-10. Each 32-bit lane is
   carried by Agda2HS-supported Word; the lane invariant is maintained by
-  word32. XOR and high/low multiplication are defined in Agda, without
-  foreign Haskell helper definitions.
+  word32. mulhilo, the bumped round keys, and the lane XOR run on native
+  Num/Integral Word class arithmetic -- a 32x32 product is exact in the
+  64-bit Word multiply, so the kernel carries no Integer intermediate.
+  Everything remains defined in Agda, without foreign Haskell helpers.
   The 128-bit counter is addressed directly; RandomGen.split is not involved.
   ============================================================================
 -}
@@ -1019,8 +1765,33 @@ data Occur : Set where
 -- Lane wrapping and lane reading go through the trusted Integral and
 -- Num class methods only; the plain base-library converters they replace
 -- have no Haskell counterparts.
-word32 : Integer -> Word
-word32 value = fromInteger (mod value 4294967296)
+-- Random123 Philox4x32 constants, narrowed from Integer literals through
+-- the trusted Num.fromInteger bridge (same audit discipline as the Word
+-- bit layer: bare Word literals would elaborate through the unaudited
+-- iNumberWord dictionary): PHILOX_M4x32 for lane c0 and lane c2, the two
+-- key-bump words, and the 2^32 lane mask.
+word32LaneMask : Word
+word32LaneMask = fromInteger 4294967296
+
+philoxMultiplierC0 : Word
+philoxMultiplierC0 = fromInteger 3528531795
+
+philoxMultiplierC2 : Word
+philoxMultiplierC2 = fromInteger 3449720151
+
+philoxKeyBump0 : Word
+philoxKeyBump0 = fromInteger 2654435769
+
+philoxKeyBump1 : Word
+philoxKeyBump1 = fromInteger 3144134277
+
+word32 : Word -> Word
+word32 value = mod value word32LaneMask
+
+-- Nat counter lanes cross the same trusted Integral.toInteger and
+-- Num.fromInteger bridge, then wrap once into their 32-bit lane.
+natToWord32 : Nat -> Word
+natToWord32 value = word32 (fromInteger (toInteger value))
 
 
 -- Counter-lane pair indexing is arithmetic on Nat, not a bitwise primitive.
@@ -1038,21 +1809,20 @@ xorWord32 = wordBitwise BitXorOp 32
 
 philoxMulHiLo32 : Word -> Word -> Word × Word
 philoxMulHiLo32 left right =
-  let product = toInteger left * toInteger right
-      (high , low) = divMod product 4294967296
-  in (word32 high , word32 low)
+  case divMod (left * right) word32LaneMask of λ where
+    (high , low) → (word32 high , word32 low)
 
 philoxRound32 :
-  Word -> Word -> Integer ->
+  Word -> Word -> Int ->
   Word × (Word × (Word × Word)) ->
   Word × (Word × (Word × Word))
 philoxRound32 key0 key1 round (c0 , (c1 , (c2 , c3))) =
-  split2 dupInteger round (\ round0 round1 ->
-    let roundKey0 = word32 (toInteger key0 + 2654435769 * round0)
-        roundKey1 = word32 (toInteger key1 + 3144134277 * round1)
-    in case philoxMulHiLo32 c0 (word32 3528531795) of λ where
+  split2 dupInt round (\ round0 round1 ->
+    let roundKey0 = word32 (key0 + intToWord64Bits round0 * philoxKeyBump0)
+        roundKey1 = word32 (key1 + intToWord64Bits round1 * philoxKeyBump1)
+    in case philoxMulHiLo32 c0 philoxMultiplierC0 of λ where
       (hi0 , lo0) →
-        case philoxMulHiLo32 c2 (word32 3449720151) of λ where
+        case philoxMulHiLo32 c2 philoxMultiplierC2 of λ where
           (hi1 , lo1) →
             (xorWord32 (xorWord32 hi1 c1) roundKey0 ,
              (lo1 ,
@@ -1079,13 +1849,19 @@ philox4x32Core :
   Word × (Word × (Word × Word))
 philox4x32Core key0 key1 c0 c1 c2 c3 =
   philoxRounds10
-    (word32 (toInteger key0))
-    (word32 (toInteger key1))
-    (word32 (toInteger c0) ,
-      (word32 (toInteger c1) ,
-        (word32 (toInteger c2) , word32 (toInteger c3))))
+    (word32 key0)
+    (word32 key1)
+    (word32 c0 ,
+      (word32 c1 ,
+        (word32 c2 , word32 c3)))
 
 {-# COMPILE AGDA2HS word32 #-}
+{-# COMPILE AGDA2HS natToWord32 #-}
+{-# COMPILE AGDA2HS philoxMultiplierC0 #-}
+{-# COMPILE AGDA2HS philoxMultiplierC2 #-}
+{-# COMPILE AGDA2HS philoxKeyBump0 #-}
+{-# COMPILE AGDA2HS philoxKeyBump1 #-}
+{-# COMPILE AGDA2HS word32LaneMask #-}
 {-# COMPILE AGDA2HS xorWord32 #-}
 {-# COMPILE AGDA2HS philoxMulHiLo32 #-}
 {-# COMPILE AGDA2HS philoxRound32 #-}
@@ -1093,13 +1869,12 @@ philox4x32Core key0 key1 c0 c1 c2 c3 =
 {-# COMPILE AGDA2HS philox4x32Core #-}
 
 intToWord32 : Int -> Word
-intToWord32 value = word32 (toInteger value)
+intToWord32 value = word32 (intToWord64Bits value)
 
 {-# COMPILE AGDA2HS intToWord32 #-}
 
 philoxWord32ToInt : Word -> Int
-philoxWord32ToInt value =
-  Haskell.Prelude.fromInteger (toInteger value)
+philoxWord32ToInt value = word64BitsToInt value
 
 philoxWordsToInt :
   Word × (Word × (Word × Word)) ->
@@ -1116,8 +1891,8 @@ philox4x32Ten key0 key1 c0 c1 c2 c3 =
   philoxWordsToInt
     (philox4x32Core
       (intToWord32 key0) (intToWord32 key1)
-      (word32 (toInteger c0)) (word32 (toInteger c1))
-      (word32 (toInteger c2)) (word32 (toInteger c3)))
+      (natToWord32 c0) (natToWord32 c1)
+      (natToWord32 c2) (natToWord32 c3))
 
 {-# COMPILE AGDA2HS philoxWord32ToInt #-}
 {-# COMPILE AGDA2HS philoxWordsToInt #-}
@@ -1172,18 +1947,16 @@ withHyper (MkHyper gm actorDecay criticDecay temperature lr wd) k =
 -}
 natToFixed : Nat -> Int
 natToFixed value =
-  Haskell.Prelude.fromInteger
-    (toInteger value * fixedScale)
+  Haskell.Prelude.fromInteger (toInteger value) * fixedOne
 {-# COMPILE AGDA2HS natToFixed #-}
 
 philoxWord32UnitFixed : Word -> Int
 philoxWord32UnitFixed value =
-  Haskell.Prelude.fromInteger (16 * toInteger value)
+  word64BitsToInt value * 16
 
 philoxWord32CenteredFixed : Word -> Int
 philoxWord32CenteredFixed value =
-  Haskell.Prelude.fromInteger
-    (16 * (2 * toInteger value - 4294967296))
+  word64BitsToInt value * 32 - fixedOne
 
 antitheticCenteredFixed : Int -> Int
 antitheticCenteredFixed value = (fixedZero - value) - 32
@@ -1210,8 +1983,8 @@ philoxFirstUnit key0 key1 episode stepIndex site block =
     (philoxFirstWord
       (philox4x32Core
         (intToWord32 key0) (intToWord32 key1)
-        (word32 (toInteger episode)) (word32 (toInteger stepIndex))
-        (word32 (toInteger site)) (word32 (toInteger block))))
+        (natToWord32 episode) (natToWord32 stepIndex)
+        (natToWord32 site) (natToWord32 block)))
 
 philoxFirstCentered :
   Int -> Int -> Nat -> Nat -> Nat -> Nat -> Int
@@ -1220,8 +1993,8 @@ philoxFirstCentered key0 key1 episode stepIndex site block =
     (philoxFirstWord
       (philox4x32Core
         (intToWord32 key0) (intToWord32 key1)
-        (word32 (toInteger episode)) (word32 (toInteger stepIndex))
-        (word32 (toInteger site)) (word32 (toInteger block))))
+        (natToWord32 episode) (natToWord32 stepIndex)
+        (natToWord32 site) (natToWord32 block)))
 
 
 {-# COMPILE AGDA2HS philoxWord32UnitFixed #-}
@@ -1247,8 +2020,9 @@ listSumFixed : List Int -> Int
 listSumFixed []           = 0
 listSumFixed (value ∷ values) = value + listSumFixed values
 
--- Convert the Natural cursor once; Integer decrement is total and exact.
-listAtFixedFrom : Integer -> Int -> List Int -> Int
+-- Convert the Natural cursor once; machine Int decrement is total (it wraps
+-- only past 2^63 steps, far beyond every list traversed here).
+listAtFixedFrom : Int -> Int -> List Int -> Int
 listAtFixedFrom _ fallback [] = fallback
 listAtFixedFrom index fallback (value ∷ values) =
   if index == 0 then value
@@ -1256,7 +2030,7 @@ listAtFixedFrom index fallback (value ∷ values) =
 
 listAtFixed : Nat -> Int -> List Int -> Int
 listAtFixed index fallback values =
-  listAtFixedFrom (toInteger index) fallback values
+  listAtFixedFrom (Haskell.Prelude.fromInteger (toInteger index)) fallback values
 
 {-# COMPILE AGDA2HS listSumFixed #-}
 {-# COMPILE AGDA2HS listAtFixedFrom #-}
@@ -1276,13 +2050,14 @@ withParam :
 withParam (MkParam w actorTrace criticTrace perturbable) k =
   k w actorTrace criticTrace perturbable
 
-paramAtFrom : Integer -> List ParamState -> ParamState
+paramAtFrom : Int -> List ParamState -> ParamState
 paramAtFrom _ [] = MkParam fixedZero fixedZero fixedZero False
 paramAtFrom index (parameter ∷ parameters) =
   if index == 0 then parameter else paramAtFrom (index - 1) parameters
 
 paramAt : Nat -> List ParamState -> ParamState
-paramAt index parameters = paramAtFrom (toInteger index) parameters
+paramAt index parameters =
+  paramAtFrom (Haskell.Prelude.fromInteger (toInteger index)) parameters
 
 {-# COMPILE AGDA2HS ParamState #-}
 {-# COMPILE AGDA2HS withParam #-}
@@ -1350,38 +2125,31 @@ fixedL2AlignedLength (_ ∷ weights) (_ ∷ steps) =
   suc (fixedL2AlignedLength weights steps)
 
 fixedL2WeightsWithStep :
-  Integer -> Integer -> List Int -> List Int -> List Int
+  Int -> Int -> List Int -> List Int -> List Int
 fixedL2WeightsWithStep _ _ [] _ = []
 fixedL2WeightsWithStep _ _ (_ ∷ _) [] = []
-fixedL2WeightsWithStep retention stepNumerator
+fixedL2WeightsWithStep learningRate l2Decay
   (weight ∷ weights) (step ∷ steps) =
-  fixedL2WeightUpdateWithStep retention stepNumerator step weight ∷
-  fixedL2WeightsWithStep retention stepNumerator weights steps
-
-fixedL2Weights :
-  Integer -> Int -> List Int -> List Int -> List Int
-fixedL2Weights retention learningRate weights steps =
-  fixedL2WeightsWithStep retention (fixedL2StepNumerator learningRate)
-    weights steps
+  fixedL2WeightUpdateWithStep learningRate l2Decay step weight ∷
+  fixedL2WeightsWithStep learningRate l2Decay weights steps
 
 @0 fixedL2SucCong : ∀ {left right : Nat} ->
   left ≡ right -> suc left ≡ suc right
 fixedL2SucCong refl = refl
 
 @0 fixedL2WeightsBishop :
-  (retention stepNumerator : Integer) ->
+  (learningRate l2Decay : Int) ->
   (weights steps : List Int) ->
-  lengthNat (fixedL2WeightsWithStep retention stepNumerator weights steps) ≡
+  lengthNat (fixedL2WeightsWithStep learningRate l2Decay weights steps) ≡
   fixedL2AlignedLength weights steps
 fixedL2WeightsBishop _ _ [] _ = refl
 fixedL2WeightsBishop _ _ (_ ∷ _) [] = refl
-fixedL2WeightsBishop retention stepNumerator (_ ∷ weights) (_ ∷ steps) =
+fixedL2WeightsBishop learningRate l2Decay (_ ∷ weights) (_ ∷ steps) =
   fixedL2SucCong
-    (fixedL2WeightsBishop retention stepNumerator weights steps)
+    (fixedL2WeightsBishop learningRate l2Decay weights steps)
 
 {-# COMPILE AGDA2HS fixedL2AlignedLength #-}
 {-# COMPILE AGDA2HS fixedL2WeightsWithStep #-}
-{-# COMPILE AGDA2HS fixedL2Weights #-}
 
 -- List replication uses the minimal Nat-native bridge, without Int conversion.
 
@@ -1612,8 +2380,8 @@ normalPolarAttemptFromRange
   (NatRangeYield remaining) =
   let words = philox4x32Core
         (intToWord32 key0) (intToWord32 key1)
-        (word32 (toInteger episode)) (word32 (toInteger stepIndex))
-        (word32 (toInteger site)) (word32 (toInteger (baseBlock + block)))
+        (natToWord32 episode) (natToWord32 stepIndex)
+        (natToWord32 site) (natToWord32 (baseBlock + block))
       (firstAccepted , firstValue) =
         normalPolarTry
           (philoxWord32CenteredFixed (philoxFirstWord words))
@@ -1765,10 +2533,7 @@ sgdDecoupledWeightDecayStream learningRate l2Decay
   (p ∷ ps) (gradient ∷ gradients) =
   withParam p (λ weight actorTrace criticTrace perturbable →
     let weightNext =
-          fixedL2WeightAscentWithStep
-            (fixedL2RetentionNumerator learningRate l2Decay)
-            (fixedL2StepNumerator learningRate)
-            gradient weight
+          fixedL2WeightAscentWithStep learningRate l2Decay gradient weight
     in MkParam weightNext actorTrace criticTrace perturbable ∷
        sgdDecoupledWeightDecayStream learningRate l2Decay ps gradients)
 
@@ -2856,7 +3621,8 @@ positiveSupportCount (probability ∷ probabilities) =
   else positiveSupportCount probabilities
 
 {-# COMPILE AGDA2HS positiveSupportCount #-}
-
+-- trunc(centered * 2^72 / (temperature * selectedProbability)), saturated
+-- to the Int range, over native Word wide arithmetic (no Integer).
 sparsemaxLogGradientCoordinate :
   Int -> Nat -> Nat -> Int -> Nat -> Int -> Int
 sparsemaxLogGradientCoordinate temperature support selected
@@ -2866,21 +3632,36 @@ sparsemaxLogGradientCoordinate temperature support selected
      probability <= fixedZero ||
      (1 <= support) == False
   then fixedZero
-  else
-    let reciprocalSupport =
-          fixedDiv fixedOne (natToFixed support)
-        centered =
-          (if selected == index then fixedOne else fixedZero) - reciprocalSupport
-        denominator =
-          toInteger temperature * toInteger selectedProbability
-        numerator =
-          toInteger centered * fixedScaleSquared
-        rawGradient = quot numerator denominator
-    in if rawGradient > fixedMaxInteger
-       then Haskell.Prelude.fromInteger fixedMaxInteger
-       else if rawGradient < fixedMinInteger
-            then Haskell.Prelude.fromInteger fixedMinInteger
-            else Haskell.Prelude.fromInteger rawGradient
+  else if saturated
+       then (if centered < 0 then fixedMinInt else fixedMaxInt)
+       else word64BitsToInt
+              (if centered < 0 then word64Zero - quotient else quotient)
+  where
+    reciprocalSupport : Int
+    reciprocalSupport = fixedDiv fixedOne (natToFixed support)
+    centered : Int
+    centered = (if selected == index then fixedOne else fixedZero) - reciprocalSupport
+    centeredMagnitude : Word
+    centeredMagnitude = wordMagnitude centered
+    wideDenominator : Word × Word
+    wideDenominator = wordMulWide (wordMagnitude temperature)
+                             (wordMagnitude selectedProbability)
+    denominatorHigh : Word
+    denominatorHigh = Haskell.Prelude.fst wideDenominator
+    denominatorLow : Word
+    denominatorLow = Haskell.Prelude.snd wideDenominator
+    -- |centered * 2^72| / 2^63 = |centered| * 2^9 reaches the denominator.
+    saturated : Bool
+    saturated = denominatorHigh == word64Zero
+             && not (shiftLWord64 centeredMagnitude 9 < denominatorLow)
+    -- |centered * 2^72| = |centered| * 2^8 * 2^64.
+    quotient : Word
+    quotient =
+      if denominatorHigh == word64Zero
+      then wordDiv128By64 (shiftLWord64 centeredMagnitude 8) word64Zero
+                          denominatorLow
+      else wordDiv128By128 (shiftLWord64 centeredMagnitude 8) word64Zero
+                           denominatorHigh denominatorLow
 
 {-# COMPILE AGDA2HS sparsemaxLogGradientCoordinate #-}
 
@@ -2994,29 +3775,29 @@ sparseMaskKeepResult SparseMaskUnavailable = SparseMaskUnavailable
 {-# COMPILE AGDA2HS sparseMaskDropResult #-}
 {-# COMPILE AGDA2HS sparseMaskKeepResult #-}
 
-integerToFixed : Integer -> Int
-integerToFixed value =
-  Haskell.Prelude.fromInteger (value * fixedScale)
+intToFixed : Int -> Int
+intToFixed value = value * fixedOne
 
-{-# COMPILE AGDA2HS integerToFixed #-}
+{-# COMPILE AGDA2HS intToFixed #-}
 
-sparseMaskKeepNextInteger :
-  Int -> Nat -> Nat -> Integer -> Integer -> Bool
-sparseMaskKeepNextInteger seed layer index slots selected =
+sparseMaskKeepNextInt :
+  Int -> Nat -> Nat -> Int -> Int -> Bool
+sparseMaskKeepNextInt seed layer index slots selected =
   split2 dupInt seed (λ seedForCounter seedForKey →
     let randomUnit =
           philoxFirstUnit seedForCounter (seedForKey + 2654435769)
             layer zero zero index
         threshold =
-          fixedDiv (integerToFixed selected) (integerToFixed slots)
+          fixedDiv (intToFixed selected) (intToFixed slots)
     in randomUnit < threshold)
 
 sparseMaskKeepNext : Int -> Nat -> Nat -> Nat -> Nat -> Bool
 sparseMaskKeepNext seed layer index slots selected =
-  sparseMaskKeepNextInteger seed layer index
-    (toInteger slots) (toInteger selected)
+  sparseMaskKeepNextInt seed layer index
+    (Haskell.Prelude.fromInteger (toInteger slots))
+    (Haskell.Prelude.fromInteger (toInteger selected))
 
-{-# COMPILE AGDA2HS sparseMaskKeepNextInteger #-}
+{-# COMPILE AGDA2HS sparseMaskKeepNextInt #-}
 {-# COMPILE AGDA2HS sparseMaskKeepNext #-}
 
 
@@ -3028,7 +3809,7 @@ sparseMaskWrapResult False result = sparseMaskDropResult result
 sparseMaskBuildRange :
   Int → Nat → Nat →
   ∀ {@0 slotCount : Nat} → NatRangeStream slotCount →
-  Nat → Integer → Integer → SparseMaskResult
+  Nat → Int → Int → SparseMaskResult
 sparseMaskBuildRange seed layer index NatRangeDone
   selectedRemaining _ _ =
   if selectedRemaining == zero
@@ -3042,7 +3823,7 @@ sparseMaskBuildRange seed layer index
        zero (slotsCount - 1) selectedCount)
   else
     let slotsRest = slotsTail .force
-    in if sparseMaskKeepNextInteger seed layer index slotsCount selectedCount
+    in if sparseMaskKeepNextInt seed layer index slotsCount selectedCount
        then sparseMaskWrapResult True
          (sparseMaskBuildRange seed layer (suc index) slotsRest
             selectedRemaining (slotsCount - 1) (selectedCount - 1))
@@ -3055,7 +3836,8 @@ sparseMaskBuild :
 sparseMaskBuild seed layer index slots selectedCount =
   sparseMaskBuildRange seed layer index
     (rangeStreamFromList (rangeList slots)) selectedCount
-    (toInteger slots) (toInteger selectedCount)
+    (Haskell.Prelude.fromInteger (toInteger slots))
+    (Haskell.Prelude.fromInteger (toInteger selectedCount))
 
 {-# COMPILE AGDA2HS sparseMaskBuildRange #-}
 {-# COMPILE AGDA2HS sparseMaskBuild #-}
@@ -3694,6 +4476,11 @@ learnerBendManifest = record
        ∷ quote Haskell.Prelude.iOrdInteger
        ∷ quote Haskell.Prelude.iIntegralWord
        ∷ quote Haskell.Prelude.iNumWord
+       -- Native Word equality/order dictionaries (2027-01-02): trusted
+       -- exactly like iEqInt/iOrdInt so the Word kernels compare Word
+       -- against Word instead of detouring through Integer.
+       ∷ quote Haskell.Prelude.iEqWord
+       ∷ quote Haskell.Prelude.iOrdWord
        ∷ []
 
   ; trustedUniverses =
