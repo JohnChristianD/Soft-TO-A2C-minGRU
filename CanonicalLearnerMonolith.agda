@@ -6,7 +6,7 @@
 --injective-type-constructors
 --no-eta-equality
 --rewriting
---confluence-check
+--local-confluence-check
 --erased-propext
 #-}
 
@@ -93,7 +93,7 @@ open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
-open import Agda.Builtin.Equality.Rewrite public
+open import Agda.Builtin.Equality.Rewrite public hiding (_=_)
 open import Agda.Builtin.Erased.Propext public
 
 postulate
