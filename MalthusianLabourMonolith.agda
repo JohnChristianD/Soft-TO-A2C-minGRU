@@ -1,4 +1,4 @@
-{-# OPTIONS --erasure --no-projection-like --prop --sized-types --no-fast-reduce --injective-type-constructors --rewriting --local-confluence-check --erased-propext #-}
+{-# OPTIONS --erasure --no-projection-like --prop --sized-types --no-fast-reduce --injective-type-constructors --cumulativity --rewriting --local-confluence-check --erased-propext #-}
 
 -- Single-file development: the schools of constructive mathematics and the Econlib
 -- ports, assembled so that every principle *assumed* here is mutually consistent.
@@ -13,7 +13,7 @@
 -- --erased-propext (Agda.Builtin.Erased.Propext); the only other extra is the flag
 -- --import-sorts, which brings the sort names and nothing else.  The machine types
 -- Double, Int and Word are hidden.
-module MalthusianLabourMonolith where
+module Single.AllSchools where
 
 open import Haskell.Prelude public hiding (Double; Int; Word)
 open import Haskell.Prim public
