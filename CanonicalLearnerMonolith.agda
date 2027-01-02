@@ -95,9 +95,8 @@ open import Haskell.Extra.Dec public
 open import Haskell.Extra.Refinement public
 open import Agda.Builtin.Erased.Propext public
 
-postulate
-  lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
-  lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
+lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
+lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
 {-# REWRITE lift-lower lower-lift #-}
 
 test : (A : Set → Set) → G A _ _
