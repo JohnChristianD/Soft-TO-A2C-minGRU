@@ -8,7 +8,6 @@
 --rewriting
 --local-confluence-check
 --erased-propext
---type-in-type
 #-}
 
 -- Flag policy (2026-12-31): retain the remaining local options shown below.
@@ -90,6 +89,7 @@ module CanonicalLearnerMonolith where
 
 open import Agda.Builtin.Reflection public hiding (Type; abs; absurd; pi; set)
 open import Haskell.Prelude public hiding (Double; lengthNat; replicateNat; _!!_; _!!ᴺ_)
+open import Haskell.Prim public
 open import Haskell.Prim.Thunk public hiding (↑_)
 open import Haskell.Extra.Nat public
 open import Haskell.Extra.Dec public
@@ -97,7 +97,9 @@ open import Haskell.Extra.Refinement public
 open import Agda.Builtin.Erased.Propext public
 open import Agda.Builtin.Equality.Rewrite public
 
-
+lift-lower : ∀ (x : A) → lower (lift {ℓ} x) ≡ x
+lower-lift : ∀ (y : Lift ℓ A) → lift (lower y) ≡ y
+{-# REWRITE lift-lower lower-lift #-}
 
 -- Compile the local Nat-native replication bridge at its call sites.
 
